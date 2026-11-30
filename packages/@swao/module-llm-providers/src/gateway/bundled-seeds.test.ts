@@ -20,7 +20,7 @@ describe('bundled LLM gateway seeds load (#3372)', () => {
 
   it('includes every public seed id', () => {
     const ids = r.connectors.map((c) => c.file.connector.id).sort();
-    for (const id of ['anthropic', 'bedrock', 'ollama', 'open-llm', 'openai', 'openrouter', 'vllm-generic']) {
+    for (const id of ['anthropic', 'bedrock', 'ollama', 'open-llm', 'openai', 'openrouter', 'stackit-ai-model-serving', 'vllm-generic']) {
       expect(ids).toContain(id);
     }
   });

@@ -170,6 +170,43 @@ without a colon:
 The single `provider` + `region` pair stays supported; `provider`
 on its own only names the provider for Pass 23 (LZR).
 
+### Primary landing zone
+
+You decide which target is the primary landing zone of the app; SWAO never sets it for you.
+Add `primary` with one of the targets of the same file, or mark a target as primary in the TUI
+step that follows the region selection. The step appears in the Application Assessment and in the
+LZ Catalog Assessment, also after a manually entered region when no region catalogue is loaded;
+keeping the current state writes nothing:
+
+```yaml
+assessment:
+  landing_zone:
+    targets: [stackit:eu01, otc:eu-de, azure:germanywestcentral]
+    primary: stackit:eu01
+```
+
+The primary must be one of the `targets` in the same file; otherwise `.swao.yml` validation
+names the valid targets. With a primary, the report headline reads for example
+`LZR stackit/eu01: Needs Verification (primary)`, the Landing Zone Readiness section lists it
+first, and a landing-zone catalogue run records its verdict for the portfolio. Without a
+primary, the headline shows SWAO's recommended target and says
+`(recommended, no primary selected)`; the worst verdict of all targets is never shown as the
+app's verdict. Gaps of a target are listed as landing-zone readiness blockers of that target;
+they do not count as migration blockers of the application. The LZ Catalog publication follows the
+same rule: its cover and verdict sections name the primary, or, without one, the best fitted
+target with `(recommended, no primary selected)`, and list that target first. When several fitted targets share the best
+verdict, the fewest landing-zone readiness blockers win; targets still equal after that are all
+named, with no arbitrary pick, for example
+`Landing zone fit: READY (otc/eu-de, stackit/eu01; no primary selected)` (#4568).
+
+The LZ Catalog publication does not propose a 7R migration strategy: a 7R is decided only by
+the Application Assessment. Its cover shows the landing-zone fit of the headline target, for
+example `Landing zone fit: READY (stackit/eu01; primary)`, and the landing-zone readiness
+blockers of that target, for example `0 landing-zone readiness blocker(s) (stackit/eu01)`. The
+other targets stay in the comparison table. When the app has an Application Assessment, the
+cover also shows its 7R with source and date, for example
+`7R: Replatform (from the application assessment, 2026-11-27)`; without one, no 7R is shown.
+
 ### Geographies
 
 A target may name a geography instead of a region id, for example `azure:Europe`. SWAO

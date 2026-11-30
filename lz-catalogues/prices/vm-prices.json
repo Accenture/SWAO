@@ -2,9 +2,9 @@
   "meta": {
     "schema_version": "1.0",
     "name": "VM price table for the service cost model",
-    "generated_at": "2026-11-20",
+    "generated_at": "2026-11-28",
     "hours_per_month": 730,
-    "price_type": "on-demand pay-as-you-go list price per hour; Windows with the licence included",
+    "price_type": "on-demand pay-as-you-go list price per hour; Windows with the licence included (STACKIT: server price plus the Windows Server licence SKU per vCPU-hour, both from the PIM API)",
     "sources": [
       {
         "provider": "azure",
@@ -23,6 +23,24 @@
         "currency": "USD",
         "retrieved": "2026-11-01",
         "published": "2026-10-29"
+      },
+      {
+        "provider": "otc",
+        "api": "OTC, T Cloud Public price API",
+        "url": "https://calculator.otc-service.com/en/open-telekom-price-api/?serviceName%5B%5D=ecs&limitMax=10000",
+        "region": "eu-de",
+        "currency": "EUR",
+        "retrieved": "2026-11-28",
+        "published": "2026-11-16"
+      },
+      {
+        "provider": "stackit",
+        "api": "STACKIT PIM API",
+        "url": "https://pim.api.stackit.cloud/v1/skus",
+        "region": "eu01",
+        "currency": "EUR",
+        "retrieved": "2026-11-28",
+        "published": "2026-11-28"
       }
     ]
   },
@@ -570,6 +588,310 @@
       "region": "eu-central-1",
       "currency": "USD",
       "price_per_hour": 7.808
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.medium.2",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.054144
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.medium.2",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.08663
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.large.2",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.108287
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.large.2",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.17326
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.xlarge.2",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.216574
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.xlarge.2",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.346518
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.2xlarge.2",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.433149
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.2xlarge.2",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.693038
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.4xlarge.2",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.866297
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.4xlarge.2",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 1.39
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.8xlarge.2",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 1.73
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.8xlarge.2",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 2.77
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.medium.4",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.0529
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.medium.4",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.08464
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.large.4",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.11385
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.large.4",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.18216
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.xlarge.4",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.228518
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.xlarge.4",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.365628
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.2xlarge.4",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.457036
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.2xlarge.4",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.731258
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.4xlarge.4",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 0.914073
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.4xlarge.4",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 1.46
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.8xlarge.4",
+      "os": "linux",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 1.83
+    },
+    {
+      "provider": "otc",
+      "sku": "s3.8xlarge.4",
+      "os": "windows",
+      "region": "eu-de",
+      "currency": "EUR",
+      "price_per_hour": 2.93
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.1d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.049167
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.1d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.103934
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.2d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.098319
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.2d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.207854
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.4d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.196653
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.4d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.415723
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.8d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.393306
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.8d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.831445
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.16d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 0.786597
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.16d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 1.662876
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.32d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 1.573194
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.32d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 3.325752
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.60d",
+      "os": "linux",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 3.146403
+    },
+    {
+      "provider": "stackit",
+      "sku": "g1a.60d",
+      "os": "windows",
+      "region": "eu01",
+      "currency": "EUR",
+      "price_per_hour": 6.432449
     }
   ]
 }

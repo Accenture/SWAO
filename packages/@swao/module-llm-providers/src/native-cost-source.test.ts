@@ -84,7 +84,7 @@ describe('AnthropicLlmProvider cost source (#4372)', () => {
 
   it('legacy path: a model in no table is none (unpriced)', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(anthropicSse(1000, 100)));
-    const r = await new AnthropicLlmProvider(KEY, 'claude-mystery-9000').completeDetailed('x');
+    const r = await new AnthropicLlmProvider(KEY, 'claude-mystery-9000').completeDetailed('x'); // gitleaks:allow (#4551): model id, not a key
     expect(r.usage).toMatchObject({ cost_usd: 0, cost_source: 'none' });
   });
 

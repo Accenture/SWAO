@@ -25,13 +25,15 @@
 // through unchanged and becomes a skipped target with the valid-region hint in
 // runLzProviderFits (#3223).
 
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { load } from 'js-yaml';
+import { dump, load } from 'js-yaml';
 import {
   logApp as coreLogApp,
   logPortfolio as coreLogPortfolio,
   resolveLzTargets,
+  resolveLzPrimary,
+  lzPrimaryMatchesTarget,
   lzTargetLabel,
   SwaoYmlSchema,
   type LzTargetSpec,
@@ -63,13 +65,24 @@ export function effectiveCatalogueTargets(configured: readonly LzTargetSpec[], s
   return configured.length === 0 && seeded.length > 0 ? [...seeded] : [...configured];
 }
 
+/** #4564: workspace files already reported as invalid (one warning per file and process). */
+const warnedInvalidWorkspace = new Set<string>();
+
 /** `assessment` block of the workspace .swao.yml, or undefined (missing or invalid file). */
 export function readWorkspaceAssessment(workspaceRoot: string): Record<string, unknown> | undefined {
   const p = join(workspaceRoot, '.swao.yml');
   if (!existsSync(p)) return undefined;
   try {
     const parsed = SwaoYmlSchema.safeParse(load(readFileSync(p, 'utf-8')) ?? {});
-    if (!parsed.success) return undefined;
+    if (!parsed.success) {
+      // #4564: an invalid workspace file (for example a primary landing zone outside its
+      // targets) drops the workspace targets; say so once instead of silently.
+      if (!warnedInvalidWorkspace.has(p)) {
+        warnedInvalidWorkspace.add(p);
+        console.warn(`[warn] workspace .swao.yml is not valid, its assessment settings (landing zone targets) are ignored: ${parsed.error.issues[0]?.message ?? 'invalid format'}`);
+      }
+      return undefined;
+    }
     const a = (parsed.data as Record<string, unknown>)['assessment'];
     return a && typeof a === 'object' && !Array.isArray(a) ? (a as Record<string, unknown>) : undefined;
   } catch {
@@ -183,4 +196,63 @@ export function attributeLzTargets(run: RunLzTargets, configured: RunLzTargets):
 /** The flag-free resolution of an app's targets, silent (for attributeLzTargets). */
 export function configuredRunLzTargets(opts: Omit<ResolveRunLzTargetsOptions, 'cliTargets' | 'cliProvider' | 'cliRegion' | 'logApp' | 'logPortfolio' | 'info'>): RunLzTargets {
   return resolveRunLzTargets({ ...opts, logApp: silent as unknown as typeof coreLogApp, logPortfolio: silent as unknown as typeof coreLogPortfolio, info: silent });
+}
+
+/** The pointer file of an app's primary landing zone (apps/<id>/wsp/). */
+export const LZ_PRIMARY_POINTER_FILE = 'latest-lz-primary.yaml';
+
+export interface LzPrimaryPointerInput {
+  /** apps/<id>/wsp */
+  wspDir: string;
+  /** `runs/<ts>` of the LZ catalogue run. */
+  runRef: string;
+  assessedAt: string;
+  appAssessment?: Record<string, unknown> | null;
+  workspaceAssessment?: Record<string, unknown> | null;
+  /** The fitted targets of the run with their raw verdicts. */
+  results: ReadonlyArray<{ provider: string; region: string; overall: string }>;
+  /** Geographies the run resolved (run-status.json resolved_targets). */
+  resolved?: ReadonlyArray<{ requested: string; resolved: string }>;
+}
+
+export type LzPrimaryPointerOutcome =
+  | { kind: 'written'; primary: string; verdict: string }
+  | { kind: 'kept' }
+  | { kind: 'removed' }
+  | { kind: 'none' };
+
+/**
+ * #4564 (owner decision 2026-11-28, Design 093 point 5): the LZ catalogue run
+ * writes apps/<id>/wsp/latest-lz-primary.yaml only for the primary landing zone
+ * the user selected (assessment.landing_zone.primary), with the verdict of that
+ * target in this run and `selected_by: user`. SWAO no longer records the first
+ * READY or NEEDS_VERIFICATION target as the primary (#1505), and it never
+ * touches the .swao.yml. A pointer that does not name the user's current
+ * primary (an automatic one of an older run, or a primary since cleared or
+ * changed) is removed; a user pointer for the same primary is kept when this
+ * run did not fit that target. Each run's own files stay immutable (#1510).
+ */
+export function writeLzPrimaryPointer(input: LzPrimaryPointerInput): LzPrimaryPointerOutcome {
+  const path = join(input.wspDir, LZ_PRIMARY_POINTER_FILE);
+  const configured = resolveLzPrimary({ appAssessment: input.appAssessment, workspaceAssessment: input.workspaceAssessment });
+  const resolved = input.resolved ?? [];
+  const hit = configured ? input.results.find((r) => lzPrimaryMatchesTarget(configured.primary, r, resolved)) : undefined;
+  if (configured && hit) {
+    const primary = `${hit.provider}/${hit.region}`;
+    writeFileSync(path, dump({
+      landing_zone: { primary, verdict: hit.overall },
+      selected_by: 'user',
+      configured: configured.primary,
+      generated_by: input.runRef,
+      generated_at: input.assessedAt,
+    }), 'utf-8');
+    return { kind: 'written', primary, verdict: hit.overall };
+  }
+  if (!existsSync(path)) return { kind: 'none' };
+  let existing: Record<string, unknown> | null = null;
+  try { existing = load(readFileSync(path, 'utf-8')) as Record<string, unknown> | null; } catch { existing = null; }
+  const keep = configured !== undefined && existing?.['selected_by'] === 'user' && existing['configured'] === configured.primary;
+  if (keep) return { kind: 'kept' };
+  rmSync(path, { force: true });
+  return { kind: 'removed' };
 }

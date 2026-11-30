@@ -35,7 +35,7 @@ function workspace(applications: string[], services: number): string {
     writeFileSync(join(root, 'apps', id, '.swao.yml'), 'source:\n  path: ./src\n', 'utf-8');
   }
   for (let i = 1; i <= services; i++) {
-    const id = `agfa_svc${i}`;
+    const id = `pacs_svc${i}`;
     mkdirSync(join(root, 'apps', id), { recursive: true });
     writeFileSync(join(root, 'apps', id, '.swao.yml'), `app_name: Service ${i}\nassessment:\n  type: service\n`, 'utf-8');
   }
@@ -69,7 +69,7 @@ describe('Application setup lists application apps only (#4490)', () => {
     await tick();
     const frame = r.lastFrame() ?? '';
     expect(frame).toContain('Applications in this workspace: sovereign-health');
-    expect(frame).not.toContain('agfa_svc');
+    expect(frame).not.toContain('pacs_svc');
     expect(frame).toContain('3 service apps are not listed');
     r.stdin.write('\r');
     await waitFor(() => results.length > 0);
@@ -94,7 +94,7 @@ describe('Application setup lists application apps only (#4490)', () => {
     await tick();
     const frame = r.lastFrame() ?? '';
     expect(frame).toContain('sovereign-health');
-    expect(frame).not.toContain('agfa_svc');
+    expect(frame).not.toContain('pacs_svc');
     expect(frame).toContain('3 service apps are not listed');
     r.unmount();
   });
@@ -109,7 +109,7 @@ describe('Source Access results page and filter (#4490, #4492)', () => {
       probe: async (): Promise<VcsAuthProbeResult> => ({
         status: 'info',
         message: '',
-        apps: [...ids, 'agfa_svc1'].map((id) => ({ app_id: id, vcs_url: null, host: null, outcome: 'no-vcs-config' as const, hint: '' })),
+        apps: [...ids, 'pacs_svc1'].map((id) => ({ app_id: id, vcs_url: null, host: null, outcome: 'no-vcs-config' as const, hint: '' })),
       }),
     };
     const results: Array<SetupStepResult | undefined> = [];
@@ -118,7 +118,7 @@ describe('Source Access results page and filter (#4490, #4492)', () => {
     let frame = r.lastFrame() ?? '';
     expect(frame).toContain('app-01');
     expect(frame).not.toContain('app-20');
-    expect(frame).not.toContain('agfa_svc1');
+    expect(frame).not.toContain('pacs_svc1');
     expect(frame).toContain('Filter');
     for (const ch of 'app-17') { r.stdin.write(ch); await tick(40); }
     await waitFor(() => (r.lastFrame() ?? '').includes('1 of 22'));
@@ -138,7 +138,7 @@ describe('Ready rows and the repository check skip the service apps (#4490)', ()
     const items = branchReadyItems(defaultSetupRegistry(), 'application', root, undefined);
     const text = items.map((i) => `${i.label} ${i.detail}`).join('\n');
     expect(text).toContain('sovereign-health');
-    expect(text).not.toContain('agfa_svc');
+    expect(text).not.toContain('pacs_svc');
     const probe = await buildVcsAuthProbe(root, new CredentialStore(mkdtempSync(join(tmpdir(), 'swao-4490-vault-'))));
     expect(probe.apps.map((a) => a.app_id)).toEqual(['sovereign-health']);
   });

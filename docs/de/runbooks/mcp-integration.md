@@ -476,10 +476,12 @@ bedient nur IPv4. Das Banner nennt die tatsächlich gebundenen Adressen, zum
 Beispiel `http://localhost:3737/mcp (127.0.0.1, ::1)`. Eine andere
 Loopback-Adresse (`--host 127.0.0.1`, `--host ::1`) bindet nur sich selbst.
 Eine Nicht-Loopback-Adresse (`0.0.0.0`, `::`, eine LAN-Adresse oder ein
-Hostname) endet mit Exit-Code 2, außer `--allow-remote` ist gesetzt; dann gibt
-der Server eine Warnung aus, weil er keine Authentifizierung hat. Das nur in
-einem vertrauenswürdigen Netz verwenden, zum Beispiel für einen Client im
-Container.
+Hostname) endet mit Exit-Code 2, außer `--allow-remote` ist gesetzt. Mit
+`--allow-remote` braucht der Server zusätzlich ein Bearer-Token in der
+Umgebungsvariable `SWAO_MCP_TOKEN` und startet ohne Token nicht (Exit-Code 2);
+jede Anfrage muss `Authorization: Bearer <token>` senden, ein fehlendes oder
+falsches Token erhält HTTP 401. Remote-Bindungen nur in einem vertrauenswürdigen
+Netz verwenden, zum Beispiel für einen Client im Container.
 
 **Port-Behandlung (Design 116 REQ-03.4 bis REQ-03.6, #3461).** Der Server
 beendet nie einen anderen Prozess, um seinen Port frei zu bekommen:

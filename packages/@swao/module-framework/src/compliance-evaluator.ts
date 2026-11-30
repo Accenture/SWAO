@@ -700,7 +700,8 @@ export function regimeEvaluationStatus(
     return 'out_of_scope';
   }
   if (!llmPresent) return 'pending-llm';
-  if (controls.some((c) => c.not_evaluated_reason === 'llm_unavailable')) return 'degraded';
+  // #4562: an incomplete answer degrades the regime like a failed call.
+  if (controls.some(isLlmWithoutVerdict)) return 'degraded';
   const anyResolved = controls.some((c) => c.outcome === 'SATISFIED' || c.outcome === 'PARTIAL' || c.outcome === 'GAP');
   return anyResolved ? 'evaluated' : 'insufficient_evidence';
 }
@@ -781,9 +782,15 @@ function buildCompliancePrompt(
   controls: CatalogControl[],
   signals: Signal[],
   sourceRoot?: string,
+  retry = false,
 ): string {
   return [
     'COMPLIANCE_EVALUATION_PASS',
+    // #4562: a retry of controls an earlier answer left out. The marker also
+    // gives the retry its own LLM cache key.
+    ...(retry
+      ? [`RETRY: an earlier answer had no entry for these controls. Return exactly one entry for each of the ${controls.length} controls in CONTROLS_BATCH, with the id exactly as written there.`]
+      : []),
     `Regime: ${regime.id} -- ${regime.name} (v${regime.version})`,
     '',
     'You are an auditor evaluating a workload against compliance controls.',
@@ -905,6 +912,140 @@ function safeJsonParse(raw: string): unknown {
   catch { return null; }
 }
 
+// ---------------------------------------------------------------------------
+// #4562: incomplete batch answers
+// ---------------------------------------------------------------------------
+// Root cause of #4562: the model sometimes answers a 20-control batch with
+// valid JSON that lists fewer controls (run 2026-11-28T06-49-20, BSI batch
+// GSPP_KONF_2_3..GSPP_KONF_4_1: 4 entries plus "_note": "placeholder"; the
+// next batch: 19 of 20). BatchResponseSchema accepted the short list, the
+// missing controls were reported as llm_unavailable, and the LLM cache replayed
+// the short answer on every re-run. Now missing controls are requested again
+// once in smaller batches (also when the short answer came from the cache), and
+// controls still missing are `llm_incomplete_answer`, not `llm_unavailable`.
+
+/** #4562: controls per retry call for controls a batch answer left out. */
+export const RETRY_BATCH_SIZE = 5;
+
+const GAP_SEVERITY_RANK: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 };
+
+/**
+ * #4566: severity of a regime roll-up signal from its GAP controls: the worst
+ * control severity (critical counts as high for the signal). A GAP control
+ * without a known severity counts as high, the behaviour before #4566.
+ */
+export function worstGapSeverity(severities: readonly (string | undefined)[]): 'low' | 'medium' | 'high' {
+  let worst = 0;
+  for (const s of severities) {
+    const r = s !== undefined ? GAP_SEVERITY_RANK[s.toLowerCase()] : undefined;
+    worst = Math.max(worst, r === undefined ? 3 : Math.min(r, 3));
+  }
+  return worst >= 3 || worst === 0 ? 'high' : worst === 2 ? 'medium' : 'low';
+}
+
+type ControlEvaluation = z.infer<typeof ControlEvaluationSchema>;
+
+/**
+ * #4562: id key tolerant of case, surrounding blanks and `.` / `-` / blank
+ * separators, so `gspp_konf_2.5.1` matches the catalogue id `GSPP_KONF_2_5_1`.
+ */
+export function controlIdKey(id: string): string {
+  return id.trim().toUpperCase().replace(/[\s.\-]+/g, '_');
+}
+
+/** #4562: parse a batch answer into evaluations keyed by controlIdKey (first entry wins); null when unusable. */
+export function parseBatchAnswer(raw: string | null): Map<string, ControlEvaluation> | null {
+  if (raw === null) return null;
+  let parsed: unknown;
+  try { parsed = safeJsonParse(raw); } catch { return null; }
+  if (parsed === null) return null;
+  const v = BatchResponseSchema.safeParse(parsed);
+  if (!v.success) return null;
+  const out = new Map<string, ControlEvaluation>();
+  for (const e of v.data.controls) {
+    const k = controlIdKey(e.id);
+    if (!out.has(k)) out.set(k, e);
+  }
+  return out;
+}
+
+/** #4562: result of one Pass 11 batch, including the retry of controls the answer left out. */
+export interface BatchOutcome {
+  /** Error name when the batch call itself threw (provider error, retries exhausted). */
+  error?: string;
+  /** Raw answer of the batch call (null when the call threw). */
+  raw: string | null;
+  /** Evaluations by controlIdKey; null when the batch answer was unusable (empty or invalid JSON). */
+  answers: Map<string, ControlEvaluation> | null;
+  /** Entries in the first answer (before the retry). */
+  firstAnswerCount: number;
+  /** Controls the first answer left out and that were requested again. */
+  retried: string[];
+  /** Error name per control whose retry call threw. */
+  retryErrors: Map<string, string>;
+}
+
+/**
+ * #4562: evaluate one batch. A call that throws is not retried here (the
+ * provider already retried it); an unusable answer stays unusable (#3436). A
+ * parsed answer that leaves controls out is followed by one retry of those
+ * controls in batches of RETRY_BATCH_SIZE. The retry prompt names the retry,
+ * so its text (and its LLM cache key) differs from the original batch even
+ * when every control of the batch is missing; a cached short answer is
+ * therefore completed by the retry, not replayed as complete.
+ */
+export async function evaluateBatchWithRetry(
+  llm: Pick<LlmProvider, 'complete'>,
+  prompt: (controls: CatalogControl[], retry: boolean) => string,
+  batch: CatalogControl[],
+): Promise<BatchOutcome> {
+  const out: BatchOutcome = { raw: null, answers: null, firstAnswerCount: 0, retried: [], retryErrors: new Map() };
+  try { out.raw = await llm.complete(prompt(batch, false)); } catch (e) {
+    out.error = e instanceof Error && e.name ? e.name : 'Error';
+    return out;
+  }
+  out.answers = parseBatchAnswer(out.raw);
+  if (out.answers === null) return out;
+  out.firstAnswerCount = out.answers.size;
+  const missing = batch.filter((c) => !out.answers!.has(controlIdKey(c.id)));
+  if (missing.length === 0) return out;
+  console.warn(`[warn] COMP: answer for a batch of ${batch.length} controls had no entry for ${missing.length}; requesting them again in batches of ${RETRY_BATCH_SIZE} (#4562)`);
+  for (let i = 0; i < missing.length; i += RETRY_BATCH_SIZE) {
+    const chunk = missing.slice(i, i + RETRY_BATCH_SIZE);
+    out.retried.push(...chunk.map((c) => c.id));
+    try {
+      const retryAnswers = parseBatchAnswer(await llm.complete(prompt(chunk, true)));
+      // Only the requested controls are taken from the retry answer.
+      for (const c of chunk) {
+        const e = retryAnswers?.get(controlIdKey(c.id));
+        if (e) out.answers.set(controlIdKey(c.id), e);
+      }
+    } catch (e) {
+      const name = e instanceof Error && e.name ? e.name : 'Error';
+      for (const c of chunk) out.retryErrors.set(c.id, name);
+    }
+  }
+  return out;
+}
+
+/**
+ * #4562: rationale for a control the provider's answer left out, also after
+ * the retry. Starts with the `llm_incomplete_answer` prefix.
+ */
+export function llmIncompleteAnswerRationale(batchSize: number, firstAnswerCount: number): string {
+  return `${NOT_EVALUATED_RATIONALE_PREFIX.llm_incomplete_answer} had no entry for this control: the model answered its batch of ${batchSize} controls with ${firstAnswerCount} entries, and a retry in a smaller batch returned no verdict either. No verdict for this control; re-run the assessment with --no-cache to request a fresh answer.`;
+}
+
+/** #4562: UNKNOWN without a model verdict because the answer left the control out. */
+function llmIncompleteAnswerControl(c: CatalogControl, assessedAt: string, rationale: string): EvaluatedControl {
+  return { ...fallbackControl(c, assessedAt, rationale), not_evaluated_reason: 'llm_incomplete_answer' };
+}
+
+/** #4562: control without a model verdict for an LLM reason (unavailable or incomplete answer). */
+function isLlmWithoutVerdict(c: Pick<EvaluatedControl, 'not_evaluated_reason'>): boolean {
+  return c.not_evaluated_reason === 'llm_unavailable' || c.not_evaluated_reason === 'llm_incomplete_answer';
+}
+
 function regimeMetaOf(catalog: RegimeCatalog, regimeId: string): { id: string; name: string; version: string } {
   return {
     id: catalog.regime_meta?.id ?? regimeId,
@@ -947,6 +1088,8 @@ export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
   let signalCounter = 0;
   // #3436: regimes with controls that never got a model verdict.
   const degradedRegimes: Array<{ id: string; controls_without_verdict: number }> = [];
+  // #4562: any control without a verdict because a call failed (not only an incomplete answer).
+  let anyLlmUnavailable = false;
 
   if (regimeIds.length === 0) {
     return {
@@ -993,32 +1136,31 @@ export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
   // failed call yields null and falls back to UNKNOWN in phase B, as the
   // sequential loop did. Phase B below consumes the responses in the original
   // regime and batch order, so signal numbering and output are unchanged.
-  const rawResponses: Array<Array<string | null>> = regimeIds.map(() => []);
+  // #3436 / #4562: per-batch outcome (call error, answer, retry of controls the answer left out).
+  const batchOutcomes: Array<Array<BatchOutcome | undefined>> = regimeIds.map(() => []);
   const regimeHasBatches: boolean[] = regimeIds.map(() => false);
-  // #3436: per-batch call failure (error name), undefined when the call returned.
-  const batchErrors: Array<Array<string | undefined>> = regimeIds.map(() => []);
   if (llm) {
-    const jobs: Array<{ r: number; b: number; prompt: string }> = [];
+    const jobs: Array<{ r: number; b: number; meta: { id: string; name: string; version: string }; batch: CatalogControl[] }> = [];
     regimeIds.forEach((regimeId, r) => {
       const catalog = catalogs[r];
       if (!catalog) return;
       const controls = evaluable[r]!;
       const meta = regimeMetaOf(catalog, regimeId);
       for (let i = 0, b = 0; i < controls.length; i += BATCH_SIZE, b += 1) {
-        jobs.push({ r, b, prompt: buildCompliancePrompt(meta, controls.slice(i, i + BATCH_SIZE), signals, sourceRoot) });
+        jobs.push({ r, b, meta, batch: controls.slice(i, i + BATCH_SIZE) });
       }
     });
     const pending = regimeIds.map((_, r) => jobs.filter((j) => j.r === r).length);
     pending.forEach((n, r) => { regimeHasBatches[r] = n > 0; });
     await mapWithConcurrency(jobs, complianceLlmConcurrency(llm), async (job) => {
-      let raw: string | null = null;
-      try { raw = await llm.complete(job.prompt); } catch (e) {
-        raw = null; /* UNKNOWN fallback in phase B */
-        // #3436: remember that this batch never got a model response (retries
-        // exhausted / provider error); its controls are marked llm_unavailable.
-        batchErrors[job.r]![job.b] = e instanceof Error && e.name ? e.name : 'Error';
-      }
-      rawResponses[job.r]![job.b] = raw;
+      // #3436: a call that threw (retries exhausted / provider error) leaves
+      // `error` set; its controls are marked llm_unavailable in phase B.
+      // #4562: controls a parsed answer left out are requested again once.
+      batchOutcomes[job.r]![job.b] = await evaluateBatchWithRetry(
+        llm,
+        (controls, retry) => buildCompliancePrompt(job.meta, controls, signals, sourceRoot, retry),
+        job.batch,
+      );
       pending[job.r]! -= 1;
       if (pending[job.r] === 0) reportProgress(regimeIds[job.r]!);
     });
@@ -1077,28 +1219,21 @@ export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
 
     for (let i = 0, b = 0; i < controls.length; i += BATCH_SIZE, b += 1) {
       const batch = controls.slice(i, i + BATCH_SIZE);
-      let batchResults: z.infer<typeof BatchResponseSchema> | null = null;
-
-      if (llm) {
-        try {
-          const raw = rawResponses[r]![b] ?? null;
-          const parsed = raw === null ? null : safeJsonParse(raw);
-          if (parsed !== null) {
-            const validation = BatchResponseSchema.safeParse(parsed);
-            if (validation.success) batchResults = validation.data;
-          }
-        } catch { /* fall through to UNKNOWN fallback */ }
-      }
+      const outcome = llm ? batchOutcomes[r]![b] : undefined;
 
       for (const c of batch) {
-        const llmEval = batchResults?.controls.find((ec) => ec.id === c.id);
+        const llmEval = outcome?.answers?.get(controlIdKey(c.id));
         if (!llmEval) {
           // #3436: with a provider configured, a missing verdict means the
-          // evaluation did not happen (call failed after its retries, unusable
-          // or incomplete answer): UNKNOWN + llm_unavailable, never a verdict.
-          llmEvaluated.set(c.id, llm
-            ? llmUnavailableControl(c, assessedAt, llmUnavailableRationale(batchErrors[r]![b], rawResponses[r]![b] ?? null, batchResults !== null))
-            : fallbackControl(c, assessedAt, 'No LLM provider configured; control marked UNKNOWN. Re-run with a real LLM for evaluation.'));
+          // evaluation did not happen: UNKNOWN, never a verdict. #4562: a call
+          // that threw or an unusable answer is llm_unavailable; a parsed answer
+          // that left the control out (also after the retry) is llm_incomplete_answer.
+          const retryError = outcome?.retryErrors.get(c.id);
+          llmEvaluated.set(c.id, !llm
+            ? fallbackControl(c, assessedAt, 'No LLM provider configured; control marked UNKNOWN. Re-run with a real LLM for evaluation.')
+            : outcome && outcome.error === undefined && outcome.answers !== null && retryError === undefined
+              ? llmIncompleteAnswerControl(c, assessedAt, llmIncompleteAnswerRationale(batch.length, outcome.firstAnswerCount))
+              : llmUnavailableControl(c, assessedAt, llmUnavailableRationale(outcome?.error ?? retryError, outcome?.raw ?? null, outcome?.answers != null)));
           continue;
         }
         // B-02 (#0604): validate the LLM-cited signal_refs against the real signal set.
@@ -1179,12 +1314,25 @@ export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
       na:        evaluated.filter((c) => c.outcome === 'N_A').length,
     };
     // #3436: name the controls without a model verdict in the roll-up.
-    const unavailable = evaluated.filter((c) => c.not_evaluated_reason === 'llm_unavailable').length;
+    // #4562: split by reason (failed call or unusable answer vs incomplete answer).
+    const failedCalls = evaluated.filter((c) => c.not_evaluated_reason === 'llm_unavailable').length;
+    const incomplete = evaluated.filter((c) => c.not_evaluated_reason === 'llm_incomplete_answer').length;
+    const unavailable = failedCalls + incomplete;
+    if (failedCalls > 0) anyLlmUnavailable = true;
     if (unavailable > 0) degradedRegimes.push({ id: regimeMeta.id, controls_without_verdict: unavailable });
+    const withoutVerdictText = [
+      failedCalls > 0 ? `${failedCalls} UNKNOWN have no model verdict because the LLM evaluation failed` : '',
+      incomplete > 0 ? `${incomplete} UNKNOWN have no model verdict because the LLM answer left them out, also after a retry` : '',
+    ].filter(Boolean).join('; ');
     // #3414: name the GAP verdicts the evidence-quality guard capped.
     const capped = evaluated.filter((c) => c.verdict_guard !== undefined).length;
-    const summaryDerivation = `${regimeId}: ${counts.satisfied} SATISFIED, ${counts.partial} PARTIAL, ${counts.gap} GAP, ${counts.unknown} UNKNOWN, ${counts.na} N/A out of ${evaluated.length} controls.${outOfScope > 0 ? ` ${outOfScope} UNKNOWN are outside the assessment type scope.` : ''}${unavailable > 0 ? ` Compliance not fully evaluated: ${unavailable} UNKNOWN have no model verdict because the LLM evaluation failed; re-run the assessment.` : ''}${capped > 0 ? ` ${capped} PARTIAL were proposed as GAP and capped for unverified evidence (test code only, low confidence or no file evidence).` : ''}`;
-    const sev = counts.gap > 0 ? 'high' : (counts.partial > 0 || unavailable > 0) ? 'medium' : 'informational';
+    const summaryDerivation = `${regimeId}: ${counts.satisfied} SATISFIED, ${counts.partial} PARTIAL, ${counts.gap} GAP, ${counts.unknown} UNKNOWN, ${counts.na} N/A out of ${evaluated.length} controls.${outOfScope > 0 ? ` ${outOfScope} UNKNOWN are outside the assessment type scope.` : ''}${unavailable > 0 ? ` Compliance not fully evaluated: ${withoutVerdictText}; re-run the assessment${incomplete > 0 ? ' (with --no-cache for a fresh answer)' : ''}.` : ''}${capped > 0 ? ` ${capped} PARTIAL were proposed as GAP and capped for unverified evidence (test code only, low confidence or no file evidence).` : ''}`;
+    // #4566: a GAP raises the regime signal to the severity of its worst GAP control (the framework's own
+    // grading, e.g. BSI MUSS high, SOLLTE medium, KANN low), not always to high; unknown severity stays high.
+    const gapSev = worstGapSeverity(evaluated.filter((c) => c.outcome === 'GAP').map((c) => c.severity));
+    const sev = counts.gap > 0
+      ? (gapSev === 'low' && (counts.partial > 0 || unavailable > 0) ? 'medium' : gapSev)
+      : (counts.partial > 0 || unavailable > 0) ? 'medium' : 'informational';
     signalCounter += 1;
     summarySignals.push({
       id: `COMP-${String(signalCounter).padStart(2, '0')}`,
@@ -1221,7 +1369,8 @@ export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
       // here: `degraded: true`, the reason and the affected regimes. Pass
       // header status stays `complete` until the WSP pass schema gains one.
       ...(degradedRegimes.length > 0
-        ? { degraded: true, degraded_reason: 'llm_unavailable', degraded_regimes: degradedRegimes }
+        // #4562: llm_unavailable when any control hit a failed call or unusable answer, else llm_incomplete_answer.
+        ? { degraded: true, degraded_reason: anyLlmUnavailable ? 'llm_unavailable' : 'llm_incomplete_answer', degraded_regimes: degradedRegimes }
         : {}),
       // #3414: guard decisions (absent when the guard changed nothing).
       ...(evidenceGuard.length > 0 ? { evidence_guard: evidenceGuard } : {}),
@@ -1300,18 +1449,12 @@ export async function evaluate(
 
     for (let i = 0; i < controls.length; i += BATCH_SIZE) {
       const batch = controls.slice(i, i + BATCH_SIZE);
-      let batchResults: z.infer<typeof BatchResponseSchema> | null = null;
-      if (llm) {
-        try {
-          const parsed = safeJsonParse(await llm.complete(buildCompliancePrompt(regimeMeta, batch, signals)));
-          if (parsed !== null) {
-            const v = BatchResponseSchema.safeParse(parsed);
-            if (v.success) batchResults = v.data;
-          }
-        } catch { /* UNKNOWN fallback below */ }
-      }
+      // #4562: same batch evaluation as runCompliancePass, including the retry of left-out controls.
+      const outcome = llm
+        ? await evaluateBatchWithRetry(llm, (cs, retry) => buildCompliancePrompt(regimeMeta, cs, signals, undefined, retry), batch)
+        : undefined;
       for (const c of batch) {
-        const ev = batchResults?.controls.find((e) => e.id === c.id);
+        const ev = outcome?.answers?.get(controlIdKey(c.id));
         controlsOut.push({
           id: c.id,
           verdict: ev?.outcome ?? 'UNKNOWN',

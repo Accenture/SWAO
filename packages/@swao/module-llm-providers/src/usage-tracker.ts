@@ -21,6 +21,8 @@ export interface AccumulatedUsage {
   output_tokens: number;
   cost_usd: number;
   call_count: number;
+  /** #4554: answers served from the LLM cache or a cassette; not counted in call_count. */
+  cache_hits?: number;
 }
 
 const ZERO: AccumulatedUsage = {
@@ -80,7 +82,9 @@ export class UsageTrackingLlmProvider implements LlmProvider {
     }
   }
 
-  private accumulate(usage: LlmUsage | undefined): void {
+  private accumulate(usage: LlmUsage | undefined, cached = false): void {
+    // #4554: a cache hit is no provider call (it has no tokens and no cost either)
+    if (cached) { this.acc.cache_hits = (this.acc.cache_hits ?? 0) + 1; return; }
     this.acc.call_count += 1;
     if (usage) {
       this.acc.input_tokens += usage.input_tokens;
@@ -98,7 +102,7 @@ export class UsageTrackingLlmProvider implements LlmProvider {
     const seq = this._sendSeq++;
     const session = this._session;
     const result = await completeWithUsage(this.inner, prompt);
-    this.accumulate(result.usage);
+    this.accumulate(result.usage, result.cached === true);
     // #1709: capture the first call's trace (representative sample per pass).
     // #3284: "first" means first SENT. A later-sent call that finished earlier
     // is replaced once an earlier-sent call succeeds. #3301: the trace comes
@@ -146,5 +150,6 @@ export function mergeUsage(a: AccumulatedUsage, b: AccumulatedUsage): Accumulate
     output_tokens: a.output_tokens + b.output_tokens,
     cost_usd: a.cost_usd + b.cost_usd,
     call_count: a.call_count + b.call_count,
+    ...((a.cache_hits ?? 0) + (b.cache_hits ?? 0) > 0 ? { cache_hits: (a.cache_hits ?? 0) + (b.cache_hits ?? 0) } : {}),
   };
 }

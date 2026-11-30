@@ -330,14 +330,25 @@ entries:
     # catalogue (ADR-0063).
     exceptions:
       - id: totp-rfc6238
-        pattern: '(?:algorithm\s*[:=]\s*[''"]?SHA-?1|otpauth://)'
+        # #4546: also an HMAC-SHA1 call inside TOTP/HOTP code (RFC 6238 computes it explicitly)
+        pattern: '(?:algorithm\s*[:=]\s*[''"]?SHA-?1|otpauth://|createHmac\(\s*[''"]sha-?1[''"]|HmacSHA1)'
         near: 'totp|hotp|otplib|authenticator|otpauth|speakeasy'
+        window: 10
         severity: informational
         rationale: "TOTP/HOTP (RFC 6238 / RFC 4226) defaults to HMAC-SHA1 and authenticator apps commonly require it; not CWE-327 misuse"
       - id: hmac-sha1
         pattern: 'HmacSHA1|createHmac\(\s*[''"]sha-?1[''"]|HMACSHA1|hmac\.new\([^)]{0,120}sha1'
         severity: low
         rationale: "HMAC-SHA1: BSI TR-02102 permits SHA-1 in HMAC with conditions; plan migration to HMAC-SHA256"
+      # #4546: the x5t header of a signed JWT is defined as the SHA-1 thumbprint
+      # of the DER certificate (RFC 7515 4.1.7); it identifies the certificate
+      # and protects nothing.
+      - id: certificate-thumbprint
+        pattern: 'createHash\(\s*[''"]sha-?1|MessageDigest\.getInstance\(\s*"SHA-?1|SHA1\.Create\(|hashlib\.sha1'
+        near: '\bx5t\b|thumbprint'
+        window: 1
+        severity: informational
+        rationale: "Certificate thumbprint (JWS x5t header, RFC 7515 4.1.7) is defined as SHA-1 of the DER certificate; identification, not a security property"
       # Anchored to a digest call and to narrow content-addressing markers so
       # that a password digest next to a `checksum` variable or a comment
       # about git history stays High.

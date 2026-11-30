@@ -53,13 +53,16 @@ export function appliesWhenMatches(
  *   - `insufficient_evidence`: the LLM proposed GAP but cited only
  *     missing-input / skipped-pass signals (#3426 post-check);
  *   - `llm_unavailable`: the control's LLM batch failed or returned no usable
- *     answer (#3436; retries exhausted, unparseable or missing evaluation).
+ *     answer (#3436; retries exhausted, provider error or unparseable answer);
+ *   - `llm_incomplete_answer`: the provider answered with valid JSON but the
+ *     answer had no entry for this control, also after one retry in a smaller
+ *     batch (#4562; the model shortened its answer, the provider was reachable).
  * Pass 11 writes it as `not_evaluated_reason` on the WSP control and starts the
  * rationale with the matching prefix below, so a consumer that only sees the
  * rationale (the publication model carries `rationale`, not the field) still
  * classifies the control the same way.
  */
-export const COMPLIANCE_NOT_EVALUATED_REASONS = ['out_of_scope', 'insufficient_evidence', 'llm_unavailable'] as const;
+export const COMPLIANCE_NOT_EVALUATED_REASONS = ['out_of_scope', 'insufficient_evidence', 'llm_unavailable', 'llm_incomplete_answer'] as const;
 export type ComplianceNotEvaluatedReason = (typeof COMPLIANCE_NOT_EVALUATED_REASONS)[number];
 
 /** Rationale prefix per reason; Pass 11 rationales start with exactly this text. */
@@ -67,6 +70,8 @@ export const NOT_EVALUATED_RATIONALE_PREFIX: Readonly<Record<ComplianceNotEvalua
   out_of_scope: 'Not evaluated: the control is scoped to assessment types',
   insufficient_evidence: 'Not assessed (insufficient evidence',
   llm_unavailable: 'Not evaluated: the compliance LLM evaluation',
+  // #4562: must not start with the llm_unavailable prefix (classification is by prefix).
+  llm_incomplete_answer: 'Not evaluated: the compliance LLM answer',
 };
 
 function isNotEvaluatedReason(v: unknown): v is ComplianceNotEvaluatedReason {

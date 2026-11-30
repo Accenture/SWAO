@@ -126,6 +126,10 @@ Die aktivierte Lizenz wird lokal gespeichert unter:
 
 Diese Datei nicht manuell bearbeiten. Bei Beschädigung löschen und neu aktivieren.
 
+In einem Container legen Sie den Lizenzstatus auf ein dauerhaftes Volume (`SWAO_CONFIG_DIR`, von
+jedem SWAO-Image auf `/swao-home` gesetzt); sonst ist jeder Containerstart ein Erststart mit neuem
+Fingerprint. Siehe [Docker-Deployment](/de/runbooks/docker-deployment#lizenz-und-tresor-dauerhaft-speichern).
+
 ```bash
 # Linux/macOS
 rm ~/.swao-license.json

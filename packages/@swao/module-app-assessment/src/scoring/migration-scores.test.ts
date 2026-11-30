@@ -105,6 +105,18 @@ describe('computeCloudNativeScore', () => {
     expect(computeCloudNativeScore([F('III (Config)', 'pass'), F('XI (Logs)', 'fail')], weighted)!.score).toBe(0.75);
   });
 
+  it('#4549: V, VII and XII carry the modest catalogue weight 0.5', () => {
+    expect(cat.cloud_native.factor_weights).toMatchObject({ V: 0.5, VII: 0.5, XII: 0.5, II: 1, III: 1, VIII: 1, IX: 1, XI: 1 });
+    // 5 x 1.0 pass + 3 x 0.5 fail: 5 / 6.5 = 0.77; eight factors, all determinate.
+    const r = computeCloudNativeScore([
+      F('III (Config)', 'pass'), F('II (Dependencies)', 'pass'), F('VIII (Concurrency)', 'pass'), F('XI (Logs)', 'pass'),
+      F('IX (Disposability)', 'pass'), F('VII (Port binding)', 'fail'), F('XII (Admin processes)', 'fail'), F('V (Build, release, run)', 'fail'),
+    ], cat)!;
+    expect(r.score).toBe(0.77);
+    expect(r.factors_total).toBe(8);
+    expect(r.factors.find((f) => f.factor.startsWith('XII'))?.weight).toBe(0.5);
+  });
+
   it('returns null when no factor was reported', () => {
     expect(computeCloudNativeScore([], cat)).toBeNull();
   });

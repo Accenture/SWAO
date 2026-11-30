@@ -45,6 +45,7 @@ import { LENS_SAVE_OPTIONS, LENS_SAVE_YES, lensRunArgs, lensSaveQuestionNeeded }
 import { linkedAppCatalogueNotice, linkedAppCatalogueShortNotice, linkedAppSeedPrefill, lzCatTargetsArgs } from './lz-source-choice.js';
 import { TargetLzNotice, TARGET_LZ_SKIP, TARGET_LZ_SKIP_OPTION, TARGET_LZ_MARKET_SCAN, targetLzMarketScanOption, lzMarketScanArgs, TARGET_LZ_TITLE, TARGET_LZ_PROVIDER_KEYS, TARGET_LZ_GAP_KEYS, TARGET_LZ_PROVIDER_HINT, TARGET_LZ_FILTER_KEYS, TARGET_LZ_MANUAL_REGION_KEYS, targetLzRegionKeys } from './TargetLzNotice.js';
 import { setupLzTargetsFor, setupLzTargetsLine, setupTargetsNotOffered, providersWithoutRegion, providersWithoutRegionNotice } from './setup-lz-targets.js';
+import { readAppLzPrimaryState, lzPrimaryOptions, lzPrimaryEdits, saveAppLzPrimary, LZ_PRIMARY_KEEP, LZ_PRIMARY_CLEAR } from './lz-primary-step.js'; // #4564
 import { APP_SAVE_YES, appDefaultEdits, appRunChoiceArgs, runAppLlmConfig, appSaveHint, appSaveOptions, saveAppDefault, selectionDiffers } from './app-run-defaults.js';
 import { MultiSelect } from '@swao/tui-kit';
 import { DetailRow, guidanceOwnsKey, FinishPanel, FINISH_MAIN_MENU, FINISH_PANEL_KEYS, type FinishItem } from '@swao/tui-kit';
@@ -288,6 +289,8 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
   const setupLz = useMemo(() => setupLzTargetsFor(workspace, app, scaffold.resolveSetupLzTargets, () => []), [workspace, app, scaffold.resolveSetupLzTargets]);
   // #4285 (#4289 AC2): providers chosen without any region, named before the run.
   const [lzProvidersWithoutRegion, setLzProvidersWithoutRegion] = useState<string[]>([]);
+  // #4564: a refused write of the primary landing zone (the run continues).
+  const [lzPrimaryError, setLzPrimaryError] = useState<string | null>(null);
   const [vcsUrl, setVcsUrl]       = useState('');
   const [vcsRef, setVcsRef]       = useState('');
   const [, setVcsSubdir] = useState('');
@@ -1313,9 +1316,43 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
           subtitle={`App ${app}`}
           rows={[{ label: 'Targets', value: appLzCatTargets.join(', ') }]}
           risk={providersWithoutRegionNotice(lzProvidersWithoutRegion)}
-          onConfirm={beginRun}
+          onConfirm={() => { if (workspace) setPhase('input-app-lz-primary'); else beginRun(); }}
           active={!nav.dialogOpen}
         />
+      </FlowFrame>
+    );
+  }
+
+  // #4564 (owner decision 2026-11-28): the user marks one selected target as the primary
+  // landing zone. Enter keeps the stored state (nothing written, ADR-0067); a mark or a
+  // clear writes assessment.landing_zone.primary to the app .swao.yml (lz-primary-step.ts).
+  if (phase === 'input-app-lz-primary') {
+    const state = readAppLzPrimaryState(workspace, app);
+    return (
+      <FlowFrame {...frame} title={TARGET_LZ_TITLE} subtitle="Primary landing zone" keys={K_PICKER} guidance={{ title: 'Primary landing zone', what: 'Optional: mark one selected target as the primary landing zone of this app. The cover and the Landing Zone Readiness section show its verdict; without a primary they show the target SWAO recommends and say that no primary is selected. Confirming without a change keeps the current state and writes nothing.', ...pickGuidance }}>
+        <Text>App: <Text {...tone('accent')}>{app}</Text>, targets: <Text {...tone('accent')}>{appLzCatTargets.join(', ')}</Text></Text>
+        <Text {...tone('muted')}>Primary now: {state.primary ?? 'none selected'} (assessment.landing_zone.primary in apps/{app}/.swao.yml)</Text>
+        {lzPrimaryError && <Text {...tone('error')}>{lzPrimaryError}</Text>}
+        <Box marginTop={1}>
+          <SelectInput
+            label="Primary landing zone"
+            visibleCount={PICKER_VISIBLE_COUNT}
+            options={lzPrimaryOptions(appLzCatTargets, state, setupLz.resolved)}
+            initialIndex={0}
+            showKeyHints={false}
+            onCursorChange={onPickCursor}
+            onSelect={(v) => {
+              if (v !== LZ_PRIMARY_KEEP && workspace) {
+                const err = saveAppLzPrimary(workspace, app, lzPrimaryEdits(v, appLzCatTargets, state, setupLz.resolved));
+                if (err) { setLzPrimaryError(err); return; }
+                try { logApp(app, 'info', 'assess.lz.primary.saved', `Primary landing zone ${v === LZ_PRIMARY_CLEAR ? 'cleared' : `set to ${v}`}`, { context: { app_id: app, primary: v === LZ_PRIMARY_CLEAR ? null : v } }); } catch { /* best-effort */ }
+              }
+              setLzPrimaryError(null);
+              beginRun();
+            }}
+            active
+          />
+        </Box>
       </FlowFrame>
     );
   }
@@ -1406,6 +1443,8 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
                     setPhase('input-app-lz-gap');
                     return;
                   }
+                  // #4564: the primary landing zone step, before the run.
+                  if (workspace) { setLzPrimaryError(null); setPhase('input-app-lz-primary'); return; }
                   beginRun();
                 }}
               />
@@ -1433,6 +1472,8 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
                 ? `${appLzCatProviders[0]}:${v}`
                 : v;
               setAppLzCatTargets([target]);
+              // #4564: the manual entry path offers the primary landing zone step too (parity with the region picker).
+              if (workspace) { setLzPrimaryError(null); setPhase('input-app-lz-primary'); return; }
               beginRun();
             }}
             active

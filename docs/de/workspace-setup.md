@@ -113,7 +113,32 @@ assessment:
 - `tag`: Alles wird analysiert; Befunde, die nur auf Testcode beruhen, werden als `test_code` gekennzeichnet und um eine Schweregradstufe abgesenkt (der ursprüngliche Schweregrad bleibt erhalten).
 - `exclude`: Testdateien werden nicht gelesen. Der Secret-Scan deckt sie weiterhin ab: Ein Passwort im Testcode bleibt ein Befund, gekennzeichnet als Testcode.
 
-Testcode wird über eingebaute Regeln erkannt (`src/test/`, `test/`, `tests/`, `__tests__/`, `systemtest/`, `e2e/`, `mock/`, `*.test.ts`, `*.spec.js`, `*Test.java`, `*IT.java`, `*ITest.java`, ...) sowie über die Testordner, die in `pom.xml`, Gradle-Source-Sets und der vitest- / jest-Konfiguration deklariert sind. `keep_patterns` hat Vorrang vor allen Regeln. Eine App-`.swao.yml` hat Vorrang vor der Workspace-Einstellung. Der Abschnitt **Assessment Scope** der Publikation zeigt den Modus, die Zahl der Testdateien und die gekennzeichneten Befunde.
+Testcode wird über eingebaute Regeln erkannt (`src/test/`, `test/`, `tests/`, `__tests__/`, `__fixtures__/`, `testfixtures/`, `stubs/`, `fakes/`, `systemtest/`, `e2e/`, `mock/`, `*.test.ts`, `*.spec.js`, `stub.ts`, `fakes.mjs`, `*Test.java`, `*IT.java`, `*ITest.java`, ...) sowie über die Testordner, die in `pom.xml`, Gradle-Source-Sets und der vitest- / jest-Konfiguration deklariert sind. `keep_patterns` hat Vorrang vor allen Regeln. Eine App-`.swao.yml` hat Vorrang vor der Workspace-Einstellung. Der Abschnitt **Assessment Scope** der Publikation zeigt den Modus, die Zahl der Testdateien und die gekennzeichneten Befunde.
+
+Zwei Passes wenden in jedem Modus, auch im Standard `include`, eine feste Regel an: Testcode läuft im migrierten Workload nicht mit. Egress ([Pass 07](/de/passes/07-egr)) und schwache Kryptografie ([Pass 08](/de/passes/08-crypto)), die nur im Testcode gefunden werden, sind daher informativ und blockieren die Migration nie. Derselbe Nachweis im Produktivcode behält seine Bewertung.
+
+## Dateien von der Bewertung ausschließen
+
+Manche Dateien eines Quellbaums sind Daten, kein Code: Regeltabellen, mitgelieferte Scanner, Beispiel- oder Fixture-Anwendungen. `source.exclude` in der App-`.swao.yml` nimmt sie aus jedem Pass heraus:
+
+```yaml
+# apps/<id>/.swao.yml
+source:
+  path: wsp/inputs/source/
+  exclude:                     # Globs relativ zur Wurzel des Quellbaums
+    - "pass-catalogs/**"       # eine Regeltabelle, die schwache Algorithmen beim Namen nennt
+    - "vendor/scanner/**"
+```
+
+- Jeder Pass lässt die ausgeschlossenen Dateien weg. Der Secret-Scan liest sie weiterhin, sodass ein Ausschluss nie ein offengelegtes Credential verbirgt.
+- Das Run-Manifest hält die Regeln und die Zahl der ausgeschlossenen Dateien fest (`files_assessed.source_scope.exclude_rules`, `files_excluded`). Der [Code-Health-Verlauf](/de/passes/26-quality) vergleicht diese Einstellungen zwischen Läufen, sodass eine Änderung der Bewertung durch eine andere Dateimenge nicht als Codeänderung gelesen wird.
+- Für Testcode gilt `assessment.test_code`, für alles andere, was nicht zum Workload gehört, `source.exclude`.
+
+## Wählbare Anbieter {#waehlbare-anbieter}
+
+SWAO hat keine Einstellung, die ein Bewertungsergebnis senkt, erhöht oder ersetzt: Ergebnisse ändern sich nur, wenn sich die Eingaben ändern (Quellcode, Ingestion-Dateien). Die App-`.swao.yml` hält den Umfang (`source.exclude`) und Ihre Entscheidungen (`assessment.landing_zone.primary`). Die früheren Schlüssel `assessment.egress.declared` und `assessment.vendor_sdk.declared` wurden zugunsten von Nachweisen aus dem Quellcode entfernt (#4568): Eine Datei, die sie noch enthält, bleibt gültig, und `swao assess` gibt je Schlüssel eine Warnung aus und ignoriert ihn.
+
+Stattdessen erkennt SWAO einen wählbaren Anbieter am Code selbst. Steht neben einem US-Dienst mit souveräner Bewertung `unavailable` oder `partial` (etwa einer gehosteten LLM-API) eine Alternative derselben Katalogkategorie mit Bewertung `available` (ein EU-souveräner oder selbst betriebener Dienst, etwa STACKIT AI Model Serving oder ein lokaler Ollama-Endpunkt), wird der US-Dienst höchstens mit mittel bewertet und ist nie ein Migrationsblocker. Der Befund nennt die Alternative mit `Datei:Zeile` und die Bewertung, die er ohne sie hätte. Es zählen nur Nachweise im Produktivcode: ein Paket außerhalb von Dev- und Test-Abhängigkeiten oder eine http(s)-Endpunkt-URL im Produktivcode; eine Erwähnung, ein Kommentar oder ein Treffer nur im Testcode zählt nicht. Dieselbe Regel gilt für ein Vendor-SDK, dessen Pakete alle Clients einer solchen Dienstkategorie sind, etwa der Bedrock-Runtime-Client. Details: [Pass 07](/de/passes/07-egr#waehlbarer-anbieter) und [Pass 01](/de/passes/01-inv).
 
 ## Nach dem Setup
 

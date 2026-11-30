@@ -42,17 +42,52 @@ Key flags:
 | `SWAO_LLM_PROVIDER` | No | Override default LLM provider (`anthropic`, `ollama`, `openai`) |
 | `SWAO_LOG_LEVEL` | No | Log verbosity: `debug`, `info`, `warn`, `error` |
 | `SWAO_WORKSPACE` | No | Default workspace path inside the container |
+| `SWAO_CONFIG_DIR` | Set by the image | One directory for the licence state, the licence file and the credential vault. Every SWAO image sets it to `/swao-home` and declares that volume |
+| `SWAO_VAULT_ID` | Recommended with a persisted vault | Any stable, non-secret id (for example the deployment name). It replaces user and host name in the vault key, so the vault stays readable when the container host name changes. A vault written without it cannot be read with it, and the reverse |
+| `SWAO_CREDENTIAL_<NAME>` | No | A credential from the environment, for example `SWAO_CREDENTIAL_ANTHROPIC_API_KEY`; used even when the vault cannot be read |
+| `SWAO_MCP_TOKEN` | Yes for a published MCP port | Bearer token of the MCP HTTP server, see section 4 |
+
+### Persisting the licence and the vault
+
+Without a volume on `/swao-home`, every container start is a first run: the licence sees a new machine fingerprint and the credential vault is empty. Mount a persistent volume there and set a fixed `SWAO_VAULT_ID`:
+
+```bash
+docker run --rm \
+  -e SWAO_VAULT_ID=swao-team \
+  -v swao_home:/swao-home \
+  -v "$(pwd)/workspace:/workspace" \
+  ghcr.io/accenture/swao:latest \
+  assess --app sovereign-health --workspace /workspace
+```
+
+If the vault cannot be decrypted (another machine, user or `SWAO_VAULT_ID`, or a damaged file), SWAO still reads credentials from `SWAO_CREDENTIAL_*` variables and refuses only to write to the vault; the message names the causes. To start a new vault, move the old file away and store the credentials again.
+
+Outside a container, `SWAO_CONFIG_DIR` and `SWAO_VAULT_ID` are optional; without them every file keeps its usual location.
+
+### Kubernetes (Helm)
+
+The example chart in `examples/helm/swao/` runs SWAO as a Job with the same layout. The relevant values:
+
+```yaml
+home:
+  pvcName: swao-home        # existing PersistentVolumeClaim, mounted on /swao-home; without it every pod is a first run
+  vaultId: swao-prod        # becomes SWAO_VAULT_ID
+credentialsSecretName: swao-credentials   # existing Secret whose keys are SWAO_CREDENTIAL_* names (envFrom)
+```
+
+Prefer `credentialsSecretName` over the inline `credentials:` map, so no credential value sits in the values file.
 
 ---
 
-## 3. Run doctor before assess
+## 3. Run the health check before assess
 
 ```bash
 # Check all probes before running a full assessment
 docker run --rm \
   -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}" \
+  -v swao_home:/swao-home \
   ghcr.io/accenture/swao:latest \
-  doctor
+  health-check
 ```
 
 ---
@@ -71,24 +106,33 @@ services:
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - SWAO_LOG_LEVEL=info
+      - SWAO_VAULT_ID=swao-compose
     volumes:
       - workspace:/workspace
       - output:/output
+      - swao_home:/swao-home
     command: assess --app sovereign-health --workspace /workspace --output /output
 
   swao-mcp:
     image: ghcr.io/accenture/swao:latest
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - SWAO_VAULT_ID=swao-compose
+      - SWAO_MCP_TOKEN=${SWAO_MCP_TOKEN}   # mandatory with --allow-remote
+    volumes:
+      - swao_home:/swao-home
     ports:
       - "3737:3737"
-    command: mcp --http --port 3737
+    command: mcp --http --host 0.0.0.0 --port 3737 --allow-remote
     restart: unless-stopped
 
 volumes:
   workspace:
   output:
+  swao_home:
 ```
+
+A published MCP port is a remote bind: inside the container the server must listen on all interfaces, which needs `--allow-remote`, and with `--allow-remote` it refuses to start without `SWAO_MCP_TOKEN`. Every client sends `Authorization: Bearer <token>`. The server has no TLS of its own: keep it on a trusted network or behind a TLS proxy. See [MCP integration](/runbooks/mcp-integration).
 
 Start the MCP server in the background and run a one-shot assessment:
 

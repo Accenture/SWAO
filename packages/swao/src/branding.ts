@@ -23,7 +23,7 @@ import { buildProvenance, buildTag, versionWithBuild } from '@swao/core';
 
 // Kept as a literal so release-version-consistency.gate.mjs can parse it.
 // bump-version.mjs updates this constant in lockstep with package.json.
-export const SWAO_VERSION = '1.7.0';
+export const SWAO_VERSION = '1.7.1';
 
 // #4430: the build that produced this bundle (stamped by scripts/build-lib.mjs
 // buildBundle; "source" for `node dist/index.js`). SWAO_VERSION stays the plain

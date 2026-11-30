@@ -24,3 +24,15 @@ llm:
 #     SWAO_CREDENTIAL_ANTHROPIC_API_KEY: sk-ant-...
 #     SWAO_CREDENTIAL_VCS_TOKEN: ghp_...
 credentials: {}
+
+# #4545: preferred for real credentials: an existing Kubernetes Secret whose keys are
+# SWAO_CREDENTIAL_* names; injected with envFrom, so no value sits in the values file.
+credentialsSecretName: ""
+
+# #4544: persisted SWAO home (SWAO_CONFIG_DIR=/swao-home): licence state, licence file and
+# credential vault. Without a claim every Job pod starts as a first run (new licence
+# fingerprint, empty vault). vaultId is any stable, non-secret id (for example the release
+# name) so the vault stays readable although the pod host name changes.
+home:
+  pvcName: ""
+  vaultId: ""

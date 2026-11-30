@@ -27,9 +27,14 @@ import { z } from 'zod';
  *
  * Every price is an on-demand (pay-as-you-go) list price per hour for one
  * provider, VM size, operating system and region, from the provider's public
- * price API (Azure Retail Prices API, AWS Price List bulk API). The sources
- * block records the API, the URL, the retrieval date and (AWS) the
- * publication date of the offer file.
+ * price API (Azure Retail Prices API, AWS Price List bulk API, Open Telekom
+ * Cloud price API, STACKIT PIM API). The sources block records the API, the
+ * URL, the currency, the retrieval date and (AWS, OTC) the publication date of
+ * the source.
+ *
+ * #4548: otc (eu-de) and stackit (eu01) are optional providers; a table
+ * without them stays valid. Currency is per source and per row (Azure and AWS
+ * list in USD, OTC and STACKIT in EUR); the cost model converts each row.
  *
  * The prices folder has no index.json on purpose: the LZ catalogue loader
  * treats a subfolder with an index.json as a provider catalogue.
@@ -41,7 +46,7 @@ import { z } from 'zod';
 /** Price table path relative to an LZ catalogue folder. */
 export const VM_PRICE_TABLE_FILE = 'prices/vm-prices.json';
 
-export const VM_PRICE_PROVIDERS = ['azure', 'aws'] as const;
+export const VM_PRICE_PROVIDERS = ['azure', 'aws', 'otc', 'stackit'] as const;
 export type VmPriceProvider = (typeof VM_PRICE_PROVIDERS)[number];
 
 export const VM_PRICE_OS = ['linux', 'windows'] as const;
@@ -51,6 +56,9 @@ export type VmPriceOs = (typeof VM_PRICE_OS)[number];
  * VM sizes and regions the service cost model prices (Design 103 §4.3).
  * The price fetchers request exactly these, so the table stays small.
  * Azure sizes are ARM SKU names without the `Standard_` prefix.
+ * #4548: OTC sizes are ECS flavour names (general purpose s3, vCPU:RAM 1:2
+ * and 1:4); STACKIT sizes are general purpose g1a flavours (dedicated vCPU,
+ * vCPU:RAM 1:4).
  */
 export const VM_PRICE_TARGETS: Readonly<Record<VmPriceProvider, { region: string; skus: readonly string[] }>> = {
   azure: {
@@ -69,6 +77,17 @@ export const VM_PRICE_TARGETS: Readonly<Record<VmPriceProvider, { region: string
       'r5.large', 'r5.xlarge', 'r5.2xlarge', 'r5.4xlarge', 'r5.8xlarge', 'r5.16xlarge',
     ],
   },
+  otc: {
+    region: 'eu-de',
+    skus: [
+      's3.medium.2', 's3.large.2', 's3.xlarge.2', 's3.2xlarge.2', 's3.4xlarge.2', 's3.8xlarge.2',
+      's3.medium.4', 's3.large.4', 's3.xlarge.4', 's3.2xlarge.4', 's3.4xlarge.4', 's3.8xlarge.4',
+    ],
+  },
+  stackit: {
+    region: 'eu01',
+    skus: ['g1a.1d', 'g1a.2d', 'g1a.4d', 'g1a.8d', 'g1a.16d', 'g1a.32d', 'g1a.60d'],
+  },
 };
 
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'expected YYYY-MM-DD');
@@ -84,7 +103,7 @@ export const VmPriceSourceSchema = z.object({
   currency: Currency,
   /** Date SWAO read the prices. */
   retrieved: IsoDate,
-  /** Publication date of the source, when the API states one (AWS offer file). */
+  /** Publication date of the source, when the API states one (AWS offer file, OTC cachedAt, STACKIT lastUpdatedAt). */
   published: IsoDate.nullable(),
 }).strict();
 export type VmPriceSource = z.infer<typeof VmPriceSourceSchema>;

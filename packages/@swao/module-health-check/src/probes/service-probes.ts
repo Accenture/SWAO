@@ -323,6 +323,7 @@ export function buildResearchCacheProbe(workspacePath: string, now: Date = new D
   const gate = intakeGate(workspacePath, key, label);
   if (gate) return gate;
   const missing: string[] = [];
+  const notResearched: string[] = [];
   const stale: string[] = [];
   const noConfidence: string[] = [];
   const apps = serviceAppDirs(workspacePath);
@@ -330,6 +331,9 @@ export function buildResearchCacheProbe(workspacePath: string, now: Date = new D
   meterStep('research stubs of the apps', () => { for (const a of apps) {
     const dir = join(a.dir, 'wsp', 'inputs', 'research');
     const stubs = API_STUBS.map((t) => readStub(join(dir, `${t}.md`)));
+    // #4553: no stub at all = not researched yet (a normal state when only some apps are
+    // researched); one of the two stubs missing = an incomplete research run (error).
+    if (stubs.every((s) => !s)) { notResearched.push(a.id); continue; }
     if (stubs.some((s) => !s)) { missing.push(a.id); continue; }
     const oldest = Math.min(...stubs.map((s) => Date.parse(String(s!.front['retrieved_at'] ?? ''))).map((t) => (Number.isFinite(t) ? t : 0)));
     if ((now.getTime() - oldest) / 86_400_000 > RESEARCH_STALE_DAYS) stale.push(a.id);
@@ -338,6 +342,7 @@ export function buildResearchCacheProbe(workspacePath: string, now: Date = new D
   } });
   const errors = missing.length > 0 ? [`Research stub missing for app ${listShort(missing)} - run swao service research`] : [];
   const warnings = [
+    ...(notResearched.length > 0 ? [`${notResearched.length} of ${apps.length} service app(s) not researched yet (${listShort(notResearched)}) - run swao service research --app <id> for the apps you assess`] : []),
     ...(stale.length > 0 ? [`Research stub stale (> ${RESEARCH_STALE_DAYS} days) for ${listShort(stale)} - run swao service research --refresh`] : []),
     ...(noConfidence.length > 0 ? [`Confidence data missing for ${listShort(noConfidence)}`] : []),
   ];

@@ -1,0 +1,254 @@
+{
+  "description": "Known bundled versions of each pass catalogue (#4557). A workspace copy in wsp/inputs/pass-catalogs/ whose sha256 (BOM removed, CRLF as LF) is listed here is an unchanged seed and is ignored by the loader. Block entries: per file and entry id, the sha256 of the canonical JSON (keys sorted) of every committed version of that entry; an override entry with a listed hash is an unchanged seed entry and is ignored. Regenerate with: node scripts/pass-catalogs/gen-seed-hashes.mjs",
+  "files": {
+    "pass-03-pii-patterns.yaml": [
+      "2960d2774d526e0ab646dfe5c09bb6014fe1e09c23244dc15ee646015dd5d335",
+      "55409351cc5ea1f5c5bd3e65844a45b7a0cbd417c82460b71d3e3fb7d62ec669",
+      "749ddbe22cac4eb2adb590ac77c69b3624170600553b0d009fb80c838a4702d3"
+    ],
+    "pass-05-runtime-eol.yaml": [
+      "cb7a85b3d5a38ae79c23875e1f11fd2c007f77ef57acb02a6b8c64410f4af97b",
+      "f53b150a2700c0af4a2d64917bc9f43afe090e7cbaaf9695edd75db3e32227d5"
+    ],
+    "pass-08-crypto-algorithms.yaml": [
+      "4abc5a29bc5ee9174f13ba6f0dba8202e0bd3bc9a6b795ac6e26313416648719",
+      "5319d4140f930828bb9b04da5e3e0cf7b609d5ee235ed99a14f8a49a22194df2",
+      "89ca71a77d356924d054d6f3db2a74f00f01d820f3ea2c207b295d82ac8a6279",
+      "bac3420f47cfe9f8c481761b72088aa7bacb2fc828433360ca426f4f71f5f83a",
+      "d7e78c1f9ee196568b4350a1d9489c48403822128aeafeb2d64dfdb2d10bf02e",
+      "e8fe19917bb1ec9ccdc8ca86a6329e8eeaeab4be0a14ab148d89f9b31fe660ab"
+    ],
+    "pass-21-iam-providers.yaml": [
+      "7bd85dfdcef243dbddd980416b32b65de316aca7494be5749ab0786c433e5c04",
+      "9ca633502d3fe56a112a94e59c3a94339152e96dacdbe5f5cc602f6ff1246b61"
+    ]
+  },
+  "entries": {
+    "pass-03-pii-patterns.yaml": {
+      "ba-kundennummer": [
+        "082be9851c0cb06352844bfa2f20ca5bd539cb259ac3fa7fe845d91cfbcede4d"
+      ],
+      "bedarfsgemeinschaftsnummer": [
+        "7da3d2e863795bb34efa6e37d77cf8f54c5c04124b32f51a0dd97517c1da49f1"
+      ],
+      "behandlung": [
+        "8fa38c63b73f0bf0cb592cb421b5c253d7d0918de189f7ad2e2ae39219e40cf9"
+      ],
+      "biometrie": [
+        "7cb88921a8729794a74e16374eb6ecd93e1bb096da63549aa65b74d90587585e"
+      ],
+      "fallnummer": [
+        "0e073c567e34fa491bb9f1258e14ff91a73405176fbe84834ba3eedca37d6d25"
+      ],
+      "gesundheitsdaten": [
+        "e9f83cc4318971b70327383bb2929ab6880d072df1aa9e8fba8264a4e3232736"
+      ],
+      "kindergeld-nr": [
+        "579c19a5d28ec1c127294f4b207ae6b7ae2e7160cffd6f5645f09df41d4863ac"
+      ],
+      "kvnr": [
+        "fc0ce4e252b202f099351206e1717a86f4fbfb0a3c28566549be70e5d5082a51"
+      ],
+      "nationalitaet": [
+        "26db98ab3692e522f42238506db41939b70c3e2dab8ffa2cecb80cc773e84f8d"
+      ],
+      "patientennummer": [
+        "a2f4375f41cd3fad361da031d9e5c494c53105c2dcf65e0265fce8616869c5e5"
+      ],
+      "rentenversicherungsnummer": [
+        "1c64c51bc1114cefceddcd58d0ad65e42ec11669070638b777bae2481f23b97f"
+      ],
+      "sozialversicherungsnummer": [
+        "8ccc24a566a87cad989b4ac15ac0a9316b5e8b070256ca52f246e9d45c265a2f"
+      ],
+      "steueridentifikationsnummer": [
+        "0299c27a9194d5b2107b1b2db086f82d29b97d4ac58bd7697e9511d274a81faf"
+      ],
+      "steuernummer": [
+        "6a2190f59c91d270262d9ee9e954d9fffd4f6e92e5dedd4c51a425d400bbbb78"
+      ]
+    },
+    "pass-05-runtime-eol.yaml": {
+      "dotnet-5": [
+        "7465a5b0ac0d26215bb61ab6f29dfb87d99582c0981470c1a7a8d7535f678dfd"
+      ],
+      "dotnet-6": [
+        "0ee443b2950ae10fd37981176ba4bd381e735a7876ebca42abf8ce957a7ccc70"
+      ],
+      "dotnet-core-31": [
+        "2722271f92d41c9abbb4bdd71fa6f55aa503965b511186f7812f7c4fac24817e"
+      ],
+      "java-11": [
+        "485e872f61a7dc0042cbaef7fb9b22e9691e51824e19ff949f362666a330886f"
+      ],
+      "java-17": [
+        "a3afeede578e742329fc5b68b19e2b36640392c2efc1c3005b8307119ae98b02"
+      ],
+      "java-21": [
+        "7b9fdc087e308f50e0032ca929cd7f3c9109ceb85bea65d0c408a11d8bc6872c"
+      ],
+      "java-25": [
+        "b41c3227d7b01ac10001383abe5fbdfc7433e579c8c9e7cdb56253351b162fbf"
+      ],
+      "java-8": [
+        "2f413286a395598db07cc636f3af7171dad6e7d317deda55be631f18b9870106"
+      ],
+      "nodejs-16": [
+        "bd6b0b88655446fe981f27fb5e9b7f10ad3558ba823b18686fd3c4764d757ad1"
+      ],
+      "nodejs-18": [
+        "35c65e42609a2354f5f1befb313657002d7af906915823db2fa559deee707d2f"
+      ],
+      "nodejs-20": [
+        "9b1fb6089eb111e66620f94178835d1e393c44703555801282a086c9d5fa379b"
+      ],
+      "python-38": [
+        "3dffd8a1f513446cf57c88afa6240b3e5454b3c2b3c08758fb8df05c2f3a0688"
+      ],
+      "python-39": [
+        "7382f91b353d1e1f1b6de432fb2b7eeb26388777c37e6f5139b55c8dfabfd55a"
+      ],
+      "rhel-centos-7": [
+        "03dee6ffb736ebb165f40682b1466d450f80b7cc94aa92fe7446b97a70f9b208"
+      ],
+      "spring-boot-2x": [
+        "e81ada991ab2c2ebf6c80a9a41be09da8e4683e7b5b8cc7fc0dd7c3df4d5f07f"
+      ],
+      "ubuntu-1804-lts": [
+        "475bfdf919de0bf210017b8ec7247fdd8c148fbf8853b54485485cef9feed785"
+      ],
+      "ubuntu-2004-lts": [
+        "35ea61ad2acd93096e3b117cc96a435c7c12e22b71446028e528bbad4fa52a42"
+      ],
+      "windows-server-2008": [
+        "d7b97fc1a29dcce07f6a5006bf54affd2a2e935d60dc581c508fca30c9078cba"
+      ],
+      "windows-server-2012": [
+        "0f073fbfcc8a183d53455bf6d5af3763f09598624eb30c16886e7c4f21766f24"
+      ],
+      "windows-server-2016": [
+        "91c024a787ba235626e5a2aa1d91b390ab7392e33e9b7daecaa140d600a8d3f0"
+      ]
+    },
+    "pass-08-crypto-algorithms.yaml": {
+      "3des": [
+        "3b3b5468f213328172f8eb5af3bcb9924024669415760c782945663c4f2eaf4c",
+        "d33da95e3c6c2e06fe3c99f02545c99586aaff6eaa0f83547c8838fe9a945510",
+        "f52e72575b532844ca332d52a6a4955d09f8c79199a6cc9b1680f089c6d3215a"
+      ],
+      "aes-128-gcm": [
+        "a6b86451f9766501d2ebbb1f9799baaa118ba11f4fd0e95366a2e93e3d1ba092",
+        "fc407d9947762d85c1b8c14adb2b26e8b401adc269bab1f06ea8c67fd644daca"
+      ],
+      "aes-256-gcm": [
+        "41fda318d9bf59a18c3380e765b1ee3c4b76ad82a6e9926b3181fede2e41307f",
+        "5f1eecf81e9245585a3bb1bde9834d9ab0bf3855e3768951a30514e95c03794d",
+        "9379934516bf68a0eaa44d6c642d5f0a979d112f12db997ddfc132d4480484bf"
+      ],
+      "argon2id": [
+        "d3af0bb7ba74a38a7b9ceae65679924edd291b135dd5f711c7594f1d6d3f72bc",
+        "e674249505ee90b9ba12b1817d08e6a598e7cbc065f2343e18878464d8bc447e",
+        "f7cf0ed18afe8ba326544ca57d9ea0ebf7e9fdbaf63f245548341262539d9adc"
+      ],
+      "bcrypt": [
+        "05d111b61dcd050364d5448d1d2b655308d09582aa50e4606ee4cc3b0b0955e6",
+        "4e44ae2236d25bbd043b8e57b15fb0761d8ddbcd265d2507a62f5fa843618d7d"
+      ],
+      "chacha20-poly1305": [
+        "00a5f74c2b2b459ca19aa03e481bd65f1b68375a44782081df4ad79aa32d1f04",
+        "cb90adc4609d3f203abfa858538f99ec6c0f74c207a71a75d283384cd2c0460c"
+      ],
+      "des": [
+        "01d74a81d751d2afa9177cb280063a1689e6a8d2a1d9b8523043123063307049",
+        "17626723ef964d9b3b2a41bd56f1790a283638fde4d0806c5a3f2a121ce2490f",
+        "a94749e27494cebc75f8d5117ddc4c4a52c52f0fca839d3cd7624336176c9c7f"
+      ],
+      "ecb-mode": [
+        "b64c5e7d0d14c6aa4a017a2e07749b3c01feeb92242258c245f13410da9e8c7a",
+        "cf8803afe48e4f706a98b69e0fc343681e359ed4730fe5dbe14e08ddc136c2d2"
+      ],
+      "ecdsa-p256": [
+        "498aef26560df3ac1c09bc1fb94121b6ceb49a8930e2ced937aac8acaa82a215",
+        "675196b85369d6b8ebcc6e604e55d58ba00b08f86def36a72771030eea48e1de"
+      ],
+      "ecdsa-p384": [
+        "3229a89486a4c096348304eecf3062c1949a44d554925c1b2373a22f3a2b403f",
+        "ec6a34d9b8d08d59be91e4d43c22b518e9070a10826c312861bcb43f63a85317"
+      ],
+      "hkdf-sha256": [
+        "b26624189a4b23966dd6057903afe8c57bad45911674f6f62d2f5da25f60aa87",
+        "bc6198aa0c753096ddadc2e3f5a40902e72a37e9af5a11cc76319e3d8d2f835e"
+      ],
+      "hmac-sha2": [
+        "3918d7f74b3ace409567045c6734043cc43caba9ff6113fc0121af96dca5a12d",
+        "9d878c9df7fe85a2df53d12d219e147f759a9db19b15f5d7a8f7630be5a6ba93"
+      ],
+      "md5": [
+        "637d0ad420098c09522be4ca58b0ecf1fdcdb4676c0a515c6a7b7a4b27c9cc12",
+        "768c0100f1cbfa61506d59833a4c878f794c2e16b288c93ae838d2cf9f18dded",
+        "eb11c2979b34b3958a78fd0891157ae6463adecc112c9f1650423a6697472b54"
+      ],
+      "pbkdf2-sha2": [
+        "10487c3691b4b6581bc643fe63d716d143e8ea175b86ddea8bc5769cb15c1638"
+      ],
+      "rc4": [
+        "696a68177769d4ec348b98cc956d7c90eb59312b3c21f6482935c5b381c84790",
+        "d8cd134c337b5fc11e5c27d5ff3af783e0b08f9ec295dac5f2b146f238acbb29",
+        "fa7f809b374e76827a79e7288802e4c85b8ac6b1ab003d823e29e4ba56881218"
+      ],
+      "rsa-oaep-sha256": [
+        "413b17f2f512600ede2ed43de5bdd20258e1dea779d6a727ac3ff9121d6660e2",
+        "5b03e11f752b881fcefa012f4c5798f501c4fc371a9fc872bfb50155cb802e6e"
+      ],
+      "rsa-pkcs1v1-5": [
+        "50cb86e807ae1aa92416e591f642ca658d94340f0139b2f36fc0298fa501d32e",
+        "7580dc95829cfde043afa57ee6e08bc97c16a93fd3500361e57b4252a6ce6e5a"
+      ],
+      "scrypt": [
+        "e85b3c96ab806abf7588a7f6c0542d5dc4dc03ca5f0aab66ca7c310766911b06"
+      ],
+      "sha1": [
+        "4156a93f4cac37bd09ad484229de28091122bb8fe073a05e6be4f8cc7aac8600",
+        "921733dba853bf454d514211b098cad7c5b2e0827f9f0f8743cde5c5d2282da0",
+        "9f1feaec73852fda0081dce92238e9b08d1cd66a045a7b94d7745d9c51a0bea5",
+        "c107aa4db3068a31e27cf849732ca60cb8ee659d1cd2123de5f8aa0fb2f56fe6",
+        "ea72f63a63c763313866b0e3722864c1a361a6eaa1ea54f30864c38f44b9881d"
+      ],
+      "sha2-sha3": [
+        "86174d05bf6e6f5c2a8c7db4a8f7c13d5fcbd3d82327dac929f6981227b4f992"
+      ],
+      "spring-legacy-password-encoder": [
+        "627643bffeb2e05ea035ba3cbdc1b024833f9e039850afa91055d1b213202490"
+      ]
+    },
+    "pass-21-iam-providers.yaml": {
+      "adfs": [
+        "c6afe8335fd8b3a4f1672d2442c85e4aa3f22f4b0042243d5c41bc58aaeb4595"
+      ],
+      "authentik": [
+        "74ce1241c539f93f9dce0a0e963ebf64f45647a65388b29edbeeed8fcffe5e96"
+      ],
+      "bundid": [
+        "e436a0e60327e3526f24174e8cef86249ecd461d12d155c6d7c7689941ec7991"
+      ],
+      "elster-nezo": [
+        "bc5164e7bd813d2c6d2a90ea70182292b1fddc284feb8b47e3acbbd0c634b1df"
+      ],
+      "forgerock": [
+        "487cbf113893bc3ab7328e260b68eba5e0287b80398d04dd2367974794ad4f4d"
+      ],
+      "keycloak": [
+        "f4a64a3dc2ea0d62b18c373a291a3e3d9bb8b0ef8a1b9b74cbc04b00cf25c283"
+      ],
+      "ping-identity": [
+        "0cfd4e6a11e67b3d081beabeda81dadcccbe1c01c68944ea781eabdaadf5adac"
+      ],
+      "shibboleth": [
+        "a9aa83ac7b4d8b08a461d8be85c61da23e76cd34d122fe0c65e1e1373a84095d"
+      ],
+      "zitadel": [
+        "d8788015daaf38b5665ebeebf5ee1803aaa0d69ba711e9a9f2ebee0581923c41"
+      ]
+    }
+  }
+}

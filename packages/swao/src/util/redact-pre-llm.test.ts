@@ -57,7 +57,7 @@ describe('redactPreLlm', () => {
     });
 
     it('redacts secret-shaped tokens', () => {
-      const { text, counts } = redactPreLlm('export ANTHROPIC_KEY=sk-abcdef0123456789ABCDEF01');
+      const { text, counts } = redactPreLlm('export ANTHROPIC_KEY=sk-abcdef0123456789ABCDEF01'); // gitleaks:allow (#4551): redaction test input
       expect(text).toContain('[REDACTED-SECRET]');
       expect(counts.secret_shape).toBe(1);
     });

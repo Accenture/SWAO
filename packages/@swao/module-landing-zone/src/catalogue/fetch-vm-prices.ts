@@ -32,19 +32,28 @@
  *   `RunInstances:0800` and the `:0002:box` row carry Linux-equal prices and
  *   are ignored on purpose).
  *
- * `swao lz catalogue update` runs both fetchers in the same run as the
+ * - #4548: Open Telekom Cloud price API
+ *   (https://calculator.otc-service.com/en/open-telekom-price-api/), ECS
+ *   records of one region in EUR; the API the OTC live driver reads.
+ * - #4548: STACKIT PIM API (https://pim.api.stackit.cloud/v1/skus), server
+ *   SKUs of one region in EUR; the API the STACKIT catalogue normaliser reads.
+ *
+ * `swao lz catalogue update` runs the fetchers in the same run as the
  * service catalogues and writes `prices/vm-prices.json` next to them.
  */
 
 import {
   VM_PRICE_OS,
+  VM_PRICE_PROVIDERS,
   VM_PRICE_TARGETS,
   type VmPriceOs,
   type VmPriceProvider,
   type VmPriceRow,
   type VmPriceSource,
   type VmPriceTable,
+  providerLabel, // #4296
 } from '@swao/core';
+import { OTC_DEFAULT_PRICE, parseOtcAmount } from '../live/otc/otc-driver.js';
 
 export const AZURE_RETAIL_PRICES_API = 'https://prices.azure.com';
 export const AWS_PRICE_LIST_BULK_API = 'https://pricing.us-east-1.amazonaws.com';
@@ -322,11 +331,171 @@ export async function fetchAwsVmPrices(opts: VmPriceFetchOptions = {}): Promise<
 }
 
 // ---------------------------------------------------------------------------
+// #4548: Open Telekom Cloud price API (public, no login, EUR)
+// ---------------------------------------------------------------------------
+
+/**
+ * ECS records of the OTC price API (the same API and record shape the OTC
+ * live driver reads in listPrices, otc-driver.ts). One record per flavour,
+ * operating system and region; `priceAmount` is "0.113850 EUR" and is parsed
+ * with the driver's parseOtcAmount.
+ */
+interface OtcEcsRecord {
+  id?: string;
+  opiFlavour?: string;
+  productName?: string;
+  currency?: string;
+  priceAmount?: string;
+  unit?: string;
+  region?: string;
+}
+
+/**
+ * OS of an ECS price record from its id suffix: `_LI` (Open Linux) is Linux,
+ * `_WI` is Windows with the licence included; the Oracle, SUSE, SAP and Red
+ * Hat records (`_OR`, `_SU`, `_SA`, `_RH`) and storage records are dropped.
+ * eu-nl ids carry a `-eu-nl` suffix after the OS code. Exported for tests.
+ */
+export function otcRecordOs(id: string | undefined): VmPriceOs | null {
+  const m = /_([A-Z]+)(?:-[a-z0-9-]+)?$/.exec(id ?? '');
+  if (m?.[1] === 'LI') return 'linux';
+  if (m?.[1] === 'WI') return 'windows';
+  return null;
+}
+
+/**
+ * ECS flavour of a record: `opiFlavour` (live API). The synthetic mock CSP
+ * records carry no `opiFlavour`; for them the last word of `productName` is
+ * used when it is one of the requested flavours.
+ */
+function otcRecordFlavour(r: OtcEcsRecord, skus: readonly string[]): string | undefined {
+  if (r.opiFlavour) return r.opiFlavour;
+  const tail = (r.productName ?? '').trim().split(/\s+/).pop();
+  return tail && skus.includes(tail) ? tail : undefined;
+}
+
+export async function fetchOtcVmPrices(opts: VmPriceFetchOptions = {}): Promise<VmPriceFetchResult> {
+  const region = opts.region ?? VM_PRICE_TARGETS.otc.region;
+  const skus = opts.skus ?? VM_PRICE_TARGETS.otc.skus;
+  const timeoutMs = opts.timeoutMs ?? VM_PRICE_FETCH_TIMEOUT_MS;
+  const url = `${trimBase(opts.baseUrl ?? OTC_DEFAULT_PRICE)}/?serviceName%5B%5D=ecs&limitMax=10000`;
+  const resp = await get('otc', url, timeoutMs);
+  let doc: { response?: { cachedAt?: string; result?: Record<string, unknown> } };
+  try { doc = (await resp.json()) as typeof doc; } catch (e) {
+    throw new VmPriceFetchError('otc', url, `response is not JSON: ${(e as Error).message}`);
+  }
+  const ecs = doc.response?.result?.['ecs'];
+  if (!Array.isArray(ecs)) throw new VmPriceFetchError('otc', url, 'response has no response.result.ecs array');
+
+  const found = new Map<string, { price: number; currency: string }>();
+  let currency = 'EUR';
+  for (const r of ecs as OtcEcsRecord[]) {
+    if (r.region !== region || r.unit !== 'h') continue;
+    const os = otcRecordOs(r.id);
+    const sku = otcRecordFlavour(r, skus);
+    if (!os || !sku || !skus.includes(sku)) continue;
+    const price = parseOtcAmount(r.priceAmount);
+    if (price === undefined || !(price > 0)) continue;
+    const cur = r.currency && /^[A-Z]{3}$/.test(r.currency) ? r.currency : 'EUR';
+    found.set(`${sku}/${os}`, { price, currency: cur });
+    currency = cur;
+  }
+  const rows: VmPriceRow[] = [];
+  for (const sku of skus) for (const os of VM_PRICE_OS) {
+    const v = found.get(`${sku}/${os}`);
+    if (v) rows.push({ provider: 'otc', sku, os, region, currency: v.currency, price_per_hour: Math.round(v.price * 1e6) / 1e6 });
+  }
+  const cached = /^(\d{4}-\d{2}-\d{2})/.exec(doc.response?.cachedAt ?? '');
+  return {
+    // #4296: provider names only through providerLabel
+    source: { provider: 'otc', api: `${providerLabel('otc')} price API`, url, region, currency, retrieved: opts.today ?? todayUtc(), published: cached ? cached[1]! : null },
+    rows,
+    missing: missingPairs(skus, rows),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// #4548: STACKIT PIM API (public, no login, EUR)
+// ---------------------------------------------------------------------------
+
+/** STACKIT PIM API (the same unauthenticated API the STACKIT catalogue normaliser reads). */
+export const STACKIT_PIM_API = 'https://pim.api.stackit.cloud';
+
+interface StackitPimSku {
+  title?: string;
+  region?: string;
+  category?: string;
+  product?: string;
+  unit?: string;
+  price?: string;
+  currency?: string;
+  deprecated?: string;
+  attributes?: { flavor?: string | null; metro?: boolean; vCPU?: number | null; licenseName?: string; metric?: string; cpuOverprovisioning?: boolean } | null;
+}
+
+/** The PIM API lists the euro sign as currency; the table needs the ISO 4217 code. */
+const EURO_SIGN = String.fromCharCode(0x20ac);
+const pimCurrency = (c: string | undefined): string => (c === EURO_SIGN || c === 'EUR' ? 'EUR' : (c ?? ''));
+
+/**
+ * Linux and Windows prices for STACKIT servers from the PIM API.
+ *
+ * - Linux: the single-AZ (`metro: false`) server SKU of the flavour in the
+ *   region, product "Server", per hour, without an OS licence ("Free OS" on
+ *   the STACKIT price table).
+ * - Windows: the server price plus the "Windows Server Standard License for
+ *   VM with dedicated vCPU" SKU of the region (metric vCPU, per hour) times
+ *   the flavour's vCPU count. The g1a flavours have dedicated vCPUs
+ *   (cpuOverprovisioning false), so the dedicated licence SKU applies. When
+ *   that licence SKU is absent, no Windows price is written and the cost
+ *   model marks the estimate as priced at Linux rates.
+ */
+export async function fetchStackitVmPrices(opts: VmPriceFetchOptions = {}): Promise<VmPriceFetchResult> {
+  const region = opts.region ?? VM_PRICE_TARGETS.stackit.region;
+  const skus = opts.skus ?? VM_PRICE_TARGETS.stackit.skus;
+  const timeoutMs = opts.timeoutMs ?? VM_PRICE_FETCH_TIMEOUT_MS;
+  const url = `${trimBase(opts.baseUrl ?? STACKIT_PIM_API)}/v1/skus`;
+  const resp = await get('stackit', url, timeoutMs);
+  let doc: { lastUpdatedAt?: string; services?: StackitPimSku[] };
+  try { doc = (await resp.json()) as typeof doc; } catch (e) {
+    throw new VmPriceFetchError('stackit', url, `response is not JSON: ${(e as Error).message}`);
+  }
+  if (!Array.isArray(doc.services)) throw new VmPriceFetchError('stackit', url, 'response has no services array');
+
+  const inRegion = doc.services.filter((s) => s.region === region && s.category === 'Compute Engine' && s.unit === 'Hours' && s.deprecated !== 'Yes');
+  const licence = inRegion.find((s) => s.product === 'Windows Server' && s.attributes?.licenseName === 'windows-server-standard'
+    && s.attributes.metric === 'vCPU' && s.attributes.cpuOverprovisioning === false);
+  const licencePerVcpu = licence ? Number(licence.price) : Number.NaN;
+
+  const rows: VmPriceRow[] = [];
+  let currency = 'EUR';
+  for (const sku of skus) {
+    const s = inRegion.find((x) => x.product === 'Server' && x.attributes?.flavor === sku && x.attributes.metro === false);
+    const price = Number(s?.price);
+    if (!s || !(price > 0)) continue;
+    const cur = pimCurrency(s.currency);
+    if (!/^[A-Z]{3}$/.test(cur)) continue;
+    currency = cur;
+    rows.push({ provider: 'stackit', sku, os: 'linux', region, currency: cur, price_per_hour: Math.round(price * 1e6) / 1e6 });
+    const vcpu = s.attributes?.vCPU;
+    if (licence && licencePerVcpu > 0 && pimCurrency(licence.currency) === cur && typeof vcpu === 'number' && vcpu > 0) {
+      rows.push({ provider: 'stackit', sku, os: 'windows', region, currency: cur, price_per_hour: Math.round((price + vcpu * licencePerVcpu) * 1e6) / 1e6 });
+    }
+  }
+  const published = /^(\d{4}-\d{2}-\d{2})/.exec(doc.lastUpdatedAt ?? '');
+  return {
+    source: { provider: 'stackit', api: 'STACKIT PIM API', url, region, currency, retrieved: opts.today ?? todayUtc(), published: published ? published[1]! : null },
+    rows,
+    missing: missingPairs(skus, rows),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Table assembly
 // ---------------------------------------------------------------------------
 
 export const VM_PRICE_TABLE_NAME = 'VM price table for the service cost model';
-export const VM_PRICE_TYPE = 'on-demand pay-as-you-go list price per hour; Windows with the licence included';
+export const VM_PRICE_TYPE = 'on-demand pay-as-you-go list price per hour; Windows with the licence included (STACKIT: server price plus the Windows Server licence SKU per vCPU-hour, both from the PIM API)';
 
 /**
  * Build the price table from fresh fetch results. Providers not refreshed in
@@ -341,7 +510,8 @@ export function buildVmPriceTable(
   const keep = opts.previous
     ? { sources: opts.previous.meta.sources.filter((s) => !refreshed.has(s.provider)), rows: opts.previous.prices.filter((p) => !refreshed.has(p.provider)) }
     : { sources: [], rows: [] };
-  const order = (p: VmPriceProvider) => (p === 'azure' ? 0 : 1);
+  // #4548: providers in VM_PRICE_PROVIDERS order (azure, aws, otc, stackit).
+  const order = (p: VmPriceProvider) => VM_PRICE_PROVIDERS.indexOf(p);
   const sources = [...keep.sources, ...fresh.map((f) => f.source)].sort((a, b) => order(a.provider) - order(b.provider));
   const prices = [...keep.rows, ...fresh.flatMap((f) => f.rows)].sort((a, b) => {
     if (a.provider !== b.provider) return order(a.provider) - order(b.provider);

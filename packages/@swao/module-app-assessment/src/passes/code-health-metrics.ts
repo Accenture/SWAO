@@ -251,7 +251,8 @@ export function detectDuplication(files: ReadonlyArray<{ rel: string; significan
   for (const f of files) {
     const sig = f.significant;
     for (let i = 0; i + DUPLICATION_WINDOW <= sig.length; i++) {
-      const h = createHash('sha1');
+      // #4546: a content key for duplicate detection; SHA-256 (no SHA-1 finding in SWAO itself)
+      const h = createHash('sha256');
       for (let k = 0; k < DUPLICATION_WINDOW; k++) { h.update((sig[i + k] as { text: string }).text); h.update('\n'); }
       const key = h.digest('hex');
       const list = occurrences.get(key);

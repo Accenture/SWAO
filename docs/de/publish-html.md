@@ -15,6 +15,14 @@ Wählen Sie Option 5 im Hauptmenü (oder führen `swao publish` aus), um eine **
 
 Die Veröffentlichung enthält einen Volltextsuchindex, der zur Generierungszeit erstellt wird: kein externer Suchdienst.
 
+Worauf die Zahlen beruhen:
+
+- **Landing-Zone-Überschrift.** Das LZR-Abzeichen auf dem Deckblatt nennt die Landing Zone, zu der sein Urteil gehört (zum Beispiel `LZR stackit/eu01: Needs Verification`): das Ziel der Migrationssynthese, sonst das am besten passende Ziel; bei gleichem Urteil gewinnen die wenigsten Bereitschaftsblocker, und danach noch gleiche Ziele werden alle genannt (#4568). Sein Tooltip listet das Urteil jedes bewerteten Ziels, sodass eine schlechte Passung bei einem Anbieter eine gute Passung bei einem anderen nicht mehr verdeckt.
+- **Abdeckung und Migrationsblocker.** Die Abdeckungspunktzahl zählt nur bewertete Evidenz, und die Zahl der Migrationsblocker wird aus den Befunden der Passes Inventar, Egress und Kryptografie abgeleitet, ohne wählbare Anbieter ([Pass 09](/de/passes/09-synth)). Erwähnungen, Treffer nur im Testcode und informative Auflistungen sind kein Nachweis einer Nutzung.
+- **Compliance-Banner.** Bleiben Controls ohne Urteil, sagt das Banner warum: Der Anbieter war nicht erreichbar (`llm_unavailable`), oder er hat geantwortet, aber Controls ausgelassen (`llm_incomplete_answer`, neuer Lauf mit `--no-cache`). Siehe [Pass 11](/de/passes/11-comp).
+- **Code-Health-Verlauf.** Der Abschnitt Code Health zeigt die letzten Läufe der App und ob jeder dieselbe Dateimenge gemessen hat ([Pass 26](/de/passes/26-quality)).
+- **Wählbare Anbieter.** Ein US-Dienst neben einer souveränen Alternative derselben Kategorie im Produktivcode bleibt als Befund sichtbar, höchstens mittel, mit der Alternative und der Bewertung, die er ohne sie hätte ([Workspace-Setup](/de/workspace-setup#waehlbare-anbieter)).
+
 ![Publish-Bildschirm in der Terminaloberfläche mit den Optionen Single HTML page und HTML Editor](../samples/14-tui-publish-html.png)
 *Der Publish-Bildschirm in der Terminaloberfläche (Menüpunkt 5): eine eigenständige HTML-Seite oder der HTML-Editor (Enterprise). Aufgenommen mit einer früheren SWAO-Version.*
 
@@ -72,5 +80,7 @@ swao publish --portfolio
 <Badge type="tip" text="Consultant"/> <Badge type="warning" text="Enterprise"/>
 
 Verfügbar in **Consultant** und **Enterprise** Editionen. Der HTML-Editor (`swao publish --edit`) und der Engagement Hub (`swao publish --portfolio`) sind nur in Enterprise enthalten.
+
+Der HTML-Editor läuft nur auf `127.0.0.1` und nimmt nur Anfragen an, deren `Host` und `Origin` diese lokale Adresse und diesen Port nennen (sonst 403); jeder Schreibzugriff muss als `application/json` gesendet werden (sonst 415). Eine im selben Browser geöffnete Webseite kann deshalb weder den Editor-Kontext lesen noch über ihn `.swao.yml`, Vorlagen oder Pipeline-Dateien schreiben.
 
 Siehe auch: [Bericht erstellen](/de/generate-report) | [BI exportieren](/de/export-bi)

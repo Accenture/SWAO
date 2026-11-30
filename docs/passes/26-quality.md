@@ -73,6 +73,10 @@ Worklist score = 0.30 complexity + 0.25 size + 0.20 duplication + 0.15 endpoints
 
 Excluded: loopback (`127.x`, `::1`, `localhost`), `0.0.0.0`, link-local addresses, documentation ranges (RFC 5737, RFC 3849), reserved names (`example.com`, `.test`, `.invalid`), XML namespace and licence URLs, templated values (`${DB_HOST}`, <code v-pre>{{ .Values.host }}</code>), netmasks, four-part version numbers and comment-only lines (licence headers, Javadoc, YAML comments). A literal default inside a placeholder (`${DB_HOST:10.0.0.1}`) still counts. Hosts on the operator allowlist (`assessment.code_health.endpoint_allowlist`) are not counted.
 
+Citation and documentation links are references, not endpoints (#4560). In YAML, pretty-printed JSON and object literals a URL is not counted when the key on its line names a reference (`references`, `homepage`, `documentation`, `see_also`, `citation`, `source_url`, `license_url`, `changelog`, `$schema`, `$id` and similar), or when it is a list item or a `url`, `href`, `link`, `uri`, `email`, `homepage` or `website` entry below a reference parent (`sources`, `references`, `see_also`, `citations`, `links`, `evidence_sources`, and the author keys `contributor`, `author`, `maintainer`, `publisher`, `contact`). Runtime keys (`base_url`, `endpoint`, a top-level `url`) and URLs in code still count. Rule tables and catalogues that cite their sources therefore no longer push the configuration hygiene KPI to 0: on SWAO's own source the counted URLs fell from 1,304 to 235. The same scanner feeds Pass 07 hard-coded endpoints and TF-01, so they follow.
+
+To leave whole folders out (rule tables, vendored code), use `source.exclude` ([Workspace Setup](/workspace-setup#excluding-files-from-the-assessment)).
+
 ## Optional tool enrichment
 
 When `assessment.code_health.tools` lists them, two external tools add detail the built-in proxies cannot give:
@@ -94,6 +98,7 @@ When `assessment.code_health.tools` lists them, two external tools add detail th
 - Signals: `QUAL-01` KPI summary; `QUAL-02` complexity hotspots; `QUAL-03` bulky files; `QUAL-04` duplication; `QUAL-05` hard-coded IP addresses; `QUAL-06` hard-coded URLs; `QUAL-07` TODO markers; `QUAL-08` tool enrichment summary (informational, only with `tools` configured); `QUAL-00` when there is no measurable production code. Every signal cites `file:line` evidence; severity is at most medium.
 - `blocks` pass (Pass 12): `architecture_assessment` and `testing_maturity` read `assessment.code_health` as evidence (prompt context and a `code_health_evidence` object).
 - Publication: section "Code Health" with KPI tiles, the worklist (sortable, CSV export, per-file drill-down) and the endpoint table (CSV export); formulas in the methodology section.
+- Trend across runs (#4561): below the KPI tiles the publication shows the overall score and the four KPIs of the last runs of the app (at most 8, oldest first, the published run last and bold) with the run date. The Source scope column compares the test-code rules and `source.exclude` rules of each run with the published run: "same as this run", "differs: not comparable" (a jump caused by a setting, not by the code) or "not recorded" (a run without a recorded source scope). Only runs at or before the published run and only the app's own `wsp/runs` folder are read, so publishing an older run again gives the same page. The trend is hidden when only one run has a code health result. The BI export carries the same runs in `fact_code_health_run` ([Export BI](/export-bi)).
 - `wsp/portfolio-summary.json`: `code_health` KPIs per application app, shown in the engagement hub portfolio table.
 
 ## Limitations
@@ -102,6 +107,7 @@ When `assessment.code_health.tools` lists them, two external tools add detail th
 - PMD (CPD and rule hits) is not integrated; it needs a Java runtime and is left for a later round.
 - Measured languages: Java, Kotlin, Groovy, Scala, TypeScript, JavaScript, Vue, Svelte, Go, C#, C, C++, Rust, Swift, PHP, Python, Ruby, Shell, PowerShell, SQL, VB.NET. The `languages` block lists what was measured, so gaps are visible.
 - Files above 1 MiB are not read; they count as bulky.
+- The trend cannot tell a change of the SWAO scoring rules between builds (for example the reference links above) from a code change. Runs made before `source.exclude` was recorded in the run manifest compare as "same" with a run without exclusions.
 - A stored `assessment.pass_profile` that does not list `quality` leaves the pass out; the publication then lists it under "Passes not executed".
 
 Design: Design 117 (`docs/design/117-code-health-pass-and-endpoint-scanner.md`).

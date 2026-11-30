@@ -42,17 +42,52 @@ Wichtige Flags:
 | `SWAO_LLM_PROVIDER` | Nein | Standard-LLM-Provider überschreiben (`anthropic`, `ollama`, `openai`) |
 | `SWAO_LOG_LEVEL` | Nein | Log-Ausführlichkeit: `debug`, `info`, `warn`, `error` |
 | `SWAO_WORKSPACE` | Nein | Standard-Workspace-Pfad innerhalb des Containers |
+| `SWAO_CONFIG_DIR` | Vom Image gesetzt | Ein Verzeichnis für den Lizenzstatus, die Lizenzdatei und den Credential-Tresor. Jedes SWAO-Image setzt es auf `/swao-home` und deklariert dieses Volume |
+| `SWAO_VAULT_ID` | Empfohlen bei dauerhaftem Tresor | Eine beliebige stabile, nicht geheime ID (zum Beispiel der Deployment-Name). Sie ersetzt Benutzer- und Hostnamen im Tresorschlüssel, sodass der Tresor lesbar bleibt, wenn sich der Hostname des Containers ändert. Ein ohne sie geschriebener Tresor ist mit ihr nicht lesbar, und umgekehrt |
+| `SWAO_CREDENTIAL_<NAME>` | Nein | Ein Credential aus der Umgebung, zum Beispiel `SWAO_CREDENTIAL_ANTHROPIC_API_KEY`; wird auch genutzt, wenn der Tresor nicht lesbar ist |
+| `SWAO_MCP_TOKEN` | Ja bei veröffentlichtem MCP-Port | Bearer-Token des MCP-HTTP-Servers, siehe Abschnitt 4 |
+
+### Lizenz und Tresor dauerhaft speichern
+
+Ohne Volume auf `/swao-home` ist jeder Containerstart ein Erststart: Die Lizenz sieht einen neuen Maschinen-Fingerprint, und der Credential-Tresor ist leer. Binden Sie dort ein dauerhaftes Volume ein und setzen Sie eine feste `SWAO_VAULT_ID`:
+
+```bash
+docker run --rm \
+  -e SWAO_VAULT_ID=swao-team \
+  -v swao_home:/swao-home \
+  -v "$(pwd)/workspace:/workspace" \
+  ghcr.io/accenture/swao:latest \
+  assess --app sovereign-health --workspace /workspace
+```
+
+Lässt sich der Tresor nicht entschlüsseln (andere Maschine, anderer Benutzer oder andere `SWAO_VAULT_ID`, oder eine beschädigte Datei), liest SWAO Credentials weiterhin aus `SWAO_CREDENTIAL_*`-Variablen und verweigert nur das Schreiben in den Tresor; die Meldung nennt die Ursachen. Für einen neuen Tresor verschieben Sie die alte Datei und hinterlegen die Credentials erneut.
+
+Außerhalb eines Containers sind `SWAO_CONFIG_DIR` und `SWAO_VAULT_ID` optional; ohne sie behält jede Datei ihren üblichen Ort.
+
+### Kubernetes (Helm)
+
+Das Beispiel-Chart in `examples/helm/swao/` führt SWAO als Job mit derselben Struktur aus. Die relevanten Werte:
+
+```yaml
+home:
+  pvcName: swao-home        # existing PersistentVolumeClaim, mounted on /swao-home; without it every pod is a first run
+  vaultId: swao-prod        # becomes SWAO_VAULT_ID
+credentialsSecretName: swao-credentials   # existing Secret whose keys are SWAO_CREDENTIAL_* names (envFrom)
+```
+
+Nutzen Sie `credentialsSecretName` statt der Inline-Map `credentials:`, damit kein Credential-Wert in der Values-Datei steht.
 
 ---
 
-## 3. Doctor vor assess ausführen
+## 3. Health Check vor assess ausführen
 
 ```bash
 # Check all probes before running a full assessment
 docker run --rm \
   -e ANTHROPIC_API_KEY="${ANTHROPIC_API_KEY}" \
+  -v swao_home:/swao-home \
   ghcr.io/accenture/swao:latest \
-  doctor
+  health-check
 ```
 
 ---
@@ -71,24 +106,33 @@ services:
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - SWAO_LOG_LEVEL=info
+      - SWAO_VAULT_ID=swao-compose
     volumes:
       - workspace:/workspace
       - output:/output
+      - swao_home:/swao-home
     command: assess --app sovereign-health --workspace /workspace --output /output
 
   swao-mcp:
     image: ghcr.io/accenture/swao:latest
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - SWAO_VAULT_ID=swao-compose
+      - SWAO_MCP_TOKEN=${SWAO_MCP_TOKEN}   # mandatory with --allow-remote
+    volumes:
+      - swao_home:/swao-home
     ports:
       - "3737:3737"
-    command: mcp --http --port 3737
+    command: mcp --http --host 0.0.0.0 --port 3737 --allow-remote
     restart: unless-stopped
 
 volumes:
   workspace:
   output:
+  swao_home:
 ```
+
+Ein veröffentlichter MCP-Port ist eine Remote-Bindung: Im Container muss der Server auf allen Schnittstellen lauschen, was `--allow-remote` erfordert, und mit `--allow-remote` startet er ohne `SWAO_MCP_TOKEN` nicht. Jeder Client sendet `Authorization: Bearer <token>`. Der Server hat kein eigenes TLS: Betreiben Sie ihn in einem vertrauenswürdigen Netz oder hinter einem TLS-Proxy. Siehe [MCP-Server-Integration](/de/runbooks/mcp-integration).
 
 MCP-Server im Hintergrund starten und ein einmaliges Assessment ausführen:
 

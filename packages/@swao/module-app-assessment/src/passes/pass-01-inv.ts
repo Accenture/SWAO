@@ -29,7 +29,31 @@ import {
   extractPulumiServices,
 } from '@swao/module-iac-scan';
 import type { IaCResourceGraph } from '@swao/module-iac-scan';
-import { runInvReferenceScans, collectDependencyInventory, type DependencyInventory } from './inv-reference-scans.js';
+import { runInvReferenceScans, collectDependencyInventory, type DependencyInventory, type InvReferenceScanInput } from './inv-reference-scans.js';
+import { collectSovereignAlternatives, packageServiceLookup } from './pass-07-egr.js'; // #4568
+import { loadSovereignServiceCatalogue } from '../catalogue/reference-catalogues.js'; // #4568
+
+/**
+ * #4568: the selectable provider inputs of INV-09. Lazy: the sovereign service catalogue is loaded and the
+ * source is scanned for alternatives only when a vendor SDK hit could be selectable; a catalogue that does
+ * not load maps no package.
+ */
+function selectableInputs(sourcePath: string, inventory: DependencyInventory): Pick<InvReferenceScanInput, 'sovereignAlternatives' | 'packageService'> {
+  let cat: ReturnType<typeof loadSovereignServiceCatalogue> | undefined;
+  let lookup: ReturnType<typeof packageServiceLookup> | undefined;
+  const catalogue = (): ReturnType<typeof loadSovereignServiceCatalogue> => (cat ??= loadSovereignServiceCatalogue());
+  return {
+    packageService: (pkg) => {
+      const c = catalogue();
+      if (!c.ok) return undefined;
+      return (lookup ??= packageServiceLookup(c.data))(pkg);
+    },
+    sovereignAlternatives: () => {
+      const c = catalogue();
+      return c.ok ? collectSovereignAlternatives(sourcePath, { catalogue: c.data, inventory }) : [];
+    },
+  };
+}
 import { deriveServiceFootprint, serviceFootprintSignals } from './service-footprint.js';
 import { loadServiceFootprintCatalogue } from '../catalogue/service-footprint-catalogue.js';
 import { readWorkspaceInfraRoles, resolveInfraRoleForFile } from './infra-input-role.js';
@@ -563,6 +587,8 @@ export async function runInvPass(ctx: PassContext): Promise<PassResult> {
       priorSignals: signals,
       databaseEngine: typeof assessment.database_engine === 'string' ? assessment.database_engine : undefined,
       inventory,
+      // #4568: selectable provider rule for INV-09 (sovereign alternatives in production code)
+      ...selectableInputs(sourcePath, inventory),
     });
     signals.push(...ref.signals);
     Object.assign(assessment, ref.assessment);

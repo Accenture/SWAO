@@ -92,6 +92,7 @@ No external command-line tool is invoked. Parsing of `package.json`, `Cargo.toml
 - `source.path` or `source.vcs.url` in the app `.swao.yml`; `--source-path <path>` on the command line.
 - `swao assess --app <id> --passes inv` runs only this pass.
 - `assessment.lenses` (a pass filter, not a framework selector) can remove the pass from a run; frameworks are chosen separately with `assessment.regimes_active`.
+- Selectable provider (#4568): an `INV-09` hit whose matched packages are all clients of one sovereign service catalogue category (for example `@aws-sdk/client-bedrock-runtime`, a client of Amazon Bedrock, category `ai_inference`) is rated at most medium and is not a migration blocker when production code contains a sovereign alternative of that category (an available, verified catalogue service such as a local Ollama endpoint or STACKIT AI Model Serving; see [Pass 07](/passes/07-egr#selectable-provider) for the evidence rule). The signal names the alternative with its `file:line` and the rating without it; the `vendor_sdks` entry keeps the catalogue `sovereign_impact` and carries `blocks_migration` and `selectable_provider`. A hit found by a jar file name carries no package and is never selectable. The vendor-lock component of the portability score is unchanged. The former `assessment.vendor_sdk.declared` was removed and is ignored with a warning.
 
 **Limitations and known gaps**
 

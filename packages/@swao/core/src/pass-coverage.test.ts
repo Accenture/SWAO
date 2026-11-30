@@ -18,6 +18,7 @@ import {
   passCoverageReasonLabel,
   PassNotRunEntrySchema,
   PassDegradedEntrySchema,
+  PassDegradedReasonSchema,
 } from './pass-coverage.js';
 import { RunManifestSchema } from './run-manifest.js';
 import { evaluateDataQuality } from './data-quality.js';
@@ -57,6 +58,12 @@ describe('pass coverage vocabulary (#3419 / #3436)', () => {
   it('a degraded entry carries the affected regimes', () => {
     const e = PassDegradedEntrySchema.parse({ pass: 'comp', num: '11', name: 'compliance_evaluation', reason: 'llm_unavailable', regimes: [{ id: 'gdpr', controls_without_verdict: 6 }] });
     expect(e.regimes?.[0]?.controls_without_verdict).toBe(6);
+  });
+
+  it('#4562: an incomplete LLM answer is its own degraded reason', () => {
+    expect(PassDegradedReasonSchema.options).toEqual(['llm_unavailable', 'llm_incomplete_answer']);
+    const e = PassDegradedEntrySchema.parse({ pass: 'comp', reason: 'llm_incomplete_answer', regimes: [{ id: 'BSI_GRUNDSCHUTZ_PP', controls_without_verdict: 17 }] });
+    expect(e.reason).toBe('llm_incomplete_answer');
   });
 });
 

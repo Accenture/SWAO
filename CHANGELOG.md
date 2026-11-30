@@ -9,6 +9,179 @@ and SWAO adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-11-30
+
+SWAO assessed its own published source code with the full community frameworks. Several findings
+were real; several were SWAO reading a mention, a comment, a rule table or test code as evidence of
+use. This release makes the analysis tell a call from a mention, rates a selectable provider from the
+source itself instead of from a configuration key, and makes the publication and the BI export
+show what was actually measured. The final assessment of SWAO's own source with this release had
+no critical or high negative signal, no compliance control without a verdict and no migration
+blocker (settings: only `source.exclude` for SWAO's crypto rule table, no setting that changes a
+result; the optional LLM providers and the Bedrock SDK are rated from source evidence; the v1.7.0
+publication of the same source, made with test-code exclusions, had 2 critical and 10 high negative
+signals).
+
+### Added
+
+- Source exclusions (Design 070 section 2.5): `source.exclude` in the app `.swao.yml` lists
+  root-relative globs (rule tables, vendored scanners, fixture apps) that every pass leaves out. The
+  secret scan still reads them, so an exclusion never hides a leaked credential. The run manifest
+  records the rules and the number of excluded files (`source_scope.exclude_rules`,
+  `files_excluded`).
+- Selectable provider from source evidence (Design 070 section 2.10): no `.swao.yml` key
+  lowers, raises or replaces an assessment result. A US service of the sovereign service catalogue with
+  an unavailable or partial verdict (Pass 07), or a vendor SDK whose packages are all clients of one
+  service category (Pass 01 INV-09, for example the Bedrock runtime client), is rated at most medium and
+  is not a migration blocker when production code also contains an alternative of the same category
+  with an available, verified verdict (a package outside dev and test scope or an http(s) endpoint URL;
+  a mention or a test-only hit does not count). The finding names the alternative with its `file:line`
+  and the rating it would have had. New catalogue entries: STACKIT AI Model Serving (available), Ollama
+  (self-hosted, available) and Amazon Bedrock (partial).
+- Twelve-factor coverage (Design 079 section 4.9): Pass 06 reads Dockerfile base images,
+  `Chart.yaml` at any depth, Kubernetes workload kinds and replica counts and CI pipeline files, with
+  `file:line` evidence, and evaluates three more factors: TF-06 (VII Port binding), TF-07 (XII Admin
+  processes) and TF-08 (V Build, release, run). It now reports 8 of the 12 factors; no evidence gives
+  `unknown`, never `fail`. The new factors weigh 0.5 in the cloud-native score.
+- Code health trend (Design 117 section 8, Design 019 section 2.7a): the Code Health block of
+  the publication shows the KPIs of the last up to 8 runs of the app and says whether each run measured
+  the same file set ("same as this run", "differs: not comparable", "not recorded"). The BI export
+  gains `fact_code_health_run` (one row per run, bundle schema 1.6.0). The bundled Power BI templates
+  load the table from their next template update; until then it is in the CSV bundle only.
+- Landing zones:
+  - `swao lz list` shows the stored session expiry and the time left per scope; `--check-expiry`
+    (default window 15 minutes) and `--min-valid <duration>` exit 3 when a session is expired,
+    unreadable or ends within the window, so an unattended run stops before it needs the session
+    (Design 120 section 13.2).
+  - VM prices for T Cloud Public (`otc`, eu-de) and STACKIT (eu01), in EUR, from their public price
+    APIs. The service cost estimate gains the optional keys `otc` and `stackit`, each priced only
+    from its own rows, and `no_price_source` for a sovereign target without a price source; the Azure
+    and AWS figures are unchanged. New options `--otc-price-api` and `--stackit-price-api` of
+    `swao lz catalogue update` (Design 119 section 10.1).
+- LLM-Gateway connector `stackit-ai-model-serving` for STACKIT AI Model Serving (region eu01,
+  OpenAI-compatible, two shared models, model discovery), every fact cited from STACKIT's documentation
+  (Design 090). Data residency DE; `zero_retention` stays `unknown` until a contract confirms
+  it, and no prices are bundled.
+- Containers (Design 013): `SWAO_CONFIG_DIR` puts the licence state, the licence file and
+  the credential vault into one directory, and `SWAO_VAULT_ID` replaces user and host name in the vault
+  key, so both survive a container restart. Every image sets `SWAO_CONFIG_DIR=/swao-home` and declares
+  that volume; the Helm chart mounts a claim (`home.pvcName`), sets `home.vaultId` and injects
+  `SWAO_CREDENTIAL_*` variables from an existing Secret (`credentialsSecretName`).
+- `swao health-check` reports the pass-catalogue override folders (workspace root and app), with a
+  warning for each unchanged seeded copy and each entry that replaces a bundled entry.
+
+### Changed
+
+- Egress evidence (Design 070 section 2.10): Pass 07 rates a call only when an http(s)
+  URL of the domain appears in production code. A host that appears only as a name (a list, a table, a
+  string) is reported as `mentioned`, a domain seen only in test code as `test_code`; both are
+  informational, never a migration blocker, and no longer match a sovereign service. Every domain hit
+  keeps file, line and test or production class.
+- Test code: evidence found only in test code is informational and never blocks
+  migration in Pass 07 (egress) and Pass 08 (crypto), in every `assessment.test_code` mode including
+  the default `include`. Production hits keep their rating. `__fixtures__`, `testfixtures`, `stubs`,
+  `fakes` and `stub` / `fake` files count as test code.
+- Comments are no evidence: Pass 07 and Pass 08 ignore comments (a primitive or a domain named
+  in a comment); line numbers and string literals are kept. New crypto catalogue exception
+  `certificate-thumbprint` (a SHA-1 thumbprint of a certificate, JWS `x5t`, is informational), and
+  `totp-rfc6238` also covers HMAC-SHA1 in TOTP code.
+- Synthesis and publication accuracy (Design 070 section 2.10):
+  - Pass 09 weighs only rated evidence; informational listings, mentions and test-only egress are
+    listed separately as "not evidence of use".
+  - The assessment coverage is the share of weighed signals that are not low confidence.
+  - The migration blocker count is derived from the findings of passes 01, 07 and 08 (selectable
+    providers excluded); a differing LLM count is kept as `migration_blockers_llm`.
+  - The LZR headline badge names the landing zone its verdict belongs to: the primary landing zone the
+    user selected, else the synthesis target, else the best fitted target, with a visible "(primary)" or
+    "(recommended, no primary selected)"; it no longer shows the worst verdict of all targets. The LZR
+    section lists that target first, and per-target gaps are labelled landing-zone readiness blockers
+    (they do not count as migration blockers).
+- Ties of landing zones (owner decision 2026-11-28): without a primary, targets that share the
+  best verdict are decided by evidence only, the fewest landing-zone readiness blockers; targets still
+  equal are all named, with no arbitrary pick and nothing configurable, for example
+  "Landing zone fit: READY (otc/eu-de, stackit/eu01; no primary selected)" on the LZ Catalog cover and
+  "LZR otc/eu-de, stackit/eu01: Ready (no primary selected)" in the application publication.
+- User-selected primary landing zone (Design 093 point 5, Design 056): the user selects one of the
+  app's landing-zone targets as primary with `assessment.landing_zone.primary: <provider>:<region>` in
+  the app `.swao.yml` or in the new TUI step after the region selection. SWAO never writes the primary
+  itself any more: a landing-zone catalogue run records the pointer only for the user's primary
+  (`selected_by: user`), `wsp.yaml landing_zone.primary` carries the choice, and a primary that is no
+  longer among the targets is dropped. The CLI multi-target summary names the primary, or says that
+  no primary is selected.
+- Primary landing zone in the LZ Catalog Assessment (follow-up): the LZ Catalog publication names
+  the user's primary landing zone in its cover headline and verdict sections, or, without one, the best
+  fitted target marked "recommended, no primary selected"; that target is listed first, and per-target
+  gaps are labelled landing-zone readiness blockers. The worst verdict of all targets is no longer shown
+  as the verdict narrative. The TUI offers the primary landing zone step on the LZ Catalog Assessment and
+  after a manually entered region (no region catalogue loaded) as well.
+- No 7R from catalogue data in the LZ Catalog publication: the cover no longer shows "Rehost"
+  or "Assess" derived from the worst verdict of all targets; a 7R is decided only by the Application
+  Assessment. The cover shows "Landing zone fit: <verdict> (<target>)" for the primary landing zone,
+  else the best fitted target, "N landing-zone readiness blocker(s) (<target>)" for that target only,
+  and, when the app has an Application Assessment, its 7R with source and date, e.g.
+  "7R: Replatform (from the application assessment, 2026-11-27)". The application publication is
+  unchanged.
+- Pass-catalogue overrides (ADR-0063): app assessments now read the overrides in the workspace
+  root folder `wsp/inputs/pass-catalogs/` as well as the app folder (app wins on the same id). An
+  edited full copy at the workspace root therefore applies to every app. Unchanged copies seeded by
+  older `swao init` runs are recognised by their content hash and ignored with a warning, so they no
+  longer hide product fixes. `swao init` seeds only `README.md` and `_template.yaml` into the folder.
+- Pass-catalogue overrides, entry level: in an edited copy of a bundled catalogue, entries
+  that are unchanged copies of a released version of the same id are ignored with a warning, so product
+  fixes to them apply; only edited entries and new ids win. `swao health-check` shows per file the
+  number of operator edits and of ignored unchanged entries.
+- `swao init --reconfigure`: the help text and the output say what it does. It seeds missing
+  demo frameworks and never overwrites an existing or modified framework folder.
+- `swao health-check` research cache probe: service apps that were not researched yet give one
+  warning with a count instead of a failure; an incomplete research stub pair stays an error.
+- LLM usage: answers served from the LLM cache count as cache hits, not as provider
+  calls (`llm_cache_hits` per pass in the run manifest), and `llm-traces/` records every LLM call of a
+  pass, cache hits and Pass 11 retries included (Design 032 section 11.6).
+
+### Fixed
+
+- BI export: CSV cells carry no line breaks; a line break inside a cell becomes one space
+  (NDJSON and XLSX keep them). The Power BI templates read the CSV files without honouring a quoted
+  line break, so multi-line BSI control descriptions split into rows with an empty `control_id` and
+  the template load failed.
+- `swao export --output <dir>`: the bundle (star CSV, NDJSON, XLSX, manifest) is written to
+  `<dir>` instead of `wsp/exports/<timestamp>/`; the option was accepted before but ignored. The
+  `wsp/exports/latest/star/` folder the templates read is still refreshed.
+- Compliance roll-up: the regime signal (COMP-0N) takes the severity of its worst GAP control
+  (for example BSI MUSS high, SOLLTE medium, KANN low) instead of always high; one GAP on an optional
+  control no longer turns the regime summary into a high finding.
+- Compliance (Design 104): a model that left controls out of a valid batch answer (4 of 20
+  controls plus a placeholder key) was accepted as complete and replayed from the cache. Pass 11 now
+  requests the missing controls once more in batches of at most 5, also after a cache hit. Controls
+  still missing get the new reason `llm_incomplete_answer`, and the publication banner says that the
+  provider answered and advises a re-run with `--no-cache`; `llm_unavailable` stays for failed calls.
+- Code health (Design 117 section 3.3): citation and documentation links in configuration
+  (`references`, `sources`, `homepage`, `$schema`, author blocks) are references, not hard-coded
+  endpoints. On the SWAO source the counted URLs fell from 1,304 to 235 and the configuration hygiene
+  KPI is no longer 0 under default settings.
+- TF-01 no longer reports an empty map or list under a credential key (`credentials: {}`) as a
+  literal credential.
+- AWS SSO sign-in opens the browser again: the device-flow page moved to `<region>.signin.aws`, which
+  the allow list now accepts; an unknown host is named instead of "no browser could be started"
+.
+- An unreadable credential vault no longer blocks credentials from `SWAO_CREDENTIAL_*` environment
+  variables; writing to it is still refused and the message names the causes and the way out.
+
+### Security
+
+- Container images: the Community, Consultant and Enterprise images upgrade the Debian base
+  packages before installing their own, so an image no longer ships the patch level of the base tag
+  (the first v1.7.1 build had HIGH CVE-2025-6020 in Linux-PAM and CVE-2026-124851 in zstd).
+- MCP HTTP server (Design 116): `SWAO_MCP_TOKEN` enables bearer-token authentication on every
+  request (401 otherwise). `--allow-remote` refuses to start without a token (exit 2). Local use without
+  a token is unchanged.
+- Publication editor: `swao publish --edit` rejects requests with a foreign `Host` or `Origin`
+  (403) and every write that is not `application/json` (415), so a web page in the operator's browser can
+  no longer write workspace files through the editor.
+- Gitleaks: the 10 hits in the source are test fixtures and three further hits are field names; each
+  line carries `gitleaks:allow` with its reason.
+- The code-health duplicate detection hashes with SHA-256 instead of SHA-1.
+
 ## [1.7.0] - 2026-11-20
 
 Minor release. It adds the Landing Zone Live Assessment with read-only drivers for T Cloud

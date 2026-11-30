@@ -23,6 +23,7 @@ import {
   scaffoldImports,
   ensureGitignore,
   scaffoldAndSeedGateway,
+  PASS_CATALOG_SEED_FILES,
 } from '../commands/init.js';
 import { resolveBundledConnectorsDir, isPrivateSeedConnector } from '@swao/module-llm-providers';
 import { RegimeIndexSchema } from '../schema/regime-catalogue.js';
@@ -126,6 +127,23 @@ regimes:
     expect(result2.copiedFiles.filter((f) => f.startsWith('community/'))).toHaveLength(0);
   });
 
+  // #4556: an operator who replaced a framework folder (or put a full model next to the
+  // demos) keeps it: a repeated scaffold, as run by `init --reconfigure`, never overwrites it.
+  it('never overwrites an existing or modified framework folder (#4556)', () => {
+    const first = scaffoldCatalogs(tmp);
+    const gdpr = join(first.communityDir, 'gdpr-demo', 'controls.yaml');
+    writeFileSync(gdpr, '# operator edit\ncontrols: []\n', 'utf-8');
+    const full = join(first.communityDir, 'gdpr');
+    mkdirSync(full, { recursive: true });
+    writeFileSync(join(full, 'controls.yaml'), '# full model\n', 'utf-8');
+    // a removed seed marker must not trigger a re-copy over the existing folder either
+    rmSync(join(first.communityDir, '.demo-seeded'));
+    const second = scaffoldCatalogs(tmp);
+    expect(second.copiedFiles.filter((f) => f.startsWith('community/'))).toHaveLength(0);
+    expect(readFileSync(gdpr, 'utf-8')).toBe('# operator edit\ncontrols: []\n');
+    expect(readFileSync(join(full, 'controls.yaml'), 'utf-8')).toBe('# full model\n');
+  });
+
   // Deleted: 'the doctor compliance-catalogues probe reports warn (GDPR supersession)...'
   // Reason: asserted standard_count=6 (impossible post-retirement) and relied on
   // a GDPR replaces:[GDPR] collision between standard and community; no standard
@@ -216,21 +234,31 @@ describe('scaffoldCatalogs -- pass-catalogs seeding (#3062)', () => {
   it('emits a warning rather than throwing when bundled pass-catalogs are absent', () => {
     const result = scaffoldCatalogs(tmp);
     // Either bundled files were found (seeded) OR a warning was emitted -- never both, never neither.
-    const seeded = result.copiedFiles.includes('pass-catalogs/');
+    const seeded = result.copiedFiles.some((f) => f.startsWith('pass-catalogs/'));
     const warned = result.warnings.some((w) => w.includes('pass-catalogs'));
     expect(seeded || warned).toBe(true);
     expect(seeded && warned).toBe(false);
   });
 
-  it('seeds sprint-149 YAML catalogues into wsp/inputs/pass-catalogs/ in dev environment', () => {
+  it('seeds only README.md and _template.yaml, never full catalogue copies (#4557)', () => {
     // In dev/test, resolveBundledPassCatalogsDir() resolves swao/pass-catalogs/ via the
-    // __dirname-relative probe path. Confirm the three sprint-149 catalogues are seeded.
+    // __dirname-relative probe path. Full copies shadowed every later product fix
+    // (#4557), so only the README and the entry template are seeded.
     const result = scaffoldCatalogs(tmp);
-    expect(result.copiedFiles.includes('pass-catalogs/')).toBe(true);
+    expect(result.copiedFiles).toContain('pass-catalogs/README.md');
+    expect(result.copiedFiles).toContain('pass-catalogs/_template.yaml');
     const passCatDir = join(tmp, 'wsp', 'inputs', 'pass-catalogs');
-    expect(existsSync(join(passCatDir, 'pass-08-crypto-algorithms.yaml'))).toBe(true);
-    expect(existsSync(join(passCatDir, 'pass-03-pii-patterns.yaml'))).toBe(true);
-    expect(existsSync(join(passCatDir, 'pass-05-runtime-eol.yaml'))).toBe(true);
+    expect(readdirSync(passCatDir).sort()).toEqual([...PASS_CATALOG_SEED_FILES].sort());
+    expect(existsSync(join(passCatDir, 'pass-08-crypto-algorithms.yaml'))).toBe(false);
+    expect(existsSync(join(passCatDir, '_seed-hashes.json'))).toBe(false);
+  });
+
+  it('seeds nothing on re-init when the folder already exists (#4557)', () => {
+    scaffoldCatalogs(tmp);
+    rmSync(join(tmp, 'wsp', 'inputs', 'pass-catalogs', 'README.md'));
+    const again = scaffoldCatalogs(tmp);
+    expect(again.copiedFiles.some((f) => f.startsWith('pass-catalogs/'))).toBe(false);
+    expect(existsSync(join(tmp, 'wsp', 'inputs', 'pass-catalogs', 'README.md'))).toBe(false);
   });
 });
 

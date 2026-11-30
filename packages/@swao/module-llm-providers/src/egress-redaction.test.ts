@@ -55,7 +55,7 @@ import { getConnector } from './gateway/connector-loader.js';
 import type { LlmProvider } from './types.js';
 
 // Values the core redactor tests already prove are scrubbed.
-const SECRET = 'sk-abcdef0123456789ABCDEF01'; // secret-scan-exempt: fake key fixture the redactor must mask
+const SECRET = 'sk-abcdef0123456789ABCDEF01'; // secret-scan-exempt gitleaks:allow (#4551): fake key fixture the redactor must mask
 const EMAIL = 'alice@client.example';
 const PLANTED = `Workload owner ${EMAIL}; export ANTHROPIC_KEY=${SECRET} for the batch job.`;
 

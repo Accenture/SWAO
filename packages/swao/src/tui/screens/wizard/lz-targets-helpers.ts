@@ -137,11 +137,17 @@ export function writeLzTargetsToYaml(workDir: string, targets: readonly string[]
     const text = stripCommentedLzTargetsTemplate(lf);
     const parsed = (load(text) ?? {}) as Record<string, unknown>;
     const expected = setLzTargetsInSwaoYml(structuredClone(parsed), targets);
-    const wanted = ((expected['assessment'] as Record<string, unknown>)['landing_zone'] as Record<string, unknown>)['targets'] as string[];
+    const expectedLz = (expected['assessment'] as Record<string, unknown>)['landing_zone'] as Record<string, unknown>;
+    const wanted = expectedLz['targets'] as string[];
     // #4283 / #4495: the central minimal-patch writer, never a whole-file dump or a text edit of its own.
+    // #4564: a primary landing zone no longer among the targets is removed with them
+    // (setLzTargetsInSwaoYml), so the file never fails the primary-in-targets check.
+    const hadPrimary = (((parsed['assessment'] as Record<string, unknown> | undefined)?.['landing_zone'] as Record<string, unknown> | undefined)?.['primary']) !== undefined;
+    const dropPrimary = hadPrimary && expectedLz['primary'] === undefined;
     const r = patchSwaoYmlText(text, [
       { path: ['assessment', 'landing_zone', 'targets'], value: wanted },
       { path: ['assessment', 'lz_cat_targets'], value: undefined },
+      ...(dropPrimary ? [{ path: ['assessment', 'landing_zone', 'primary'], value: undefined }] : []),
     ], { adoptCommentedTemplates: true });
     if (!r.ok) return false;
     let next = r.text;

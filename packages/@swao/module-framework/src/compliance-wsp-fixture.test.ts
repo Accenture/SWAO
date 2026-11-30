@@ -81,4 +81,29 @@ describe('Pass 11 output validates against the WSP schemas', () => {
     expect(parsed[2]!.controls![0]).toMatchObject({ not_evaluated_reason: 'llm_unavailable' });
     expect(pass.data.assessment).toMatchObject({ degraded: true, degraded_regimes: [{ id: 'FAIL_FX', controls_without_verdict: 1 }] });
   });
+
+  it('#4562: an incomplete answer (llm_incomplete_answer) parses with the WSP schemas', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'swao-comp-wsp-4562-'));
+    const workspacePath = join(root, 'apps', 'demo-app');
+    const passesDir = join(workspacePath, 'wsp', 'runs', '2026-11-28T00-00-00', 'passes');
+    mkdirSync(passesDir, { recursive: true });
+    const dir = join(root, 'wsp', 'inputs', 'catalogs', 'community', 'SHORT_FX');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'controls.yaml'), catalogue('SHORT_FX', [[], []]));
+    writeFileSync(join(workspacePath, '.swao.yml'), 'assessment:\n  regimes_active:\n    - SHORT_FX\n');
+    writeFileSync(join(passesDir, '01-inv.yaml'), 'pass:\n  id: 1\n  name: inventory\nsignals:\n  - id: INV-01\n    severity: high\n    derivation: "probe"\n');
+    // The first answer lists one control plus a stray key; the retry lists none.
+    const llm = {
+      complete: async (p: string): Promise<string> => JSON.stringify(p.includes('RETRY:')
+        ? { controls: [] }
+        : { controls: [{ id: 'SHORT_FX_1', outcome: 'PARTIAL', rationale: 'Probe.', signal_refs: ['INV-01'] }], _note: 'placeholder' }),
+    } as unknown as LlmProvider;
+    const result = await runCompliancePass({ appId: 'demo-app', sourcePath: workspacePath, workspacePath, iter: 1, assessedAt: '2026-11-28T00:00:00Z', llm, passesDir });
+    const pass = PassFileSchema.safeParse(result);
+    if (!pass.success) throw new Error(JSON.stringify(pass.error.issues, null, 2));
+    const regime = ComplianceRegimeSchema.parse((result.assessment['regimes'] as unknown[])[0]) as { status: string; controls?: Array<Record<string, unknown>> };
+    expect(regime.status).toBe('degraded');
+    expect(regime.controls![1]).toMatchObject({ not_evaluated_reason: 'llm_incomplete_answer' });
+    expect(pass.data.assessment).toMatchObject({ degraded: true, degraded_reason: 'llm_incomplete_answer', degraded_regimes: [{ id: 'SHORT_FX', controls_without_verdict: 1 }] });
+  });
 });

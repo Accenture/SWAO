@@ -145,7 +145,18 @@ Kurzlebige Zugänge haben ein Feld `expires-at` (ISO 8601, zum Beispiel
 stoppt den Scope mit der Meldung `the token for <key> has expired; refresh it`.
 `swao lz probe` endet dann mit Code 2, und eine Bewertung vermerkt den Scope als `failed`.
 Für AWS IAM Identity Center (SSO) erneuern Sie mit `aws sso login` und hinterlegen die
-neuen Sitzungsschlüssel erneut.
+neuen Sitzungsschlüssel erneut, oder Sie lassen `swao lz credentials refresh` die Anmeldung
+ausführen und die Schlüssel speichern (Tools > Landing Zone Connections, "Refresh the AWS
+SSO session"). Die Anmeldeseite des AWS-Device-Flows liegt jetzt auf `<region>.signin.aws`;
+SWAO öffnet sie im Browser wie die älteren AWS-Anmelde-Hosts. Eine URL auf einem anderen
+Host wird ausgegeben, aber nie geöffnet, und die Meldung sagt das.
+
+`swao lz list` zeigt für jeden Scope mit gespeicherter Sitzung die Ablaufzeit und die
+Restlaufzeit. Vor einem unbeaufsichtigten Lauf endet `swao lz list --check-expiry`
+(Fenster 15 Minuten) oder `--min-valid 2h` mit Exit-Code 3, wenn eine Sitzung abgelaufen,
+nicht lesbar ist oder innerhalb des Fensters endet. So stoppt der Lauf, bevor er die
+Sitzung braucht, statt mittendrin zu scheitern. Siehe die
+[CLI-Referenz](/de/runbooks/cli-reference).
 
 Die Landing-Zone-Eignung (Pass 23) nutzte eigene Vault-Schlüssel `aws-*` und `azure-*`.
 Verschieben Sie sie einmalig mit `swao lz connect ... --move-legacy-credentials` in einen

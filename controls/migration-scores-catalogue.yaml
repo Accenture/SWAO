@@ -37,13 +37,19 @@ cloud_native:
     partial: 0.5
     unknown: 0.5
     fail: 0.0
-  # Factors Pass 06 evaluates today (Design 079 section 4.7). Equal weights.
+  # Factors Pass 06 evaluates today (Design 079 section 4.7). Equal weights
+  # for the five original factors; #4549 added V (Build, release, run),
+  # VII (Port binding) and XII (Admin processes) with modest weights, because
+  # their static evidence is weaker and they are often unknown.
   factor_weights:
     II: 1.0
     III: 1.0
+    V: 0.5
+    VII: 0.5
     VIII: 1.0
     IX: 1.0
     XI: 1.0
+    XII: 0.5
   default_factor_weight: 1.0
   # Confidence from the share of factors with a determinate status.
   confidence:

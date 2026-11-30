@@ -92,6 +92,7 @@ Es wird kein externes Kommandozeilenwerkzeug aufgerufen. `package.json`, `Cargo.
 - `source.path` oder `source.vcs.url` in der App-`.swao.yml`; `--source-path <path>` auf der Kommandozeile.
 - `swao assess --app <id> --passes inv` führt nur diesen Pass aus.
 - `assessment.lenses` (ein Pass-Filter, keine Framework-Auswahl) kann den Pass aus einem Lauf entfernen; Frameworks werden getrennt über `assessment.regimes_active` gewählt.
+- Wählbarer Anbieter (#4568): Ein `INV-09`-Treffer, dessen Pakete alle Clients einer Kategorie des Katalogs souveräner Dienste sind (etwa `@aws-sdk/client-bedrock-runtime`, ein Client von Amazon Bedrock, Kategorie `ai_inference`), wird höchstens mit mittel bewertet und ist kein Migrationsblocker, wenn der Produktivcode eine souveräne Alternative dieser Kategorie enthält (einen verfügbaren, verifizierten Katalogdienst wie einen lokalen Ollama-Endpunkt oder STACKIT AI Model Serving; Nachweisregel siehe [Pass 07](/de/passes/07-egr#waehlbarer-anbieter)). Das Signal nennt die Alternative mit `Datei:Zeile` und die Bewertung ohne sie; der Eintrag in `vendor_sdks` behält die Katalogwirkung `sovereign_impact` und trägt `blocks_migration` und `selectable_provider`. Ein Treffer über einen Jar-Dateinamen trägt kein Paket und ist nie wählbar. Die Vendor-Lock-Komponente des Portabilitätswerts bleibt unverändert. Das frühere `assessment.vendor_sdk.declared` wurde entfernt und wird mit einer Warnung ignoriert.
 
 **Einschränkungen und bekannte Lücken**
 

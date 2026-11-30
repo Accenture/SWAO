@@ -43,7 +43,8 @@ HTTP options:
 
 - `--port <port>`: port, default `3737`. The client URL is `http://localhost:3737/mcp`.
 - `--host <addr>`: bind address, default `localhost` (IPv4 and IPv6 loopback). A non-loopback address
-  needs `--allow-remote`; the server has no authentication.
+  needs `--allow-remote` and a bearer token in `SWAO_MCP_TOKEN` (without a token the server does not start);
+  clients send `Authorization: Bearer <token>`. Loopback binds need no token.
 - `--replace`: stop the SWAO MCP server already running on the port and start in its place. It never stops
   a process that is not a SWAO MCP server. Without it, a busy port ends with exit code 1.
 - `--workspace <path>`: pin the workspace (also `SWAO_WORKSPACE`). A pinned server hides the

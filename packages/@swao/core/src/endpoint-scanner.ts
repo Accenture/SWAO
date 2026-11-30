@@ -57,7 +57,9 @@ export type EndpointClass =
   | 'namespace'
   | 'templated'
   | 'version_like'
-  | 'allowlisted';
+  | 'allowlisted'
+  /** #4560: a citation or documentation link (a URL under `references:`, `sources: - url:`, `homepage:`), not an endpoint. */
+  | 'reference';
 
 export const REPORTABLE_ENDPOINT_CLASSES: ReadonlySet<EndpointClass> = new Set<EndpointClass>(['public', 'private']);
 
@@ -312,6 +314,56 @@ const COORDINATE_TAIL_RE = /[A-Za-z][\w.-]{0,100}:[A-Za-z][\w.-]{0,100}:$/;
 
 interface Span { start: number; end: number }
 
+// ---------------------------------------------------------------------------
+// #4560: citation and documentation links
+// ---------------------------------------------------------------------------
+// A URL is a reference, not an endpoint, when the key on its own line names a
+// reference (`references:`, `homepage:`, `$schema:`), or when it is a list item
+// or a `url:` / `href:` / `link:` entry below a parent key that names a list of
+// references (`sources:`, `references:`, `see_also:`). The parent is found by
+// indentation (YAML, pretty-printed JSON, object literals). Runtime keys such
+// as `base_url:`, `endpoint:` or a bare top-level `url:` stay endpoints.
+const REFERENCE_KEYS: ReadonlySet<string> = new Set([
+  'references', 'reference', 'reference_url', 'reference_urls', 'see', 'see_also', 'seealso', 'further_reading',
+  'documentation', 'documentation_url', 'docs', 'docs_url', 'doc_url', 'help_url', 'more_info', 'info_url',
+  'homepage', 'website', 'citation', 'citations', 'source_url', 'source_urls', 'evidence_url', 'evidence_urls',
+  'legal_basis_url', 'regulation_url', 'standard_url', 'spec_url', 'specification', 'license_url', 'licence_url',
+  'changelog', 'bugs', 'funding', '$schema', '$id',
+]);
+const REFERENCE_PARENTS: ReadonlySet<string> = new Set([
+  'references', 'reference', 'sources', 'see_also', 'seealso', 'further_reading', 'citations', 'links',
+  'documentation', 'docs', 'evidence_sources', 'reference_urls', 'source_urls', 'evidence_urls',
+  // who wrote or maintains a catalogue: their links are contact pages, not endpoints
+  'contributor', 'contributors', 'author', 'authors', 'maintainer', 'maintainers', 'publisher', 'contact',
+]);
+const REFERENCE_ITEM_KEYS: ReadonlySet<string> = new Set(['url', 'href', 'link', 'uri', 'email', 'homepage', 'website']);
+// Key at the start of a line, after an optional list dash; `https://` is no key (the `//` after the colon).
+const LINE_KEY_RE = /^(\s*)(-\s+)?["']?([A-Za-z_$][\w$.-]{0,80})["']?\s*:(?!\/\/)/;
+const LIST_ITEM_RE = /^(\s*)-\s/;
+
+/** #4560: indentation-based key stack, one per scanned text. */
+class KeyContext {
+  private stack: Array<{ indent: number; key: string }> = [];
+
+  /** Update the stack with this line; return whether a URL on it is a reference. */
+  next(line: string): boolean {
+    const trimmed = line.trimStart();
+    if (trimmed.length === 0) return false;
+    const indent = line.length - trimmed.length;
+    const m = LINE_KEY_RE.exec(line);
+    const isItem = LIST_ITEM_RE.test(line);
+    // A list item may sit at its parent key's indentation (YAML): treat it as one deeper.
+    const effective = m && m[2] ? indent + m[2].length : isItem ? indent + 1 : indent;
+    while (this.stack.length > 0 && this.stack[this.stack.length - 1]!.indent >= effective) this.stack.pop();
+    const key = m ? m[3]!.toLowerCase() : undefined;
+    const parents = this.stack.map((e) => e.key);
+    if (key !== undefined) this.stack.push({ indent: effective, key });
+    if (key !== undefined && REFERENCE_KEYS.has(key)) return true;
+    const underReferences = parents.some((p) => REFERENCE_PARENTS.has(p));
+    return underReferences && (key === undefined || REFERENCE_ITEM_KEYS.has(key));
+  }
+}
+
 /** #3405: replace URL userinfo (`user:password@`) with `***@` so a hit never echoes a credential. */
 export function maskUserinfo(url: string): string {
   const i = url.indexOf('://');
@@ -366,11 +418,13 @@ export function scanEndpoints(content: string, opts: ScanEndpointsOptions = {}):
   const skipComments = opts.skipCommentLines ?? true;
   const hits: EndpointHit[] = [];
   const lines = content.split(/\r?\n/);
+  const keys = new KeyContext(); // #4560
   for (let li = 0; li < lines.length; li++) {
     if (hits.length >= maxHits) break;
     const text = lines[li] ?? '';
     if (text.length === 0 || text.length > maxLine) continue;
     if (skipComments && isCommentOnlyLine(text)) continue;
+    const referenceLine = keys.next(text); // #4560
     const lineHits: EndpointHit[] = [];
     const urlSpans: Span[] = [];
 
@@ -385,7 +439,9 @@ export function scanEndpoints(content: string, opts: ScanEndpointsOptions = {}):
         const parsed = urlHost(rest);
         if (!parsed) continue;
         urlSpans.push({ start: m.index, end: m.index + m[0].length });
-        const classification: EndpointClass = parsed.templated ? 'templated' : classifyEndpointHost(parsed.host, allow);
+        const hostClass: EndpointClass = parsed.templated ? 'templated' : classifyEndpointHost(parsed.host, allow);
+        // #4560: a reportable host under a reference key is a citation, not an endpoint
+        const classification: EndpointClass = referenceLine && REPORTABLE_ENDPOINT_CLASSES.has(hostClass) ? 'reference' : hostClass;
         lineHits.push({
           kind: 'url',
           value: maskUserinfo(value).slice(0, MAX_VALUE_LENGTH), // #3405: never echo credentials

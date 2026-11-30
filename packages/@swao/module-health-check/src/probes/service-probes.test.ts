@@ -254,6 +254,18 @@ describe('research-cache probe (#3128)', () => {
     rmSync(join(ws, 'apps', 'hosapp045', 'wsp', 'inputs', 'research', 'eol-status.md'));
     expect(buildResearchCacheProbe(ws, NOW)).toMatchObject({ status: 'error', errors: ['Research stub missing for app hosapp045 - run swao service research'] });
   });
+
+  it('warns, with a count, when an app is not researched yet instead of failing (#4553)', () => {
+    const ws = cleanWorkspace();
+    const dir = join(ws, 'apps', 'hosapp045', 'wsp', 'inputs', 'research');
+    rmSync(join(dir, 'eol-status.md'));
+    rmSync(join(dir, 'cve-summary.md'));
+    const p = buildResearchCacheProbe(ws, NOW);
+    expect(p.status).toBe('warn');
+    expect(p.errors ?? []).toEqual([]);
+    expect(p.warnings.join(' ').startsWith('1 of ')).toBe(true);
+    expect(p.warnings.join(' ')).toContain('service app(s) not researched yet (hosapp045) - run swao service research --app <id>');
+  });
 });
 
 describe('vendor-catalog probe (#3129)', () => {

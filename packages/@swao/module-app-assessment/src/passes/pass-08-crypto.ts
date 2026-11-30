@@ -18,6 +18,7 @@ import { join } from 'path';
 import type { PassContext, PassResult } from '@swao/core';
 import type { Signal } from '@swao/core';
 import { listSourceFiles } from '@swao/core';
+import { commentStyleOf, maskComments } from './comment-mask.js';
 import {
   loadPassCatalog,
   parseCatalogueDetection,
@@ -159,7 +160,8 @@ function scanSourceFiles(dir: string): { strong: ScanHit[]; weak: ScanHit[]; fil
     if (!isScannableFile(f)) continue;
     const full = f.abs;
     try {
-      const content = readFileSync(full, 'utf-8');
+      // #4546: primitives named in comments are no evidence; columns and lines are kept
+      const content = maskComments(readFileSync(full, 'utf-8'), commentStyleOf(f.rel));
       // #3413: root-relative forward-slash path, the same form as catalogue hits.
       const relPath = f.rel;
       files.push(f.rel);
@@ -228,11 +230,11 @@ function maxSeverity(list: readonly WeakSeverity[]): WeakSeverity | null {
 /**
  * #3411 + #3412: severity of a weak catalogue signal. An uncovered
  * production hit is High; production hits that are all covered by context
- * exceptions take the strongest exception severity. Test-only results keep
- * the severity of their hits (High unless excepted): the down-weighting of
- * test-code findings is the #3403 marker's job in `assessment.test_code:
- * tag` mode (one step lower, severity_original kept), so it is never
- * applied twice. Their confidence is low.
+ * exceptions take the strongest exception severity. #4558: a primitive seen
+ * only in test code is informational in every `assessment.test_code` mode,
+ * the same rule as the egress pass (#4550): test code does not run in the
+ * migrated workload, so it is listed for review but never rated or blocking.
+ * Its confidence is low.
  */
 function weakSignalSeverity(hit: CatalogueHit): { severity: WeakSeverity; scope: 'production' | 'excepted' | 'test' } {
   if (hit.unexcepted.prod + hit.unexcepted.unknown > 0) return { severity: 'high', scope: 'production' };
@@ -240,10 +242,7 @@ function weakSignalSeverity(hit: CatalogueHit): { severity: WeakSeverity; scope:
   if (prodHits.length > 0 || hit.byClass.prod + hit.byClass.unknown > 0) {
     return { severity: maxSeverity(prodHits.map((h) => h.exception?.severity ?? 'high')) ?? 'low', scope: 'excepted' };
   }
-  const testSev: WeakSeverity = hit.unexcepted.test > 0
-    ? 'high'
-    : maxSeverity(hit.hits.map((h) => h.exception?.severity ?? 'high')) ?? 'high';
-  return { severity: testSev, scope: 'test' };
+  return { severity: 'informational', scope: 'test' };
 }
 
 /** #3412: "Context exception applied: id on N occurrence(s) (rationale)." per distinct exception. */
@@ -486,7 +485,7 @@ export async function runCryptoPass(ctx: PassContext): Promise<PassResult> {
     catalogueErrors = ruleSet.errors;
     catalogueEntryIds = new Set(ruleSet.entries.keys());
     const scanFiles = catalogueScanFiles(sourcePath);
-    const scan = scanCatalogueRules(scanFiles, [...ruleSet.rules, ...jcaRules()]);
+    const scan = scanCatalogueRules(scanFiles, [...ruleSet.rules, ...jcaRules()], { skipComments: true });
     for (const f of scanFiles) if (isScannableFile(f)) scannedFiles.add(f.rel);
     const jcaCalls = scan.hits.get(JCA_KEY) ?? [];
     if (jcaCalls.length > 0) {
@@ -759,9 +758,7 @@ export async function runCryptoPass(ctx: PassContext): Promise<PassResult> {
       ? 'Replace before production deployment.'
       : scope === 'excepted'
         ? 'Every production occurrence is covered by a context exception; review the exception rationale.'
-        : testCodeTagged
-          ? 'Seen in test code only (no production occurrence); down-weighted by the test-code setting (mode tag).'
-          : 'Seen in test code only (no production occurrence). Set the test-code mode to tag in .swao.yml to down-weight test-code findings.';
+        : 'Seen in test code only (no production occurrence): informational, not a migration blocker; review whether the test reflects production behaviour.';
     signals.push({
       id: `CRYPTO-${String(sigNum).padStart(2, '0')}`,
       source: 'static_analysis',
@@ -818,10 +815,8 @@ export async function runCryptoPass(ctx: PassContext): Promise<PassResult> {
     sigNum++;
   }
 
-  // #3411/#3403: test-only weak primitives block migration unless test code is
-  // tagged or excluded (include mode treats test code like production code).
-  const catalogueWeakInProduction = weakOutcomes.some((o) => o.scope === 'production')
-    || (!testCodeTagged && weakOutcomes.some((o) => o.scope === 'test' && o.severity === 'high'));
+  // #4558: test-only weak primitives never block migration, in every test-code mode.
+  const catalogueWeakInProduction = weakOutcomes.some((o) => o.scope === 'production');
   const hasWeakPrimitives = remainingWeakHits.length > 0 || catalogueWeakInProduction;
   const overallPosture = hasWeakPrimitives
     ? 'weak_primitives_detected'

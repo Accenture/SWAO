@@ -125,7 +125,9 @@ intake: { sheet: Inventory, row: 12, fields: [business_domain, business_function
 
 The lift-and-shift estimate prices each server with on-demand (pay-as-you-go) list prices per hour from the providers' public price APIs: the Azure Retail Prices API (region `germanywestcentral`) and the AWS Price List API (region `eu-central-1`). Each size has a Linux price and a Windows price with the Windows Server licence included; a Windows server (INFRA-CAT `os_class` or the intake OS text) is sized and priced with the Windows price.
 
-The prices come from the VM price table `prices/vm-prices.json`. `swao lz catalogue update` (CLI, or Update LZ catalogue in the terminal interface) refreshes it in the same run as the LZ catalogues and writes `wsp/inputs/catalogs/lz-catalogues/prices/vm-prices.json`; the scaffold uses that workspace copy in preference to the table bundled with SWAO. The table records the API, URL, region, currency and retrieval date of each source, and the `cost.basis` text names them.
+The sovereign targets T Cloud Public (`otc`, region `eu-de`) and STACKIT (region `eu01`) are priced from their own public price APIs, in EUR: T Cloud Public general purpose `s3` sizes (Linux and Windows), STACKIT `g1a` dedicated-vCPU sizes (Windows is the server price plus the Windows Server licence per vCPU). These estimates are added next to the Azure and AWS figures; the monthly estimate and `est_cloud_cost_eur_mo` stay the lower of Azure and AWS.
+
+The prices come from the VM price table `prices/vm-prices.json`. `swao lz catalogue update` (CLI, or Update LZ catalogue in the terminal interface) refreshes it in the same run as the LZ catalogues and writes `wsp/inputs/catalogs/lz-catalogues/prices/vm-prices.json`; the scaffold uses that workspace copy in preference to the table bundled with SWAO. The table records the API, URL, region, currency and retrieval date of each source, and the `cost.basis` text names them. Which provider each run refreshes, and the options that point a price API to a mirror or proxy (`--otc-price-api`, `--stackit-price-api` and the Azure and AWS equivalents), are described in [Adapting LZ catalogues](/runbooks/adapting-lz-catalogues).
 
 | Key in `cost` | Meaning |
 |---|---|
@@ -134,6 +136,8 @@ The prices come from the VM price table `prices/vm-prices.json`. `swao lz catalo
 | `windows_priced_as_linux` | Set only when a Windows server's size has no Windows price in the table, so the Linux price stands in (the licence is then not included) |
 | `provider_parity_assumed` | Set only when one provider has no price for its size; that provider's estimate takes the other provider's price (`price_from_provider` names it) |
 | `skipped_reason: prices_unavailable` | No price for either provider (for example no price table); there is no estimate |
+| `otc`, `stackit` | Optional estimates for T Cloud Public eu-de and STACKIT eu01, each priced only from its own rows: there is no parity fallback from another provider, so a size without a price is `null` |
+| `no_price_source` | Sovereign targets the price table has no source for, for example `stackit/eu01` with an older table |
 
 Equal Azure and AWS estimates are not an assumption: the list prices of Azure D/E v3 and AWS m5/r5 are equal in the two regions (retrieved 2026-10-17).
 

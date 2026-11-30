@@ -89,19 +89,26 @@ when you are starting a new engagement and don't yet have a
 workspace directory. The workspace-root `.swao.yml` (the file that marks
 the workspace for `swao assess` and `swao report`) is written when absent
 and never overwritten; edit its `engagement:` block afterwards. Re-running
-`swao init` in a workspace that lacks it adds it.
+`swao init` in a workspace that lacks it adds it. The pass-catalogue folder
+`wsp/inputs/pass-catalogs/` receives only `README.md` and `_template.yaml`:
+add only the catalogue entries you want to override (see
+[Pass 08](/passes/08-crypto#configuration-and-limitations)).
 
 **Typical use.** First command of any engagement.
 
 ```cmd
 swao init                  :: scaffold in the current directory
 swao init C:\swao-acme     :: scaffold in a named directory
-swao init --reconfigure    :: refresh the workspace framework mirror only
+swao init --reconfigure    :: re-run the workspace scaffold; seeds missing demo frameworks only
 ```
 
-`--reconfigure` without `--name` refreshes the workspace-level scaffolds
-(community-framework mirror, Power BI templates where licensed,
-`.gitignore`) and leaves `apps/` unchanged; it scaffolds no app. With
+`--reconfigure` without `--name` re-runs the workspace-level scaffolds
+(demo community frameworks, Power BI templates where licensed,
+`.gitignore`) and leaves `apps/` unchanged; it scaffolds no app. Like a
+plain re-run of `swao init`, it seeds only demo framework folders under
+`wsp/inputs/catalogs/community/` that are missing and were never seeded
+before, and never overwrites an existing or modified framework folder; the
+output lists the frameworks seeded and says that existing folders were kept. With
 `--name <app-id>` it also refreshes that app's scaffold without
 overwriting its `.swao.yml`.
 
@@ -393,9 +400,19 @@ compares two live runs (both Consultant).
 `swao assess --type landing-zone-live --lz <lz-id>` and `swao publish --lz-live <lz-id>`.
 See [Landing Zone Live Assessment](/assessment/landing-zone-live).
 
+`swao lz list` shows, for each scope that stores a session expiry (for example AWS SSO
+session keys), the expiry time and the time left. Two options make it a preflight for
+unattended runs:
+
+| Option | Effect |
+|---|---|
+| `--check-expiry` | Exit 3 when a stored session is expired, unreadable or ends within the window (default 15m); each such scope is named with the refresh command. Scopes without a stored expiry pass. |
+| `--min-valid <duration>` | The window for the check, for example `2h`, `30m` or `1h30m`; implies `--check-expiry`. An invalid duration exits 1. |
+
 ```cmd
 swao lz connect otc-prod --provider otc --scope platform --kind platform --auth iam-password-token --region eu-de --credentials-file otc-prod.creds
 swao lz list
+swao lz list --check-expiry --min-valid 2h   :: exit 3 when a session ends within 2 hours
 swao lz probe otc-prod
 ```
 

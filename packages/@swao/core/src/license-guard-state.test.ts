@@ -197,3 +197,20 @@ describe('corrupt licence state file (#3440)', () => {
     expect(leftovers()).toEqual([]);
   });
 });
+
+// #4544: SWAO_CONFIG_DIR puts the licence state and the licence file into one persisted directory
+describe('SWAO_CONFIG_DIR (#4544)', () => {
+  it('moves the state file and the licence file into the configured directory', async () => {
+    const prev = process.env['SWAO_CONFIG_DIR'];
+    process.env['SWAO_CONFIG_DIR'] = join(tmpdir(), 'swao-config-dir-test');
+    try {
+      vi.resetModules();
+      const fresh = await import('./license-guard.js');
+      expect(fresh._paths.statePath).toBe(join(tmpdir(), 'swao-config-dir-test', '.swao-state.json'));
+      expect(fresh._paths.licensePath).toBe(join(tmpdir(), 'swao-config-dir-test', 'licence.json'));
+    } finally {
+      if (prev === undefined) delete process.env['SWAO_CONFIG_DIR']; else process.env['SWAO_CONFIG_DIR'] = prev;
+      vi.resetModules();
+    }
+  });
+});

@@ -180,16 +180,101 @@ export function resolveLzTargets(input: ResolveLzTargetsInput): ResolvedLzTarget
   return { targets: [], source: 'none' };
 }
 
+// ---------------------------------------------------------------------------
+// #4564 (owner decision 2026-11-28, Design 093 point 5): the primary landing
+// zone is the user's choice, `assessment.landing_zone.primary: <provider>:<region>`,
+// one of the `targets` of the same block (written as the target is written,
+// so a geography target `azure:germany` is chosen as `azure:germany`). SWAO
+// never sets or overwrites it; without one the publication names SWAO's
+// recommended target and says that no primary is selected.
+// ---------------------------------------------------------------------------
+
+/** `stackit:eu01`, `STACKIT/eu01` and `stackit/eu01` give `stackit/eu01`; undefined when no target. */
+export function normaliseLzTargetId(id: string): string | undefined {
+  const t = parseLzTarget(id);
+  return t ? `${t.provider}/${t.region}`.toLowerCase() : undefined;
+}
+
+/** The raw `assessment.landing_zone.primary` of one assessment block, or undefined. */
+export function readLzPrimaryKey(assessment: Record<string, unknown> | null | undefined): string | undefined {
+  return str(landingZoneBlock(assessment)?.['primary']);
+}
+
+/** True when `primary` names one of `targets` (case and `:` or `/` do not matter). */
+export function lzPrimaryInTargets(primary: string, targets: readonly LzTargetSpec[]): boolean {
+  const p = normaliseLzTargetId(primary);
+  return p !== undefined && targets.some((t) => normaliseLzTargetId(lzTargetLabel(t)) === p);
+}
+
+export interface ResolvedLzPrimary {
+  /** As configured, `<provider>:<region>` (or `/`). */
+  primary: string;
+  source: 'app' | 'workspace';
+}
+
+/**
+ * #4564: the primary landing zone of an app run. It comes from the block
+ * that supplies the configured targets: an app .swao.yml with its own
+ * targets uses its own primary (none when it sets none); otherwise the app
+ * primary, else the workspace primary. Undefined when no primary is set.
+ */
+export function resolveLzPrimary(input: Pick<ResolveLzTargetsInput, 'appAssessment' | 'workspaceAssessment'>): ResolvedLzPrimary | undefined {
+  const app = readLzPrimaryKey(input.appAssessment);
+  if (app) return { primary: app, source: 'app' };
+  if (lzTargetsFromAssessment(input.appAssessment)) return undefined;
+  const ws = readLzPrimaryKey(input.workspaceAssessment);
+  return ws ? { primary: ws, source: 'workspace' } : undefined;
+}
+
+/**
+ * #4564: true when the configured `primary` names the fitted `target`:
+ * directly, or through a geography the run resolved to that region
+ * (run-status.json `resolved_targets`, e.g. `azure:germany` assessed as
+ * `azure:germanywestcentral`).
+ */
+export function lzPrimaryMatchesTarget(
+  primary: string,
+  target: LzTargetSpec,
+  resolved: ReadonlyArray<{ requested: string; resolved: string }> = [],
+): boolean {
+  const p = normaliseLzTargetId(primary);
+  const t = normaliseLzTargetId(lzTargetLabel(target));
+  if (p === undefined || t === undefined) return false;
+  if (p === t) return true;
+  return resolved.some((r) => normaliseLzTargetId(r.requested) === p && normaliseLzTargetId(r.resolved) === t);
+}
+
+/**
+ * #4564: the primary in the form the wsp.yaml spine and the publication carry,
+ * `<provider>/<region>`; a geography the run resolved is replaced by its region.
+ */
+export function lzPrimarySpineId(
+  primary: string,
+  resolved: ReadonlyArray<{ requested: string; resolved: string }> = [],
+): string | undefined {
+  const p = normaliseLzTargetId(primary);
+  if (p === undefined) return undefined;
+  const hit = resolved.find((r) => normaliseLzTargetId(r.requested) === p);
+  const t = parseLzTarget(hit ? hit.resolved : primary);
+  return t ? `${t.provider}/${t.region}` : undefined;
+}
+
 /**
  * Write `targets` to `assessment.landing_zone.targets` of a parsed .swao.yml
  * object (TUI persistence). Removes the deprecated `assessment.lz_cat_targets`
  * so a single key is authoritative; `provider` / `region` are left untouched
  * (Pass 23 reads `provider`). Returns the same object for chaining.
+ * #4564: a `primary` that is not among the new targets is removed, so the
+ * written file never fails the primary-in-targets check of the schema.
  */
 export function setLzTargetsInSwaoYml(yml: Record<string, unknown>, targets: readonly string[]): Record<string, unknown> {
   const assessment = isObject(yml['assessment']) ? yml['assessment'] : {};
   const lz = isObject(assessment['landing_zone']) ? assessment['landing_zone'] : {};
   lz['targets'] = [...new Set(targets.map((t) => t.trim()).filter(Boolean))];
+  const primary = str(lz['primary']);
+  if (primary !== undefined && !lzPrimaryInTargets(primary, (lz['targets'] as string[]).map(parseLzTarget).filter((t): t is LzTargetSpec => !!t))) {
+    delete lz['primary'];
+  }
   assessment['landing_zone'] = lz;
   delete assessment['lz_cat_targets'];
   yml['assessment'] = assessment;

@@ -113,6 +113,9 @@ anderem:
 | `ollama` | Ollama (lokal) | `ollama` | lokal |
 | `vllm-generic` | Generischer OpenAI-kompatibler Endpunkt (vLLM, interner Hub) | `openai-chat` | selbst betrieben |
 | `open-llm` | Entfernter OpenAI-kompatibler Endpunkt (gehosteter GenAI-Hub oder vLLM) | `openai-chat` | vom Anbieter festgelegt |
+| `stackit-ai-model-serving` | STACKIT AI Model Serving, Region eu01 (geteilte Modelle `openai/gpt-oss-120b`, der Standard, und `cortecs/Llama-3.3-70B-Instruct-FP8-Dynamic`; Modellliste aus `/v1/models`) | `openai-chat` | DE (STACKIT-Region eu01) |
+
+Der Connector `stackit-ai-model-serving` belegt jede Angabe mit der öffentlichen Dokumentation und dem Dienstzertifikat von STACKIT. Er nutzt ein Bearer-Token (Credential `stackit-ai-model-serving-token` oder `SWAO_STACKIT_AI_MODEL_SERVING_TOKEN`). Sein `zero_retention` bleibt `unknown`: STACKIT gibt an, keine Anfragedaten zu speichern, Zero Retention ist aber eine vertragliche Eigenschaft, und die Dienstprotokolle behalten E-Mail-Adresse und Subject-ID 30 Tage lang. Setzen Sie den Wert in einer Workspace-Kopie auf `true`, sobald Ihr Vertrag es bestätigt. Preise sind nicht hinterlegt, weil STACKIT je Token nach Serviceplan abrechnet; ergänzen Sie `cost_per_token` für Ihren Vertrag.
 
 Für einen eigenen Konnektor kopieren Sie `_template.yaml` nach
 `wsp/inputs/llm-gateway/`. Siehe [LLM-Gateway-Konnektoren erstellen](/de/runbooks/llm-gateway-authoring).

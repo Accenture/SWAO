@@ -38,6 +38,7 @@
 //     read; lines longer than MAX_LINE_LENGTH (minified) are skipped; base64
 //     runs and `data:` URIs are blanked out (same length, so columns stay).
 
+import { commentStyleOf, maskComments } from './comment-mask.js';
 import { readFileSync } from 'fs';
 import { reportPassProgress } from '@swao/core';
 import { z } from 'zod';
@@ -574,6 +575,8 @@ export interface ScanOptions {
   firstHitPerFile?: boolean;
   /** #4300: phase named in the per-file progress report (default `catalogue_scan`). */
   progressPhase?: string;
+  /** #4546: rules match code only, not comments (context exceptions still see the raw lines). */
+  skipComments?: boolean;
 }
 
 /** #3411: hit counts per path class, including hits beyond the cap. */
@@ -631,11 +634,13 @@ export function scanCatalogueRules<K>(
     try { content = readFileSync(f.abs, 'utf-8'); } catch { continue; }
     filesScanned++;
     const lines = scanLines(content);
+    // #4546: a primitive or a domain named in a comment is no evidence
+    const matchLines = opts.skipComments ? scanLines(maskComments(content, commentStyleOf(f.rel))) : lines;
     const pathClass = pathClassOf(f);
     const seenInFile = new Set<K>();
     for (let i = 0; i < lines.length; i++) {
-      const line = lines[i] as string;
-      if (line.length === 0) continue;
+      const line = matchLines[i] as string;
+      if (line === undefined || line.trim().length === 0) continue;
       const seenOnLine = new Set<K>();
       for (const r of applicable) {
         if (seenOnLine.has(r.key)) continue;

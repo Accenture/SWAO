@@ -22,7 +22,7 @@ import { join } from 'node:path';
 import { buildAuthenticatedCloneUrl, diagnoseCloneFailure } from './auth.js';
 import { setWorkspaceRoot } from '@swao/core';
 
-const TOKEN = 'ghp_examplePersonalAccessTokenXXXXXXXXXXXX'; // secret-scan-exempt: fake PAT for VCS auth URL unit test
+const TOKEN = 'ghp_examplePersonalAccessTokenXXXXXXXXXXXX'; // secret-scan-exempt gitleaks:allow (#4551): fake PAT for VCS auth URL unit test
 
 describe('buildAuthenticatedCloneUrl -- host routing', () => {
   it('uses x-access-token as username for github.com', () => {
@@ -231,7 +231,7 @@ describe('diagnoseCloneFailure -- #3439 auth prompt, long paths, scheme telemetr
   });
 
   it('never logs credentials embedded in the URL (message or context)', () => {
-    const secret = 'ghp_examplePersonalAccessTokenYYYYYYYYYYYY'; // secret-scan-exempt: fake PAT for redaction test
+    const secret = 'ghp_examplePersonalAccessTokenYYYYYYYYYYYY'; // secret-scan-exempt gitleaks:allow (#4551): fake PAT for redaction test
     diagnoseCloneFailure('fatal: something weird happened', `ssh://git:${secret}@git.example.org/o/r.git`, 'none');
     const raw = JSON.stringify(lastPortfolioEntry());
     expect(raw).not.toContain(secret);

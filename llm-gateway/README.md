@@ -36,6 +36,7 @@ Browse and download configurations from GitHub:
 | `open-llm.yaml` | Remote OpenAI-compatible endpoint (generic) |
 | `openai.yaml` | OpenAI (API) |
 | `openrouter.yaml` | OpenRouter (multi-provider proxy) |
+| `stackit-ai-model-serving.yaml` | STACKIT AI Model Serving (OpenAI-compatible, region eu01) |
 | `vllm-generic.yaml` | vLLM (self-hosted, generic endpoint) |
 | `_template.yaml` | Template for custom gateway configurations |
 

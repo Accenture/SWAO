@@ -38,7 +38,7 @@ vi.mock('@swao/core', async (importOriginal) => {
 import { scrubForEgress } from './egress-redaction.js';
 import { OllamaLlmProvider } from './ollama.js';
 
-const SECRET = 'sk-abcdef0123456789ABCDEF01'; // secret-scan-exempt: fake key fixture the redactor must mask
+const SECRET = 'sk-abcdef0123456789ABCDEF01'; // secret-scan-exempt gitleaks:allow (#4551): fake key fixture the redactor must mask
 const EMAIL = 'alice@client.example';
 const PLANTED = `Workload owner ${EMAIL}; export ANTHROPIC_KEY=${SECRET} for the batch job.`;
 const ORIGINAL_FETCH = global.fetch;

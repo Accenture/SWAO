@@ -70,11 +70,14 @@ jobs:
             --dir dist-community
           test -s "dist-community/swao-$VERSION-community-sbom.cdx.json"
 
-      - name: Create or update public release
+      # The release is created as a draft (#4513): the operator transfers the other
+      # assets, sets the release notes from the template and publishes it after the
+      # Step 6b QA gate (RELEASE.md 6a.9 to 6a.11), so it never shows without notes.
+      - name: Create or update public release (draft)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.VERSION }}
-        run: gh release create "$VERSION" --repo Accenture/SWAO --title "$VERSION" --notes "Community release $VERSION" || true
+        run: gh release create "$VERSION" --repo Accenture/SWAO --draft --title "$VERSION" --notes "Draft: the release notes are added before publication." || true
 
       - name: Upload assets to public release
         env:

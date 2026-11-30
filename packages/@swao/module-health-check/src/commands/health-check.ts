@@ -38,6 +38,8 @@ import { buildLzCatalogueCoverageProbe } from '../probes/lz-catalogue-coverage-p
 import type { LzCatalogueCoverageProbeResult } from '../probes/lz-catalogue-coverage-probe.js';
 import { buildTraceabilityProbe } from '../probes/traceability-probe.js';
 import type { TraceabilityProbeResult } from '../probes/traceability-probe.js';
+import { buildPassCatalogueOverrideLines, PASS_CATALOGUE_OVERRIDE_CHECK_KEY, PASS_CATALOGUE_OVERRIDE_WARNING_NAME } from '../probes/pass-catalogue-overrides-probe.js';
+import type { PassCatalogueOverridesReport } from '../probes/pass-catalogue-overrides-probe.js';
 import { buildBiExportProbe } from '../probes/bi-probe.js';
 import type { BiExportProbeResult } from '../probes/bi-probe.js';
 import { buildScopeProbe } from '../probes/scope-probe.js';
@@ -691,6 +693,13 @@ export interface HealthCheckHostDeps {
    * Printed under the start line of the text output.
    */
   swaoVersionLabel?: string;
+  /**
+   * #4557 follow-up: builds the pass-catalogue override report of a workspace
+   * root (describePassCatalogOverrides in @swao/module-app-assessment; host-
+   * mediated, the module does not import that sibling). Without it the
+   * pass-catalogue override check prints nothing.
+   */
+  passCatalogOverrides?: (workspaceRoot: string) => PassCatalogueOverridesReport;
 }
 
 export function buildLicenseProbe(state: LicenseState): LicenseProbeResult {
@@ -1230,6 +1239,12 @@ export interface HealthCheckPayload {
   run_accumulation_warnings: string[];
   /** #3388 (Design 112): missing/empty seeded LLM gateway connector folder; auto-seeds best-effort. */
   seeded_asset_warnings: string[];
+  /**
+   * #4557 follow-up: pass-catalogue override folders (workspace root and each
+   * app), entry counts, ignored unchanged seeds and entries that shadow a
+   * changed bundled entry. Absent when the host does not inject the builder.
+   */
+  pass_catalog_override_warnings?: string[];
   /** #3283: failed, aborted or stale started runs among the latest N per app (run-status.json). */
   run_status_warnings: string[];
   /** #2968: .swao.yml context block validation messages. */
@@ -1267,6 +1282,8 @@ export interface BuildHealthCheckContext {
   lzConnectionsProbe: LzConnectionsProbeResult;
   /** #4260: the probe lines as printed (renumbered in a scoped run); absent in hand-built test contexts. */
   probeLines?: string[];
+  /** #4557 follow-up: pass-catalogue override check lines; absent when not run (no host builder, out of scope). */
+  passCatalogOverrideLines?: string[];
 }
 
 /**
@@ -1583,6 +1600,11 @@ async function gatherProbesMetered(workspacePath: string, host: HealthCheckHostD
   completeProbe(formatLzConnectionsProbeLine(lzConnectionsProbe), `probe: lz_connections status=${lzConnectionsProbe.status}`, { probe: 'lz_connections', status: lzConnectionsProbe.status, scopes: lzConnectionsProbe.scopes.length, states: lzConnectionsProbe.scopes.map((s) => s.state), stale: lzConnectionsProbe.scopes.filter((s) => s.stale).length, elapsed_ms: Date.now() - t0 });
   }
 
+  // #4557 follow-up: pass-catalogue override check (a workspace check, not a numbered probe).
+  const passCatalogOverrideLines = host.passCatalogOverrides && isCheckInScope(PASS_CATALOGUE_OVERRIDE_CHECK_KEY, scope)
+    ? buildPassCatalogueOverrideLines(workspacePath, host.passCatalogOverrides)
+    : undefined;
+
   return {
     licenseProbe,
     licenseInvalid,
@@ -1608,6 +1630,7 @@ async function gatherProbesMetered(workspacePath: string, host: HealthCheckHostD
     serviceProbes,
     lzConnectionsProbe,
     probeLines,
+    ...(passCatalogOverrideLines ? { passCatalogOverrideLines } : {}),
   };
 }
 
@@ -1670,6 +1693,7 @@ function buildPayloadFromContext(workspacePath: string, ctx: BuildHealthCheckCon
     run_status_warnings: checkRunStatusMarkers(workspacePath),
     context_config_messages: checkContextConfig(workspacePath),
     image_sidecar_warnings: checkImageSidecars(workspacePath),
+    ...(ctx.passCatalogOverrideLines ? { pass_catalog_override_warnings: ctx.passCatalogOverrideLines } : {}),
     lz_catalogue_coverage: ctx.lzCatalogueCoverageProbe,
     credential_vault: ctx.credentialVaultProbe,
     intake_mapping: ctx.intakeMappingProbe,
@@ -1770,6 +1794,9 @@ export function computeWarnedProbes(ctx: BuildHealthCheckContext, checks?: Recor
   const warned = parseHealthCheckOutput(lines).filter((p) => p.status === 'WARN').map((p) => p.name);
   const source = checks?.['source_accessibility_warnings'] ?? [];
   if (isCheckInScope('source_accessibility_warnings', scope) && source.some((w) => w.startsWith('[WARN]'))) warned.push(SOURCE_ACCESS_WARNING_NAME);
+  // #4557 follow-up: an ignored seed or a shadowed changed bundled entry is a warning.
+  const catalogues = checks?.[PASS_CATALOGUE_OVERRIDE_CHECK_KEY] ?? ctx.passCatalogOverrideLines ?? [];
+  if (isCheckInScope(PASS_CATALOGUE_OVERRIDE_CHECK_KEY, scope) && catalogues.some((w) => w.startsWith('[WARN]'))) warned.push(PASS_CATALOGUE_OVERRIDE_WARNING_NAME);
   // #4262: a service-scoped check in which every service probe skipped checked
   // nothing of the service setup; that is a warning naming the reason.
   if (scope === 'service' && allServiceProbesSkipped(ctx)) warned.push(SERVICE_PROBES_SKIPPED_NAME);
@@ -2004,6 +2031,7 @@ export function registerHealthCheck(program: Command, host: HealthCheckHostDeps)
         context_config_messages:     checkContextConfig(workspacePath),
         image_sidecar_warnings:      checkImageSidecars(workspacePath),
         lz_catalogue_provenance:     ctx.lzCatalogueProvenance ?? [],
+        ...(ctx.passCatalogOverrideLines ? { [PASS_CATALOGUE_OVERRIDE_CHECK_KEY]: ctx.passCatalogOverrideLines } : {}),
       };
       // #4260: the warned probes (same list as the wizard's setup.health-check.complete).
       const hcWarnedProbes = computeWarnedProbes(ctx, loggedChecks, scope);
@@ -2088,6 +2116,7 @@ export function registerHealthCheck(program: Command, host: HealthCheckHostDeps)
           run_status_warnings: checkRunStatusMarkers(workspacePath),
           context_config_messages: checkContextConfig(workspacePath),
           image_sidecar_warnings: checkImageSidecars(workspacePath),
+          ...(ctx.passCatalogOverrideLines ? { pass_catalog_override_warnings: ctx.passCatalogOverrideLines } : {}),
         };
         console.log(JSON.stringify(filterHealthCheckPayload(payload, scope), null, 2));
         // #0550: llmProviderErrors is now WARN-level (LLM-optional); it no
@@ -2194,6 +2223,7 @@ export function registerHealthCheck(program: Command, host: HealthCheckHostDeps)
         if (isCheckInScope('lz_catalogue_provenance', scope)) for (const msg of ctx.lzCatalogueProvenance ?? []) { console.log(`  ${msg}`); }
         if (isCheckInScope('source_accessibility_warnings', scope)) for (const msg of checkSourceAccessibility(workspacePath)) { console.log(`  ${msg}`); }
         if (isCheckInScope('seeded_asset_warnings', scope)) for (const msg of checkSeededAssets(workspacePath)) { console.log(`  ${msg}`); }
+        for (const msg of ctx.passCatalogOverrideLines ?? []) { console.log(`  ${msg}`); }  // #4557 follow-up (scope applied in gatherProbes)
         if (isCheckInScope('run_accumulation_warnings', scope)) for (const msg of checkRunAccumulation(workspacePath)) { console.log(`  ${msg}`); }
         if (isCheckInScope('run_status_warnings', scope)) for (const msg of checkRunStatusMarkers(workspacePath)) { console.log(`  ${msg}`); }
         if (isCheckInScope('context_config_messages', scope)) for (const msg of checkContextConfig(workspacePath)) { console.log(`  ${msg}`); }

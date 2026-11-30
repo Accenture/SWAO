@@ -197,5 +197,19 @@ describe('per-call usage (#3301)', () => {
       expect(hit.text).toBe(miss.text);
       expect(hit.usage).toEqual({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
     });
+
+    it('#4554: the tracker counts a cache hit apart from provider calls', async () => {
+      const inner = new GatedProvider();
+      const tracker = new UsageTrackingLlmProvider(new LlmCacheLayer(inner, dir, 30, false));
+      inner.gate('q').resolve(USAGE_B);
+      const miss = await tracker.completeDetailed('q');
+      expect(miss.cached).toBeUndefined();
+      const hit = await tracker.completeDetailed('q');
+      expect(hit.cached).toBe(true);
+      const snap = tracker.snapshot();
+      expect(snap.call_count).toBe(1);
+      expect(snap.cache_hits).toBe(1);
+      expect(snap.input_tokens).toBe(USAGE_B.input_tokens);
+    });
   });
 });

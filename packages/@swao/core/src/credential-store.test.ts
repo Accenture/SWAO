@@ -166,3 +166,34 @@ describe('CredentialStore vault write under a locked target (#3686, #3823)', () 
     expect(vaultTmpFiles()).toEqual([]);
   });
 });
+
+// #4544 / #4545: containers (persisted config dir, changing pod host names)
+describe('CredentialStore in containers (#4545)', () => {
+  const saved = { id: process.env['SWAO_VAULT_ID'], cred: process.env['SWAO_CREDENTIAL_LZ__T__P__TOKEN'] };
+  afterEach(() => {
+    if (saved.id === undefined) delete process.env['SWAO_VAULT_ID']; else process.env['SWAO_VAULT_ID'] = saved.id;
+    if (saved.cred === undefined) delete process.env['SWAO_CREDENTIAL_LZ__T__P__TOKEN']; else process.env['SWAO_CREDENTIAL_LZ__T__P__TOKEN'] = saved.cred;
+  });
+
+  it('a vault written with SWAO_VAULT_ID is readable by a new store with the same id', async () => {
+    process.env['SWAO_VAULT_ID'] = 'release-a';
+    await store.set('vcs:token', 'value-1');
+    expect(await new CredentialStore(vaultDir).get('vcs:token')).toBe('value-1');
+  });
+
+  it('an unreadable vault does not block environment credentials; writes keep refusing with guidance', async () => {
+    process.env['SWAO_VAULT_ID'] = 'release-a';
+    await store.set('vcs:token', 'value-1');
+    process.env['SWAO_VAULT_ID'] = 'release-b';
+    process.env['SWAO_CREDENTIAL_LZ__T__P__TOKEN'] = 'from-env';
+    const other = new CredentialStore(vaultDir);
+    expect(await other.get('vcs:token')).toBeNull();
+    expect(await other.get('lz:t:p:token')).toBe('from-env');
+    expect(await other.list()).toEqual(['lz:t:p:token']);
+    expect(vi.mocked(logPortfolio)).toHaveBeenCalledWith('error', 'credential.store.error', expect.stringContaining('unreadable'), expect.anything());
+    await expect(other.set('vcs:token', 'value-2')).rejects.toThrow(/SWAO_CREDENTIAL_<NAME>/);
+    // the original vault is untouched
+    process.env['SWAO_VAULT_ID'] = 'release-a';
+    expect(await new CredentialStore(vaultDir).get('vcs:token')).toBe('value-1');
+  });
+});

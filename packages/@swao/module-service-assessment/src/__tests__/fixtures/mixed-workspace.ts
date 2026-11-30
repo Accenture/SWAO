@@ -79,7 +79,7 @@ export function makeMixedWorkspace(opts: MixedWorkspaceOptions = {}): string {
   // Application .swao.yml as `swao assess` leaves it: no assessment.type (defaults to application).
   writeFileSync(join(appDir, '.swao.yml'), dump({ wsp_version: '0.9', app_id: MIXED_APP, app_name: 'Sovereign Health Platform', assessment: { pass_profile: ['inv', 'sbom', 'crypto', 'comp'] } }));
   writeFileSync(join(appDir, 'wsp', 'latest-application.txt'), `runs/${MIXED_APP_RUN}\n`);
-  writeFileSync(join(appDir, 'wsp', 'latest-lz-primary.yaml'), dump({ landing_zone: { primary: 'synthetic/eu01', verdict: 'BLOCKED' } }));
+  writeFileSync(join(appDir, 'wsp', 'latest-lz-primary.yaml'), dump({ landing_zone: { primary: 'synthetic/eu01', verdict: 'BLOCKED' }, selected_by: 'user' }) /* #4564: a user-selected primary */);
   writeFileSync(join(run, 'run-manifest.json'), JSON.stringify({ run_id: MIXED_APP_RUN, pass_stats: [] }));
   writeFileSync(join(run, 'wsp.yaml'), dump({
     schema_version: '0.9', app_id: MIXED_APP, run_id: MIXED_APP_RUN,

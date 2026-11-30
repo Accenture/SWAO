@@ -72,7 +72,8 @@ function swaoFileHeader(purpose: string, style: 'slash' | 'hash' = 'slash'): str
 // (GDPR / HIPAA / PCI_DSS / ISO_27001 / SOC_2 / BSI_C5 / DORA) ships as
 // a community framework via the bundled `community-frameworks/` tree.
 // `scaffoldCatalogs()` now scaffolds `wsp/inputs/catalogs/community/`
-// only; the `--reconfigure` flag refreshes the community mirror.
+// only; the `--reconfigure` flag seeds missing demo frameworks and never
+// overwrites an existing framework folder (#4556).
 
 // Bundled community frameworks (sprint-037 #0340; relocated #0572). The
 // catalogues now live in the @swao/controls-community leaf content package
@@ -553,14 +554,18 @@ export { resolveCatalogsDir } from '@swao/core';
  * via the community channel.
  *
  * The bundled community mirror is gitignored; only engagement-authored
- * community customisations belong in version control. Re-running init
- * leaves existing community folders alone (idempotent); use
- * `--reconfigure` to force a refresh.
+ * community customisations belong in version control. Re-running init,
+ * with or without `--reconfigure`, leaves existing community folders alone
+ * (idempotent): it only seeds demo folders that are missing and were never
+ * seeded before (#4556).
  *
  * Location note: catalogs are workspace-level inputs (shared across
  * every app in a portfolio) so they live under the workspace-level
  * `wsp/inputs/`, not under any per-app `apps/<id>/wsp/inputs/`.
  */
+/** #4557: the only files `swao init` seeds into wsp/inputs/pass-catalogs/. */
+export const PASS_CATALOG_SEED_FILES = ['README.md', '_template.yaml'] as const;
+
 function resolveBundledPassCatalogsDir(): string | null {
   const candidates = [
     resolve(__dirname, '_pass-catalogs'),              // pkg binary: dist/_pass-catalogs/
@@ -671,15 +676,25 @@ export function scaffoldCatalogs(workspaceDir: string): CatalogsScaffoldResult {
     }
   }
 
-  // #3062: auto-seed pass-support catalogues (IAM provider detection, etc.) so
-  // operators can extend provider coverage without modifying shared source.
-  // Only seeds on first init; subsequent runs leave operator customisations intact.
+  // #3062: create the pass-support catalogue override folder so operators can
+  // extend provider coverage without modifying shared source. Only seeds on
+  // first init; subsequent runs leave operator customisations intact.
+  // #4557: seed only the README and the entry template. Full copies of the
+  // bundled catalogues shadowed every later product fix (the workspace entry
+  // wins on a matching id), so operators add only the entries they override.
+  // #4557 follow-up: this workspace-root folder applies to every app; an app
+  // folder apps/<id>/wsp/inputs/pass-catalogs/ wins over it on the same id
+  // (loadPassCatalog / passCatalogOverrideDirs in module-app-assessment).
   if (!existsSync(result.passCatalogsDir)) {
     mkdirSync(result.passCatalogsDir, { recursive: true });
     const bundledPassCatalogsDir = resolveBundledPassCatalogsDir();
     if (bundledPassCatalogsDir) {
-      copyDirRecursive(bundledPassCatalogsDir, result.passCatalogsDir);
-      result.copiedFiles.push('pass-catalogs/');
+      for (const f of PASS_CATALOG_SEED_FILES) {
+        const src = join(bundledPassCatalogsDir, f);
+        if (!existsSync(src)) continue;
+        copyFileSync(src, join(result.passCatalogsDir, f));
+        result.copiedFiles.push(`pass-catalogs/${f}`);
+      }
     } else {
       result.warnings.push(
         'bundled pass-catalogs not found; wsp/inputs/pass-catalogs/ created empty',
@@ -1143,8 +1158,10 @@ export function reconfigureWorkspaceOnly(workspaceDir: string, saveDefault = tru
     console.error(`[warn] ${w}`);
   }
   if (scaffold.copiedFiles.length > 0) {
-    console.log(`[ok]  Frameworks refreshed (${scaffold.copiedFiles.length}) -> ${scaffold.communityDir}`);
+    console.log(`[ok]  Demo frameworks seeded (${scaffold.copiedFiles.length}) -> ${scaffold.communityDir}`);
   }
+  // #4556: say what happened to the frameworks that were already there.
+  console.log(`[ok]  Existing framework folders kept unchanged (never overwritten) in ${scaffold.communityDir}`);
   if (pbi.copiedFiles.length > 0) {
     console.log(`[ok]  PowerBI templates scaffolded -> ${pbi.templatesDir}`);
   }
@@ -1159,7 +1176,7 @@ export function registerInit(program: Command): void {
     .command('init [directory]')
     .description('Initialise a new SWAO workspace')
     .option('--name <app-id>', 'Application ID to set in .swao.yml')
-    .option('--reconfigure', 'Refresh bundled community-framework mirror under wsp/inputs/catalogs/community/ without overwriting .swao.yml; scaffolds no app unless --name is given')
+    .option('--reconfigure', 'Re-run the workspace scaffold: seed missing demo frameworks under wsp/inputs/catalogs/community/ (existing framework folders are never overwritten) without touching .swao.yml; scaffolds no app unless --name is given')
     .option('--force', 'Re-scaffold the app directory even when .swao.yml already exists')
     .option('--powerbi', 'Scaffold Power BI templates into the workspace (Consultant+)')
     .option('--mcp', 'Configure MCP server in Claude Desktop only (skip workspace scaffold) -- re-run after each upgrade (#2908)')

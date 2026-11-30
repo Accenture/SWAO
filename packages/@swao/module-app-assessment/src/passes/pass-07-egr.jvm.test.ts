@@ -221,3 +221,52 @@ describe('#3422 hostMatchesCatalogueDomain', () => {
     expect(hostMatchesCatalogueDomain('gitlab.com', ['gitlab.com/api'])).toBe(true);
   });
 });
+
+// #4541 / #4550: what SWAO reported when it assessed its own source (the egress pass's own
+// domain table and a fixture app produced critical US egress for Alpha Vantage and Yahoo Finance)
+describe('Pass 07: mentions, comments and test code are no egress evidence (#4541, #4550)', () => {
+  type Dest = { domain: string; detected_via: string; blocks_migration: boolean; signal_ref: string };
+  const destinations = (r: PassResult) => (r.assessment['egress_destinations'] ?? []) as Dest[];
+  const signalOf = (r: PassResult, d: Dest) => r.signals.find((s) => s.id === d.signal_ref)!;
+
+  it('a host name only in a table or list is informational, marked as mentioned and never a blocker', async () => {
+    put('src/main/java/de/acme/Table.java', 'class Table { String[] hosts = { "api.alphavantage.co", "api.stripe.com" }; }\n');
+    const r = await runEgrPass(ctx());
+    const d = destinations(r).find((x) => x.domain === 'api.alphavantage.co')!;
+    expect(d).toMatchObject({ detected_via: 'mentioned', blocks_migration: false });
+    expect(signalOf(r, d).severity).toBe('informational');
+    expect(signalOf(r, d).evidence[0]).toBe('src/main/java/de/acme/Table.java:1');
+    // a sovereign service needs a package or an endpoint URL, not a mention
+    expect(((r.assessment['sovereign_services'] ?? []) as Array<{ service_id: string }>).map((x) => x.service_id)).not.toContain('stripe');
+  });
+
+  it('a host only in a comment is no finding at all', async () => {
+    put('src/main/java/de/acme/Doc.java', '// example: https://api.alphavantage.co/query\nclass Doc {}\n');
+    const r = await runEgrPass(ctx());
+    expect(destinations(r).find((x) => x.domain === 'api.alphavantage.co')).toBeUndefined();
+  });
+
+  it('an endpoint URL only in test code is informational (test_code); in production it keeps its rating', async () => {
+    put('src/test/java/de/acme/QuoteIT.java', 'class QuoteIT { String u = "https://api.alphavantage.co/query"; }\n');
+    const r1 = await runEgrPass(ctx());
+    const d1 = destinations(r1).find((x) => x.domain === 'api.alphavantage.co')!;
+    expect(d1).toMatchObject({ detected_via: 'test_code', blocks_migration: false });
+    expect(signalOf(r1, d1).severity).toBe('informational');
+    put('src/main/java/de/acme/Quote.java', 'class Quote { String u = "https://api.alphavantage.co/query"; }\n');
+    const r2 = await runEgrPass(ctx());
+    const d2 = destinations(r2).find((x) => x.domain === 'api.alphavantage.co')!;
+    expect(d2.detected_via).toBe('source_scan');
+    expect(signalOf(r2, d2).evidence[0]).toBe('src/main/java/de/acme/Quote.java:1');
+    expect(signalOf(r2, d2).severity).not.toBe('informational');
+  });
+
+  it('a URL in a test and a name in a production table are no call (UC-001 reassessment)', async () => {
+    put('src/test/java/de/acme/PayIT.java', 'class PayIT { String u = "https://api.stripe.com/v1/charges"; String q = "https://api.alphavantage.co/query"; }\n');
+    put('src/main/java/de/acme/Table.java', 'class Table { String[] hosts = { "api.alphavantage.co", "api.stripe.com" }; }\n');
+    const r = await runEgrPass(ctx());
+    const d = destinations(r).find((x) => x.domain === 'api.alphavantage.co')!;
+    expect(d).toMatchObject({ detected_via: 'mentioned', blocks_migration: false });
+    expect(signalOf(r, d).severity).toBe('informational');
+    expect(((r.assessment['sovereign_services'] ?? []) as Array<{ service_id: string }>).map((x) => x.service_id)).not.toContain('stripe');
+  });
+});

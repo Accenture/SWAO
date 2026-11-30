@@ -466,9 +466,11 @@ The banner names the addresses actually bound, for example
 `http://localhost:3737/mcp (127.0.0.1, ::1)`. Another loopback address
 (`--host 127.0.0.1`, `--host ::1`) binds only itself. A non-loopback address
 (`0.0.0.0`, `::`, a LAN address or host name) exits with code 2 unless
-`--allow-remote` is given; with it the server prints a warning, because it has
-no authentication. Use that only on a trusted network, for example for a
-containerised client.
+`--allow-remote` is given. With `--allow-remote` the server also needs a bearer
+token in the environment variable `SWAO_MCP_TOKEN` and refuses to start without
+one (exit code 2); every request must carry `Authorization: Bearer <token>`, and
+a missing or wrong token gets HTTP 401. Keep remote binds to a trusted network,
+for example for a containerised client.
 
 **Port handling (Design 116 REQ-03.4 to REQ-03.6, #3461).** The server never
 stops another process to free its port:

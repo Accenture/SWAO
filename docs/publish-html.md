@@ -15,6 +15,14 @@ Select option 5 from the main menu (or run `swao publish`) to generate a **self-
 
 The publication includes a full-text search index built at generation time: no external search service.
 
+What the figures rest on:
+
+- **Landing zone headline.** The LZR badge on the cover names the landing zone its verdict belongs to (for example `LZR stackit/eu01: Needs Verification`): the target of the migration synthesis, else the best fitted target; equal verdicts go to the fewest readiness blockers, and targets still equal are all named (#4568). Its tooltip lists the verdict of every fitted target, so a poor fit on one provider no longer hides a good fit on another.
+- **Coverage and migration blockers.** The coverage score counts only rated evidence, and the migration blocker count is derived from the findings of the inventory, egress and crypto passes, without selectable providers ([Pass 09](/passes/09-synth)). Mentions, test-only hits and informational listings are not evidence of use.
+- **Compliance banner.** When controls are left without a verdict, the banner says why: the provider could not be reached (`llm_unavailable`), or it answered but left controls out (`llm_incomplete_answer`, re-run with `--no-cache`). See [Pass 11](/passes/11-comp).
+- **Code health trend.** The Code Health section shows the last runs of the app and whether each measured the same file set ([Pass 26](/passes/26-quality)).
+- **Selectable providers.** A US service next to a sovereign alternative of the same category in production code stays visible as a finding, at most medium, with the alternative and the rating it would have had ([Workspace Setup](/workspace-setup#selectable-providers)).
+
 ![Publish screen in the terminal interface with the options Single HTML page and HTML Editor](./samples/14-tui-publish-html.png)
 *The Publish screen in the terminal interface (menu option 5): a single self-contained HTML page, or the HTML Editor (Enterprise). Captured with an earlier SWAO version.*
 
@@ -69,5 +77,7 @@ swao publish --portfolio
 <Badge type="tip" text="Consultant"/> <Badge type="warning" text="Enterprise"/>
 
 Available in **Consultant** and **Enterprise** editions. The HTML Editor (`swao publish --edit`) and the Engagement Hub (`swao publish --portfolio`) are Enterprise only.
+
+The HTML Editor serves on `127.0.0.1` only and accepts only requests whose `Host` and `Origin` name that local address and port (403 otherwise); every write must be sent as `application/json` (415 otherwise). A web page open in the same browser therefore cannot read the editor context or write `.swao.yml`, templates or pipeline files through it.
 
 See also: [Generate Report](/generate-report) | [Export BI](/export-bi)

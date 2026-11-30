@@ -65,6 +65,7 @@ export type AppPhase =
   | 'input-app-lz-provider'
   | 'input-app-lz-region'
   | 'input-app-lz-gap' // #4285 provider(s) without a region, named before the run
+  | 'input-app-lz-primary' // #4564 mark one selected target as the primary landing zone (Enter keeps)
   // #2328: pre-flight LLM connectivity check before starting the run
   | 'preflight-llm'
   | 'running'
@@ -91,7 +92,7 @@ export const APP_PHASE_STEP: Readonly<Record<AppPhase, number>> = {
   'input-lenses': 3, 'input-lenses-save': 3,
   'input-regimes': 4, 'input-regimes-save': 4,
   'input-passes': 5, 'input-passes-save': 5, 'input-run-options': 5, 'playwright-warn': 5, 'input-source-path': 5, 'input-iter': 5,
-  'input-app-lz-provider': 6, 'input-app-lz-region': 6, 'input-app-lz-gap': 6,
+  'input-app-lz-provider': 6, 'input-app-lz-region': 6, 'input-app-lz-gap': 6, 'input-app-lz-primary': 6,
   'preflight-llm': 7, running: 7,
   'assess-done': 8, 'challenge-prompt': 8, done: 8,
 };
@@ -141,6 +142,7 @@ export function appBackPhase(phase: AppPhase, ctx: { hasLenses: boolean; reuseFr
     case 'input-app-lz-provider': return 'input-passes';
     case 'input-app-lz-region': return 'input-app-lz-provider';
     case 'input-app-lz-gap': return 'input-app-lz-region';
+    case 'input-app-lz-primary': return 'input-app-lz-region';
     case 'input-app':
     case 'preflight-llm':
     case 'running':

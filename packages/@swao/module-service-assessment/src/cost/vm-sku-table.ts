@@ -15,7 +15,7 @@
 
 /**
  * VM size table for the lift-and-shift cost estimate (Design 103 §4.3, #3109).
- * Sizes only: vCPU and memory per Azure and AWS size.
+ * Sizes only: vCPU and memory per Azure, AWS, OTC and STACKIT size (#4548).
  *
  * #3288 (Design 110 D-23): prices are not embedded any more. They come from
  * the VM price table `prices/vm-prices.json` next to the LZ catalogues
@@ -27,11 +27,14 @@
  */
 
 export interface VmSku {
-  provider: 'azure' | 'aws';
+  /** #4548: azure and aws, plus the sovereign targets otc (eu-de) and stackit (eu01). */
+  provider: VmPriceProvider;
   sku: string;
   vcpu: number;
   memory_gb: number;
 }
+
+import type { VmPriceProvider } from '@swao/core';
 
 /** Regions the bundled price table covers, and the monthly hours of the estimate. */
 export const PRICE_BASIS = {
@@ -78,4 +81,27 @@ export const VM_SKUS: readonly VmSku[] = [
   { provider: 'aws', sku: 'r5.4xlarge', vcpu: 16, memory_gb: 128 },
   { provider: 'aws', sku: 'r5.8xlarge', vcpu: 32, memory_gb: 256 },
   { provider: 'aws', sku: 'r5.16xlarge', vcpu: 64, memory_gb: 512 },
+  // #4548: Open Telekom Cloud eu-de, ECS general purpose s3 (vCPU and RAM
+  // as listed by the OTC price API, fields vCpu and ram).
+  { provider: 'otc', sku: 's3.medium.2', vcpu: 1, memory_gb: 2 },
+  { provider: 'otc', sku: 's3.large.2', vcpu: 2, memory_gb: 4 },
+  { provider: 'otc', sku: 's3.xlarge.2', vcpu: 4, memory_gb: 8 },
+  { provider: 'otc', sku: 's3.2xlarge.2', vcpu: 8, memory_gb: 16 },
+  { provider: 'otc', sku: 's3.4xlarge.2', vcpu: 16, memory_gb: 32 },
+  { provider: 'otc', sku: 's3.8xlarge.2', vcpu: 32, memory_gb: 64 },
+  { provider: 'otc', sku: 's3.medium.4', vcpu: 1, memory_gb: 4 },
+  { provider: 'otc', sku: 's3.large.4', vcpu: 2, memory_gb: 8 },
+  { provider: 'otc', sku: 's3.xlarge.4', vcpu: 4, memory_gb: 16 },
+  { provider: 'otc', sku: 's3.2xlarge.4', vcpu: 8, memory_gb: 32 },
+  { provider: 'otc', sku: 's3.4xlarge.4', vcpu: 16, memory_gb: 64 },
+  { provider: 'otc', sku: 's3.8xlarge.4', vcpu: 32, memory_gb: 128 },
+  // #4548: STACKIT eu01, general purpose g1a (dedicated vCPU; vCPU and RAM as
+  // listed by the STACKIT PIM API, attributes vCPU and ram).
+  { provider: 'stackit', sku: 'g1a.1d', vcpu: 1, memory_gb: 4 },
+  { provider: 'stackit', sku: 'g1a.2d', vcpu: 2, memory_gb: 8 },
+  { provider: 'stackit', sku: 'g1a.4d', vcpu: 4, memory_gb: 16 },
+  { provider: 'stackit', sku: 'g1a.8d', vcpu: 8, memory_gb: 32 },
+  { provider: 'stackit', sku: 'g1a.16d', vcpu: 16, memory_gb: 64 },
+  { provider: 'stackit', sku: 'g1a.32d', vcpu: 32, memory_gb: 128 },
+  { provider: 'stackit', sku: 'g1a.60d', vcpu: 60, memory_gb: 238 },
 ];

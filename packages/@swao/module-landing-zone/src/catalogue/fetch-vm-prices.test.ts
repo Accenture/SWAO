@@ -22,6 +22,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { safeParseVmPriceTable } from '@swao/core';
 import {
   azureItemOs,
@@ -29,6 +32,9 @@ import {
   buildVmPriceTable,
   fetchAwsVmPrices,
   fetchAzureVmPrices,
+  fetchOtcVmPrices,
+  fetchStackitVmPrices,
+  otcRecordOs,
   parseCsvLine,
   trimBase,
   VmPriceFetchError,
@@ -325,5 +331,122 @@ describe('buildVmPriceTable', () => {
     expect(t.prices.map((p) => `${p.provider}/${p.sku}/${p.os}/${p.price_per_hour}`)).toEqual([
       'azure/D2s_v3/linux/0.115', 'azure/D4s_v3/windows/0.414', 'aws/m5.large/linux/0.115',
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// #4548: Open Telekom Cloud price API and STACKIT PIM API (mock servers)
+// ---------------------------------------------------------------------------
+
+const OTC_MOCK_PRICE_JSON = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..', 'ops', 'mock-csp', 'providers', 'otc', 'synthetic', 'price.json');
+
+/** ECS records in the shape of the live OTC price API (fields as read on 2026-11-28). */
+const otcRec = (id: string, opiFlavour: string, osUnit: string, priceAmount: string, region = 'eu-de', unit = 'h') => ({
+  id, productId: 'ELASTIC CLOUD SERVER (BUNDLED)', opiFlavour, productName: `General Purpose ${opiFlavour} ${osUnit}`, osUnit, currency: 'EUR', priceAmount, unit, region,
+});
+
+describe('fetchOtcVmPrices (mock server)', () => {
+  it('reads the mock CSP price.json (ops/mock-csp): ECS records of the region, hourly, Linux by id suffix', async () => {
+    const body = readFileSync(OTC_MOCK_PRICE_JSON, 'utf-8');
+    const mock = await mockServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(body); });
+    // The synthetic records carry no opiFlavour; their productName ends in the id, so the ids stand in for flavours here.
+    const r = await fetchOtcVmPrices({ baseUrl: `${mock.base}/en/open-telekom-price-api`, skus: ['OTC_S3M1_LI', 'OTC_S3L2_LI'], today: '2026-11-28', timeoutMs: 5_000 });
+    expect(mock.requests).toEqual([{ method: 'GET', url: '/en/open-telekom-price-api/?serviceName%5B%5D=ecs&limitMax=10000' }]);
+    expect(r.rows).toEqual([
+      { provider: 'otc', sku: 'OTC_S3M1_LI', os: 'linux', region: 'eu-de', currency: 'EUR', price_per_hour: 0.0168 },
+      { provider: 'otc', sku: 'OTC_S3L2_LI', os: 'linux', region: 'eu-de', currency: 'EUR', price_per_hour: 0.0672 },
+    ]);
+    expect(r.missing).toEqual(['OTC_S3M1_LI/windows', 'OTC_S3L2_LI/windows']);
+    expect(r.source).toMatchObject({ provider: 'otc', api: 'OTC, T Cloud Public price API', region: 'eu-de', currency: 'EUR', retrieved: '2026-11-28', published: '2026-11-01' });
+  });
+
+  it('maps live-shaped records: opiFlavour, _LI and _WI only, region filter, decimal comma, hourly unit only', async () => {
+    const mock = await mockServer((_req, res) => json(res, 200, { response: { cachedAt: '2026-11-16 10:35:27', result: { ecs: [
+      otcRec('OTC_S3L4_LI', 's3.large.4', 'Open Linux', '0.113850 EUR'),
+      otcRec('OTC_S3L4_WI', 's3.large.4', 'Windows', '0,182160 EUR'),
+      otcRec('OTC_S3L4_SU', 's3.large.4', 'SUSE Linux', '0.217350 EUR'),
+      otcRec('OTC_S3L4_LI-eu-nl', 's3.large.4', 'Open Linux', '0.091080 EUR', 'eu-nl'),
+      otcRec('OTC_S3XL4_LI', 's3.xlarge.4', 'Open Linux', 'n/a'),
+      otcRec('OTC_SSD', 's3.large.4', 'Standard', '0.1 EUR', 'eu-de', 'GB'),
+    ] } } }));
+    const r = await fetchOtcVmPrices({ baseUrl: mock.base, skus: ['s3.large.4', 's3.xlarge.4'], today: '2026-11-28', timeoutMs: 5_000 });
+    expect(r.rows.map((x) => `${x.sku}/${x.os}/${x.currency}/${x.price_per_hour}`)).toEqual(['s3.large.4/linux/EUR/0.11385', 's3.large.4/windows/EUR/0.18216']);
+    expect(r.missing).toEqual(['s3.xlarge.4/linux', 's3.xlarge.4/windows']);
+    expect(r.source.published).toBe('2026-11-16');
+  });
+
+  it('otcRecordOs reads the OS code before an optional region suffix', () => {
+    expect(otcRecordOs('OTC_S3L4_LI')).toBe('linux');
+    expect(otcRecordOs('OTC_S3L4_WI-eu-nl')).toBe('windows');
+    expect(otcRecordOs('OTC_S3L4_RH')).toBeNull();
+    expect(otcRecordOs(undefined)).toBeNull();
+  });
+
+  it('HTTP 503 is a VmPriceFetchError', async () => {
+    const mock = await mockServer((_req, res) => json(res, 503, {}));
+    await expect(fetchOtcVmPrices({ baseUrl: mock.base, timeoutMs: 5_000 })).rejects.toThrow(/otc price fetch failed: HTTP 503/);
+  });
+
+  it('a body without response.result.ecs is a VmPriceFetchError', async () => {
+    const mock = await mockServer((_req, res) => json(res, 200, { response: { result: {} } }));
+    await expect(fetchOtcVmPrices({ baseUrl: mock.base, timeoutMs: 5_000 })).rejects.toThrow(/no response\.result\.ecs array/);
+  });
+});
+
+const EURO = String.fromCharCode(0x20ac);
+/** Records in the shape of the live STACKIT PIM API (fields as read on 2026-11-28). */
+const pimServer = (flavor: string, vCPU: number, price: string, metro: boolean, region = 'eu01') => ({
+  title: `General Purpose Server-${flavor}-${region.toUpperCase()}${metro ? '-m' : ''}`, region, category: 'Compute Engine', product: 'Server',
+  unit: 'Hours', price, currency: EURO, deprecated: 'No', attributes: { flavor, metro, vCPU, ram: vCPU * 4, os: null, cpuOverprovisioning: false },
+});
+const pimLicence = (dedicated: boolean, price: string) => ({
+  title: `Windows Server Standard License for VM with ${dedicated ? 'dedicated' : 'shared'} vCPU-EU01`, region: 'eu01', category: 'Compute Engine', product: 'Windows Server',
+  unit: 'Hours', price, currency: EURO, deprecated: 'No', attributes: { licenseName: 'windows-server-standard', metric: 'vCPU', cpuOverprovisioning: !dedicated },
+});
+
+describe('fetchStackitVmPrices (mock server)', () => {
+  it('prices single-AZ servers of the region; Windows adds the dedicated-vCPU licence per vCPU', async () => {
+    const mock = await mockServer((_req, res) => json(res, 200, { lastUpdatedAt: '2026-11-28T02:03:14.970761Z', services: [
+      pimServer('g1a.2d', 2, '0.09831944444', false),
+      pimServer('g1a.2d', 2, '0.19665277778', true),
+      pimServer('g1a.2d', 2, '0.5', false, 'eu02'),
+      pimServer('g1a.4d', 4, '0.19665277778', false),
+      pimLicence(true, '0.054767437'),
+      pimLicence(false, '0.018805979'),
+    ] }));
+    const r = await fetchStackitVmPrices({ baseUrl: mock.base, skus: ['g1a.2d', 'g1a.4d', 'g1a.8d'], today: '2026-11-28', timeoutMs: 5_000 });
+    expect(mock.requests).toEqual([{ method: 'GET', url: '/v1/skus' }]);
+    expect(r.rows.map((x) => `${x.sku}/${x.os}/${x.currency}/${x.price_per_hour}`)).toEqual([
+      'g1a.2d/linux/EUR/0.098319', 'g1a.2d/windows/EUR/0.207854',
+      'g1a.4d/linux/EUR/0.196653', 'g1a.4d/windows/EUR/0.415723',
+    ]);
+    expect(r.missing).toEqual(['g1a.8d/linux', 'g1a.8d/windows']);
+    expect(r.source).toMatchObject({ provider: 'stackit', api: 'STACKIT PIM API', region: 'eu01', currency: 'EUR', retrieved: '2026-11-28', published: '2026-11-28' });
+  });
+
+  it('without the dedicated-vCPU licence SKU writes no Windows price (no invented licence cost)', async () => {
+    const mock = await mockServer((_req, res) => json(res, 200, { services: [pimServer('g1a.2d', 2, '0.09831944444', false), pimLicence(false, '0.018805979')] }));
+    const r = await fetchStackitVmPrices({ baseUrl: mock.base, skus: ['g1a.2d'], today: '2026-11-28', timeoutMs: 5_000 });
+    expect(r.rows.map((x) => x.os)).toEqual(['linux']);
+    expect(r.source.published).toBeNull();
+  });
+
+  it('a body without services is a VmPriceFetchError', async () => {
+    const mock = await mockServer((_req, res) => json(res, 200, { items: [] }));
+    await expect(fetchStackitVmPrices({ baseUrl: mock.base, timeoutMs: 5_000 })).rejects.toThrow(/stackit price fetch failed: response has no services array/);
+  });
+});
+
+describe('buildVmPriceTable with the sovereign providers (#4548)', () => {
+  it('orders azure, aws, otc, stackit and validates mixed USD and EUR sources', () => {
+    const src = (provider: 'azure' | 'otc' | 'stackit', region: string, currency: string) => ({ provider, api: 'x', url: 'https://example.org/p', region, currency, retrieved: '2026-11-28', published: null });
+    const t = buildVmPriceTable([
+      { source: src('stackit', 'eu01', 'EUR'), rows: [{ provider: 'stackit', sku: 'g1a.2d', os: 'linux', region: 'eu01', currency: 'EUR', price_per_hour: 0.098319 }], missing: [] },
+      { source: src('otc', 'eu-de', 'EUR'), rows: [{ provider: 'otc', sku: 's3.large.4', os: 'linux', region: 'eu-de', currency: 'EUR', price_per_hour: 0.11385 }], missing: [] },
+      { source: src('azure', 'germanywestcentral', 'USD'), rows: [{ provider: 'azure', sku: 'D2s_v3', os: 'linux', region: 'germanywestcentral', currency: 'USD', price_per_hour: 0.115 }], missing: [] },
+    ], { today: '2026-11-28' });
+    expect(safeParseVmPriceTable(t).ok).toBe(true);
+    expect(t.meta.sources.map((s) => s.provider)).toEqual(['azure', 'otc', 'stackit']);
+    expect(t.prices.map((p) => p.provider)).toEqual(['azure', 'otc', 'stackit']);
   });
 });

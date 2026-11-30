@@ -113,6 +113,9 @@ export type { WspMetadataProbeResult, WspMetadataProbeStatus } from './probes/ws
 export { buildLzConnectionsProbe, formatLzConnectionScopeLines, lzScopeStateWords, LZ_PROBE_STALE_DAYS, LZ_PROBE_AGAIN } from './probes/lz-connections-probe.js';
 export type { LzConnectionsProbeResult, LzConnectionScopeResult, LzConnectionScopeState } from './probes/lz-connections-probe.js';
 export { formatLzConnectionsProbeLine, formatCommunityFrameworksProbeLine } from './commands/health-check.js';
+// #4557 follow-up: pass-catalogue override check (the host injects the report builder).
+export { buildPassCatalogueOverrideLines, formatPassCatalogueOverrideLines, PASS_CATALOGUE_OVERRIDE_CHECK_KEY, PASS_CATALOGUE_OVERRIDE_WARNING_NAME } from './probes/pass-catalogue-overrides-probe.js';
+export type { PassCatalogueOverridesReport, PassCatalogueOverrideFolder, PassCatalogueOverrideFile } from './probes/pass-catalogue-overrides-probe.js';
 export type {
   TagConsistencyProbeResult,
   TagConsistencyStatus,

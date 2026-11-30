@@ -148,6 +148,8 @@ export function communityCommandGroups(deps: BootstrapDeps): CommandGroup[] {
         const { buildVcsAuthProbe } = await import('./health-check/vcs-auth-probe.js');
         const { buildImportsProbe } = await import('./context/imports-probe.js');
         const { llmGatewayProbeContribution } = await import('@swao/module-llm-providers');
+        // #4557 follow-up: pass-catalogue override report (same resolution and seed rule as the loader).
+        const { describePassCatalogOverrides } = await import('@swao/module-app-assessment');
         hc.registerHealthCheck(p, {
           // #4430: the version line of the text output names the build.
           swaoVersionLabel: SWAO_VERSION_LABEL,
@@ -157,6 +159,8 @@ export function communityCommandGroups(deps: BootstrapDeps): CommandGroup[] {
           buildImportsProbe,
           // #1402 sprint-113: LLM-Gateway connector probe (host-mediated).
           llmGatewayProbe: llmGatewayProbeContribution,
+          // #4557 follow-up: override folders (workspace root and each app), ignored seeds, shadowed changed entries.
+          passCatalogOverrides: (root: string) => describePassCatalogOverrides(root),
           // #4392: the HTTP MCP endpoint (localhost:3737/mcp), informational.
           // SWAO_MCP_HTTP_PROBE=0 turns it off (test runs, src/__tests__/setup.ts).
           ...(process.env['SWAO_MCP_HTTP_PROBE'] === '0' ? {} : { mcpHttpProbe: () => hc.probeMcpHttpEndpoint() }),

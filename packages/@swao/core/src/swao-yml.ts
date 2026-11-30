@@ -24,6 +24,7 @@ import {
   CODE_HEALTH_TOP_N_MAX,
   CODE_HEALTH_TOP_N_MIN,
 } from './code-health-config.js';
+import { lzPrimaryInTargets, lzTargetsFromAssessment, lzTargetLabel } from './lz-targets.js';
 
 export const SwaoYmlCrawlSchema = z.object({
   // Legacy fields -- accepted for backward compat but must NOT be written by
@@ -173,6 +174,13 @@ export const SwaoYmlLandingZoneSchema = z.object({
   provider: z.string().nullish(),
   region: z.string().nullish(),
   targets: z.array(SwaoYmlLzTargetSchema).nullish(),
+  // #4564 (owner decision 2026-11-28): the primary landing zone the user
+  // selected, one of `targets` in the same form (`stackit:eu01`). SWAO never
+  // writes it; the check that it is among the targets is in
+  // SwaoYmlAssessmentSchema (it needs the whole assessment block).
+  primary: z.string().regex(LZ_TARGET_PATTERN, {
+    message: 'assessment.landing_zone.primary must have the form <provider>:<region>, for example stackit:eu01',
+  }).nullish(),
 }).passthrough();
 
 // #3403: assessment.test_code (extended form of assessment.exclude_test_code).
@@ -201,6 +209,32 @@ export const SwaoYmlCodeHealthSchema = z.object({
   // Ceiling per tool run (default 300 s).
   tool_timeout_seconds: z.number().int().min(CODE_HEALTH_TOOL_TIMEOUT_MIN_S).max(CODE_HEALTH_TOOL_TIMEOUT_MAX_S).optional(),
 }).passthrough();
+
+// #4568 (owner decision 2026-11-28): assessment.egress.declared (#4559) and
+// assessment.vendor_sdk.declared (#4563) were removed. No .swao.yml key may
+// lower, raise or replace an assessment result; Pass 07 and Pass 01 rate a
+// selectable provider from source evidence instead (a sovereign alternative of
+// the same category in production code). A file that still carries either key
+// stays valid (the assessment block is passthrough); `swao assess` prints one
+// warning per key (removedAssessmentKeyWarnings) and ignores it.
+export const REMOVED_ASSESSMENT_KEYS: ReadonlyArray<{ key: 'egress' | 'vendor_sdk'; path: string }> = [
+  { key: 'egress', path: 'assessment.egress.declared' },
+  { key: 'vendor_sdk', path: 'assessment.vendor_sdk.declared' },
+];
+
+/** #4568: one warning per removed declaration key present in an app .swao.yml assessment block. */
+export function removedAssessmentKeyWarnings(assessment: unknown): string[] {
+  if (assessment === null || typeof assessment !== 'object' || Array.isArray(assessment)) return [];
+  const a = assessment as Record<string, unknown>;
+  const out: string[] = [];
+  for (const { key, path } of REMOVED_ASSESSMENT_KEYS) {
+    const block = a[key];
+    if (block === null || typeof block !== 'object' || Array.isArray(block)) continue;
+    if (!('declared' in (block as Record<string, unknown>))) continue;
+    out.push(`${path} in .swao.yml is ignored: it was removed in favour of source evidence (#4568). A provider counts as selectable only when the code itself contains a sovereign alternative of the same category; delete the key.`);
+  }
+  return out;
+}
 
 // #4190 (Design 125 section 5.7): the LLM branch stores the 2 to 5 candidate
 // connectors and the assessed app; the LLM Assessment preselects them. The older
@@ -264,6 +298,7 @@ export const SwaoYmlAssessmentSchema = z.object({
   test_code: SwaoYmlTestCodeSchema.optional(),
   // #3487: Pass 26 code health settings (see SwaoYmlCodeHealthSchema).
   code_health: SwaoYmlCodeHealthSchema.optional(),
+  // #4568: assessment.egress / assessment.vendor_sdk (removed declarations) pass through and are ignored with a warning.
   // #4190 (Design 125 section 5.7): LLM Assessment defaults set up by the LLM branch.
   llm: SwaoYmlAssessmentLlmSchema.optional(),
 }).passthrough().superRefine((a, ctx) => {
@@ -276,6 +311,24 @@ export const SwaoYmlAssessmentSchema = z.object({
       path: ['test_code', 'mode'],
       message: `assessment.exclude_test_code: ${String(a.exclude_test_code)} contradicts assessment.test_code.mode: ${mode}; keep one of the two`,
     });
+  }
+  // #4564: the primary landing zone must be one of the targets of the same block.
+  const primary = typeof a.landing_zone?.primary === 'string' ? a.landing_zone.primary.trim() : '';
+  if (primary !== '') {
+    const configured = lzTargetsFromAssessment(a as Record<string, unknown>)?.targets ?? [];
+    if (configured.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['landing_zone', 'primary'],
+        message: `assessment.landing_zone.primary ${primary} needs assessment.landing_zone.targets in the same .swao.yml; add the targets there or remove the primary`,
+      });
+    } else if (!lzPrimaryInTargets(primary, configured)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['landing_zone', 'primary'],
+        message: `assessment.landing_zone.primary ${primary} is not one of assessment.landing_zone.targets (${configured.map(lzTargetLabel).join(', ')}); choose one of them, written as the target is written`,
+      });
+    }
   }
 });
 
@@ -598,6 +651,9 @@ export const SwaoYmlSchema = z
       .object({
         path: z.string().optional(),
         vcs: SwaoYmlVcsSchema.optional(),
+        // #4541: root-relative globs left out of the assessment (rule tables, vendored
+        // scanners, fixture apps); the secret scan still reads them.
+        exclude: z.array(z.string().min(1)).optional(),
       })
       .passthrough()
       .optional(),

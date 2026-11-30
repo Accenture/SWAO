@@ -97,12 +97,15 @@ apps/<id>/wsp/
     |   +-- 13-scope.yaml
     |   +-- 23-lzr.yaml           nur mit --lzr
     +-- run-manifest.json         LLM-Anbieter und Modell, Kosten, Pass-Statistik, Schemaversion
+    +-- llm-traces/               jeder LLM-Prompt (nach der Schwärzung) und jede Antwort, je Pass und Aufruf
     +-- run-context.yaml
     +-- findings.yaml
     +-- lz-catalogue-fit*.yaml    nur bei integrierter Landing-Zone-Bewertung
     +-- lz-narratives.json        nur bei integrierter Landing-Zone-Bewertung
     +-- redaction-report.json     was der Redactor vor LLM-Aufrufen maskiert hat
 ```
+
+Die Pass-Statistik in `run-manifest.json` zählt Aufrufe beim Anbieter (`llm_calls`, mit Tokens und Kosten) und Antworten aus dem LLM-Cache (`llm_cache_hits`, ohne Tokens und Kosten) getrennt, sodass ein Lauf aus dem Cache keine Aufrufe ohne Tokens mehr zeigt. `llm-traces/` enthält eine Datei je LLM-Aufruf (`<pass>-call-<n>.json`, Cache-Treffer mit `cached: true` markiert, höchstens 200 je Pass). Das Run-Manifest hält auch den Source Scope des Laufs fest: die Testcode-Regeln und, wenn die App `source.exclude` setzt, die Ausschlussregeln und die Zahl der ausgeschlossenen Dateien ([Workspace-Setup](/de/workspace-setup#dateien-von-der-bewertung-ausschließen)).
 
 Jedes Signal enthält:
 

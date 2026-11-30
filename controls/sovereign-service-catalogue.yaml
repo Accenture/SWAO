@@ -9,6 +9,13 @@
 #   detection keys live in SOVEREIGN_SERVICE_DETECTION in that file. When the
 #   same service is also an egress destination, the two are reported as ONE
 #   signal (#3296).
+#   Selectable provider rule (#4568, passes/selectable-provider.ts): a service
+#   with verdict unavailable or partial is rated at most medium and is not a
+#   migration blocker when production code also calls a service of the SAME
+#   category whose verdict is available and verified (EU-sovereign or
+#   self-hosted). Pass 01 applies the same rule to a vendor SDK whose packages
+#   all map to services of one category (INV-09). The category field is
+#   therefore load-bearing: keep it consistent across entries.
 # Purpose: Reference list of common SaaS/PaaS services with their EU sovereign
 #   availability status. This is a generic runtime asset: it must not contain
 #   engagement-specific content (client names or pseudonyms, incident ids,
@@ -70,7 +77,18 @@
 #   eu_cdn_routing          -- EU edge locations or partial EU localisation only
 #   eu_proxy_available      -- third-party EU proxy available; vendor itself not EU-hosted
 #   no_eu_equivalent        -- vendor documents no EU hosting for this service
+#   self_hosted             -- (#4568) software the operator runs itself; no
+#                              vendor operates the service (see below)
 #   not_assessed            -- not yet evaluated
+#
+# Self-hosted entries (#4568): the entry rates the deployment of open software
+#   on infrastructure the operator chooses, not a vendor-operated service, so
+#   the US-parent rule above (which applies to the operator of a service) does
+#   not apply. Verdict available when the documented default is local (no
+#   provider egress), with sources for that default; parent_jurisdiction is
+#   "none" (no operator). The detection keys name the local default endpoint
+#   and the client package; a client pointed at a vendor-hosted endpoint is a
+#   different service and is not covered by the entry.
 #
 # Certification claims (BSI C5 and similar) are recorded only with a source
 # that names the attestation; otherwise they are omitted.
@@ -151,6 +169,104 @@ services:
         reviewed: '2026-10-17'
     last_reviewed: '2026-10-17'
     tags: [ai, llm, inference, gdpr_risk]
+
+  # #4568: Amazon Bedrock, so the Bedrock runtime client (vendor SDK INV-09)
+  # maps to a service category. Facts from the sources already cited by the
+  # anthropic-api entry (Bedrock model support by Region) and the CLOUD Act
+  # text of the header: EU regions exist, the operator is US-parented.
+  - id: aws-bedrock
+    name: "Amazon Bedrock"
+    category: ai_inference
+    vendor: "Amazon Web Services, Inc. (US)"
+    parent_jurisdiction: US
+    portability_verdict: partial
+    sovereign_evidence: eu_region_confirmed
+    verdict_confidence: verified
+    eu_details: >
+      Bedrock offers foundation models in EU regions (model support by Region);
+      check in-region versus cross-region inference for the chosen model. The
+      operator is US-parented, so the CLOUD Act applies whatever the region.
+    blocks_migration: false
+    remediation: >
+      Use an EU region and an in-region inference profile, or move inference
+      to an EU-sovereign or self-hosted model service.
+    sources:
+      - url: https://docs.aws.amazon.com/bedrock/latest/userguide/models-region-compatibility.html
+        title: "Amazon Bedrock model support by Region"
+        reviewed: '2026-10-17'
+      - url: https://www.law.cornell.edu/uscode/text/18/2713
+        title: "18 U.S.C. 2713 (CLOUD Act)"
+        reviewed: '2026-10-17'
+    last_reviewed: '2026-10-17'
+    tags: [aws, ai, llm, inference]
+
+  # #4568: EU-sovereign AI inference. SWAO ships the same service as the
+  # llm-gateway profile stackit-ai-model-serving.yaml (base URL and region
+  # from STACKIT's documentation).
+  - id: stackit-ai-model-serving
+    name: "STACKIT AI Model Serving"
+    category: ai_inference
+    vendor: "Schwarz Digits Cloud GmbH & Co. KG (DE)"
+    parent_jurisdiction: DE
+    portability_verdict: available
+    sovereign_evidence: eu_region_confirmed
+    verdict_confidence: verified
+    eu_details: >
+      OpenAI-compatible inference API at
+      api.openai-compat.model-serving.eu01.onstackit.cloud (region eu01);
+      STACKIT hosts all regions exclusively in Germany (eu01) and Austria
+      (eu02). STACKIT states that it does not store customer data from the
+      requests and does not train models on it. The operator is registered in
+      Bad Friedrichshall (Stuttgart District Court) as part of Schwarz Digits.
+    blocks_migration: false
+    remediation: >
+      Confirm the contract terms (retention, service plan) per engagement.
+      The bundled gateway profile (stackit-ai-model-serving.yaml) records
+      from the service certificate v1.4 that e-mail and subject ID are kept
+      in the service logs for 30 days.
+    sources:
+      - url: https://docs.stackit.cloud/products/data-and-ai/ai-model-serving/faq/
+        title: "STACKIT AI Model Serving FAQ (base URL, data storage, training)"
+        reviewed: '2026-11-28'
+      - url: https://docs.stackit.cloud/platform/regions/
+        title: "STACKIT regions (eu01 Germany, eu02 Austria)"
+        reviewed: '2026-11-28'
+      - url: https://stackit.com/en/imprint
+        title: "STACKIT imprint (operating entity and registered office)"
+        reviewed: '2026-11-28'
+    last_reviewed: '2026-11-28'
+    tags: [ai, llm, inference, eu_sovereign]
+
+  # #4568: self-hosted AI inference (see "Self-hosted entries" in the header).
+  # SWAO ships the same runtime as the llm-gateway profile ollama.yaml.
+  - id: ollama-self-hosted
+    name: "Ollama (self-hosted)"
+    category: ai_inference
+    vendor: "self-hosted (open-source runtime operated by the user)"
+    parent_jurisdiction: none
+    portability_verdict: available
+    sovereign_evidence: self_hosted
+    verdict_confidence: verified
+    eu_details: >
+      Ollama runs locally and binds 127.0.0.1 port 11434 by default; the
+      Ollama FAQ states that the vendor does not see prompts or data when it
+      runs locally. The ollama npm client connects to http://127.0.0.1:11434
+      by default. Cloud-hosted models (a client pointed at the vendor host
+      with an API key) send prompts off the machine; local-only mode disables
+      them.
+    blocks_migration: false
+    remediation: >
+      Run the daemon on sovereign infrastructure and keep cloud models off
+      (local-only mode) where prompts must not leave it.
+    sources:
+      - url: https://docs.ollama.com/faq
+        title: "Ollama FAQ (local data, default bind address, local-only mode)"
+        reviewed: '2026-11-28'
+      - url: https://github.com/ollama/ollama-js
+        title: "Ollama JavaScript library (npm package ollama, default host)"
+        reviewed: '2026-11-28'
+    last_reviewed: '2026-11-28'
+    tags: [ai, llm, inference, self_hosted]
 
   # ===========================================================================
   # PAYMENT PROCESSING

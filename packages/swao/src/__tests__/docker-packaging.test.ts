@@ -179,3 +179,20 @@ describe('README.md (#0123)', () => {
     expect(content).toMatch(/docker/i);
   });
 });
+
+// #4544: every image keeps licence state, licence file and vault in one mountable directory
+describe('persisted SWAO home in every image (#4544)', () => {
+  for (const f of ['Dockerfile', 'Dockerfile.community', 'Dockerfile.consultant', 'Dockerfile.enterprise']) {
+    it(`${f} sets SWAO_CONFIG_DIR and declares it a volume`, () => {
+      const content = readFileSync(join(REPO_ROOT, f), 'utf-8');
+      expect(content).toMatch(/^ENV SWAO_CONFIG_DIR=\/swao-home$/m);
+      expect(content).toMatch(/^VOLUME \["\/swao-home"\]$/m);
+    });
+  }
+  it('the Helm chart mounts the SWAO home and can inject credentials from a Secret', () => {
+    const job = readFileSync(join(REPO_ROOT, 'examples', 'helm', 'swao', 'templates', 'job.yaml'), 'utf-8');
+    expect(job).toContain('mountPath: /swao-home');
+    expect(job).toContain('name: SWAO_CONFIG_DIR');
+    expect(job).toContain('secretRef:');
+  });
+});

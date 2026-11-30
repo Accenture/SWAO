@@ -66,6 +66,8 @@ export interface SourceScopeOptions {
   keepPatterns?: readonly string[];
   /** Read test folders from pom.xml / Gradle / vitest / jest files in the walk. Default true. */
   detectBuildFileTestFolders?: boolean;
+  /** #4541: operator globs (`source.exclude`) removed from every pass except the secret scan. */
+  excludePatterns?: readonly string[];
 }
 
 /** #3403: run-wide settings handed to beginSourceScopeRun by `swao assess`. */
@@ -89,6 +91,8 @@ export interface SourceFile {
   isTest: boolean;
   /** Generated or minified artefact per isGeneratedPath (tagged only, never dropped). */
   isGenerated: boolean;
+  /** #4541: matched by `source.exclude`; dropped by list() except for `purpose: 'secrets'`. */
+  isExcluded?: boolean;
   /** Dot-file (`.env.example`, `.eslintrc.js`). Dot-directories are never walked. */
   isHidden: boolean;
   sizeBytes: number;
@@ -134,6 +138,9 @@ export interface SourceScopeSummary {
    * default run's summary is unchanged.
    */
   test_rules?: string[];
+  /** #4561: `source.exclude` patterns of the run and the number of files they excluded. Present only when set. */
+  exclude_rules?: string[];
+  files_excluded?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +182,8 @@ function isBuildOutputBin(siblings: readonly Dirent[]): boolean {
 
 const TEST_DIR_SEGMENTS = new Set([
   'test', 'tests', '__tests__', '__mocks__', 'systemtest', 'e2e', 'mock', 'mocks', 'testdata',
+  // #4541: fixture folders under other names than the skipped `fixtures`
+  '__fixtures__', 'testfixtures', 'stubs', 'fakes',
 ]);
 
 const TEST_FILE_RES: readonly RegExp[] = [
@@ -184,6 +193,7 @@ const TEST_FILE_RES: readonly RegExp[] = [
   /^test_.*\.py$/i, /_test\.py$/i,            // pytest
   /_test\.go$/i,                              // go test
   /_spec\.rb$/i,                              // rspec
+  /^(stubs?|fakes?)\.[cm]?[jt]sx?$/i,         // #4550: test doubles (crawl/stub.ts holds fake network data)
 ];
 
 /**
@@ -240,6 +250,8 @@ export class SourceScope {
   /** #3403: extra rules (operator + build files) and keep rules of this walk. */
   private readonly extraRules: TestCodeRule[] = [];
   private readonly keepRules: TestCodeRule[];
+  /** #4561: source.exclude rules of the run, reported in the summary. */
+  private excludeRules: TestCodeRule[] = [];
 
   constructor(root: string, opts: SourceScopeOptions = {}) {
     // The root is kept as given (not resolved) so `abs` equals the
@@ -251,6 +263,10 @@ export class SourceScope {
     // walk already found (no second walk).
     this.keepRules = rulesFromPatterns('assessment.test_code.keep_patterns', opts.keepPatterns ?? []);
     this.extraRules.push(...rulesFromPatterns('assessment.test_code.extra_patterns', opts.extraTestPatterns ?? []));
+    // #4541: rule data, vendored scanners or fixture apps the operator excludes from the assessment
+    const excludeRules = rulesFromPatterns('source.exclude', opts.excludePatterns ?? []);
+    this.excludeRules = excludeRules;
+    if (excludeRules.length > 0) for (const f of this.files) if (excludeRules.some((r) => r.re.test(f.rel))) f.isExcluded = true;
     if (opts.detectBuildFileTestFolders ?? true) {
       for (const f of this.files) {
         if (f.isHidden || !isTestRuleBuildFile(f.name) || f.sizeBytes > BUILD_FILE_MAX_BYTES) continue;
@@ -343,6 +359,9 @@ export class SourceScope {
       if (f.depth > maxDepth) continue;
       if (f.isHidden && !includeHidden) continue;
       if (dropTests && f.isTest) continue;
+      // #4541: an excluded file is out of every pass; the secret scan still sees it, so an
+      // exclude cannot hide a leaked credential.
+      if (f.isExcluded && opts.purpose !== 'secrets') continue;
       if (exts && !exts.has(f.ext)) continue;
       out.push(f);
     }
@@ -402,6 +421,12 @@ export class SourceScope {
             ...this.extraRules.map((r) => `${r.source}: ${r.pattern}`),
             ...this.keepRules.map((r) => `${r.source}: !${r.pattern}`),
           ],
+        }
+        : {}),
+      ...(this.excludeRules.length > 0
+        ? {
+          exclude_rules: this.excludeRules.map((r) => `${r.source}: ${r.pattern}`),
+          files_excluded: this.files.filter((f) => f.isExcluded).length,
         }
         : {}),
     };

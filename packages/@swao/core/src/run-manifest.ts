@@ -45,6 +45,9 @@ export const PassStatSchema = z.object({
   // (looping sites make call counts vary per app). Optional for
   // manifests that predate the field.
   llm_calls: z.number().int().nonnegative().optional(),
+  // #4554: answers served from the LLM cache or a fixture cassette (no provider call,
+  // no tokens); not part of llm_calls. Optional for older manifests.
+  llm_cache_hits: z.number().int().nonnegative().optional(),
   // #0994: iteration label (1 = assessment, 2 = challenge). Optional for
   // backward-compat with older manifests that predate this field.
   iter: z.number().int().positive().optional(),
@@ -83,6 +86,9 @@ const SourceScopeCountsSchema = z.object({
   // #3403: test-code handling of the run (Design 115 provenance). All
   // additive-optional; absent on runs predating the setting.
   test_rules: z.array(z.string()).optional(),
+  // #4561: source.exclude patterns and the files they removed (additive-optional).
+  exclude_rules: z.array(z.string()).optional(),
+  files_excluded: z.number().int().nonnegative().optional(),
   test_code_mode: z.enum(['include', 'tag', 'exclude']).optional(),
   test_code_source: z.enum(['app', 'workspace', 'default']).optional(),
   /** Test files no pass except the secret scan read (exclude mode). */

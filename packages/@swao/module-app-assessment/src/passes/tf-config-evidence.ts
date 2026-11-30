@@ -137,7 +137,8 @@ export function isServiceDiscoveryHost(host: string): boolean {
 }
 /** Values that are references, not literals. */
 const CREDENTIAL_VALUE_REF_RE = /^(\$\{|\{\{|#\{|<|ENC\(|\{cipher\}|vault:|classpath:|file:|env:|secret:|ref\+|arn:aws:secretsmanager|projects\/[^/]+\/secrets\/)/i;
-const CREDENTIAL_VALUE_TRIVIAL: ReadonlySet<string> = new Set(['', 'null', '~', 'none', 'true', 'false', '""', "''"]);
+/** #4547: empty YAML or JSON maps and lists (`credentials: {}` in a Helm values file) are no literal. */
+const CREDENTIAL_VALUE_TRIVIAL: ReadonlySet<string> = new Set(['', 'null', '~', 'none', 'true', 'false', '""', "''", '{}', '{ }', '[]', '[ ]']);
 /** `Password=...;` inside a connection string. */
 const CONN_STRING_PASSWORD_RE = /(?:^|;)\s*(?:password|pwd)\s*=\s*([^;"]*)/i;
 

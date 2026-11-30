@@ -144,6 +144,15 @@ export { markSkippedByFlag, NO_LLM_REASON, INVALID_LLM_RESPONSE_REASON } from '.
 // #3153: Pass 23 provider derivation from the selected landing zone.
 export { deriveLzrProviderId } from './passes/pass-23-lzr.js';
 export type { LzrProviderDerivation } from './passes/pass-23-lzr.js';
+// #4557 follow-up: pass-catalogue override layers (workspace root, then app) and
+// the override report the host hands to `swao health-check`.
+export { describePassCatalogOverrides, passCatalogOverrideDirs } from './passes/pass-catalog-loader.js';
+export type {
+  PassCatalogOverridesReport,
+  PassCatalogOverrideFolderReport,
+  PassCatalogOverrideFileReport,
+  PassCatalogOverrideScope,
+} from './passes/pass-catalog-loader.js';
 
 // Pass 10 (DYNAMIC) and Pass 23 (LZR) take orchestrator-supplied inputs beyond
 // PassContext (a Playwright crawl result; a provider/landing-zone selection).

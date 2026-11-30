@@ -32,6 +32,7 @@ export type LzPhase =
   | 'input-lz-frameworks'
   | 'input-lz-region'
   | 'input-lz-gap' // #4285 provider(s) without a region, named before the run
+  | 'input-lz-primary' // #4564 mark one selected target as the primary landing zone (keep writes nothing)
   | 'preflight-llm'
   | 'running'
   | 'assess-done'
@@ -47,7 +48,7 @@ export const LZ_CATALOG_PHASE_STEP: Readonly<Record<LzPhase, number>> = {
   'input-app-credentials': 1, 'input-app-cred-vcs-url': 1, 'input-app-cred-vcs-token': 1, 'input-app-cred-api-token': 1, 'input-app-llm': 1, 'input-app-llm-save': 1,
   'input-lz-target-source': 2, 'input-lz-provider': 2,
   'input-lz-frameworks': 3,
-  'input-lz-region': 4, 'input-lz-gap': 4,
+  'input-lz-region': 4, 'input-lz-gap': 4, 'input-lz-primary': 4,
   'preflight-llm': 5, running: 5,
   'assess-done': 6, 'challenge-prompt': 6, done: 6,
 };
@@ -55,7 +56,7 @@ export const LZ_CATALOG_PHASE_STEP: Readonly<Record<LzPhase, number>> = {
 /** The phases before the run (after the app picker): Esc aborts the flow (section 7.4). */
 export const LZ_CATALOG_PRE_RUN: ReadonlySet<LzPhase> = new Set<LzPhase>([
   'input-app-credentials', 'input-app-cred-vcs-url', 'input-app-cred-vcs-token', 'input-app-cred-api-token', 'input-app-llm', 'input-app-llm-save',
-  'input-lz-target-source', 'input-lz-provider', 'input-lz-frameworks', 'input-lz-region', 'input-lz-gap',
+  'input-lz-target-source', 'input-lz-provider', 'input-lz-frameworks', 'input-lz-region', 'input-lz-gap', 'input-lz-primary',
 ]);
 
 /**
@@ -75,6 +76,7 @@ export function lzCatalogBackPhase(phase: LzPhase): LzPhase | null {
     case 'input-lz-frameworks': return 'input-lz-provider';
     case 'input-lz-region': return 'input-lz-frameworks';
     case 'input-lz-gap': return 'input-lz-region';
+    case 'input-lz-primary': return 'input-lz-region'; // #4564
     case 'input-app':
     case 'preflight-llm':
     case 'running':

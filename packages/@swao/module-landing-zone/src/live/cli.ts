@@ -26,7 +26,7 @@ import type { Command } from 'commander';
 import { CredentialStore, LicenseGuard, providerLabel, LZ_EVIDENCE_MAP_FILE, LZ_LIVE_STALENESS_DAYS, LZ_SCOPE_PURPOSES, LzEvidenceRefError, LzLiveScanSchema, findWorkspace, formatLzProbeIdentityLine, formatLzProbeScopeLine, lzExpiredSessionLine, lzTokenRefreshHint } from '@swao/core';
 import type { LzLiveScan, LzScopePurpose, LzServiceCatalogue } from '@swao/core';
 import { readLandingZones, runLzConnect, runLzProbe } from './session.js';
-import { describeLandingZones, formatLandingZones, runLzRemove } from './connections.js';
+import { describeLandingZones, expiringScopes, formatLandingZones, formatRemaining, parseDuration, runLzRemove } from './connections.js';
 import { formatLzDiff, runLzDiff } from './run-diff.js';
 import { formatLzHierarchy, runLzHierarchy } from './hierarchy-view.js';
 import { formatLzBaselineImpact, parseBaselineImpactChanges, runLzBaselineImpact } from './baseline-impact.js';
@@ -46,7 +46,7 @@ import { formatLzLivePortfolio, runLzLivePortfolio } from './portfolio.js';
 import { isLzCatalogueLookupDir, resolveProviderCatalogue } from '../catalogue/loader.js';
 import { LZ_SOVEREIGNTY_PINS } from '../catalogue/sovereignty-pins.js';
 import { parseCredentialsFrom } from './credential-reuse.js';
-import { openAwsSignInUrl, refreshAwsSsoScope, storeScopeAwsProfile } from './aws/aws-sso-scope.js';
+import { isAwsSignInUrl, openAwsSignInUrl, refreshAwsSsoScope, storeScopeAwsProfile } from './aws/aws-sso-scope.js';
 import type { AwsSsoScopeOptions } from './aws/aws-sso-scope.js';
 
 export interface LzLiveCliDeps extends ScopeCtxOptions {
@@ -257,7 +257,10 @@ export async function lzCredentialsRefreshAction(lzId: string, scopeId: string, 
         deps.out(url);
         deps.out(`${AWS_SSO_CODE_LINE_PREFIX}${p.userCode}`);
         if (o.browser !== false && openUrl) {
-          deps.out(openUrl(url) ? '  opened in the default browser; if no window appears, open the URL above' : '  no browser could be started; open the URL above');
+          // #4555: tell an unknown sign-in host apart from a browser that could not start
+          deps.out(openUrl(url) ? '  opened in the default browser; if no window appears, open the URL above'
+            : isAwsSignInUrl(url) ? '  no browser could be started; open the URL above'
+            : '  not opened automatically: the sign-in host is not on the AWS allow list; open the URL above');
         }
       },
       onWaiting: () => {
@@ -280,17 +283,55 @@ export async function lzCredentialsRefreshAction(lzId: string, scopeId: string, 
   }
 }
 
+export interface ListCliOptions {
+  /** #4555: fail (exit 3) when a stored session expires within the window. */
+  checkExpiry?: boolean;
+  /** #4555: the window of --check-expiry, e.g. 2h or 30m; implies the check. */
+  minValid?: string;
+}
+
+/** #4555: default window of `swao lz list --check-expiry`. */
+export const LZ_EXPIRY_CHECK_DEFAULT_MIN_VALID = '15m';
+
+/** #4555: exit code of `swao lz list --check-expiry` when a session ends within the window. */
+export const LZ_EXPIRY_CHECK_EXIT_CODE = 3;
+
 /**
  * #3589: `swao lz list`: registered landing zones and scopes with the offline
  * connection state (driver in this build, credential fields stored, missing
- * or expired). Field names only; values are never printed. Exit 0; 1 when
- * `.swao.yml` is missing or invalid.
+ * or expired) and, #4555, the remaining session time of a scope that stores
+ * an `expires-at`. Field names only; values are never printed.
+ * #4555: `--check-expiry [--min-valid <duration>]` (default 15m) is a
+ * preflight for an unattended run: it names each scope whose session is
+ * expired or expires within the window and exits 3. Scopes without a stored
+ * expiry (long-lived keys) pass. Exit 0; 1 when `.swao.yml` is missing or
+ * invalid or the duration is not one; 3 as above.
  */
-export async function lzListAction(deps: LzLiveCliDeps): Promise<number> {
+export async function lzListAction(deps: LzLiveCliDeps, o: ListCliOptions = {}, now: Date = new Date()): Promise<number> {
   try {
     requireLzLiveFeature(deps.guard, 'connect');
-    for (const line of formatLandingZones(await describeLandingZones(workspaceOf(deps), deps.store))) deps.out(line);
-    return 0;
+    const check = o.checkExpiry === true || o.minValid !== undefined;
+    const window = o.minValid ?? LZ_EXPIRY_CHECK_DEFAULT_MIN_VALID;
+    const minValidMs = parseDuration(window);
+    if (check && minValidMs === undefined) {
+      deps.err(`[error] --min-valid ${window} is not a duration; use for example 2h, 30m or 1h30m`);
+      return 1;
+    }
+    const lzs = await describeLandingZones(workspaceOf(deps), deps.store, now);
+    for (const line of formatLandingZones(lzs, now)) deps.out(line);
+    if (!check || minValidMs === undefined) return 0;
+    const failing = expiringScopes(lzs, minValidMs, now);
+    if (failing.length === 0) {
+      deps.out(`expiry check passed: no stored session expires within ${window}`);
+      return 0;
+    }
+    for (const f of failing) {
+      const when = f.expiresAt === undefined ? 'has an unreadable expiry'
+        : (f.remainingMs ?? 0) <= 0 ? `expired at ${f.expiresAt}`
+        : `expires at ${f.expiresAt} (in ${formatRemaining(f.remainingMs ?? 0)})`;
+      deps.err(`[error] expiry check: landing zone ${f.lzId} scope ${f.scopeId} ${when}, within ${window}; refresh it before the run: ${lzTokenRefreshHint(f.lzId, f.scopeId)}`);
+    }
+    return LZ_EXPIRY_CHECK_EXIT_CODE;
   } catch (err) {
     return fail(err, deps);
   }
@@ -634,9 +675,11 @@ export function registerLzLive(lz: Command): void {
 
   lz
     .command('list')
-    .description('List the registered landing zones and scopes with their connection state; credential field names only, never values (Design 120 section 14.2).')
-    .action(async () => {
-      process.exitCode = await lzListAction(defaultDeps());
+    .description('List the registered landing zones and scopes with their connection state and remaining session time; credential field names only, never values (Design 120 section 14.2).')
+    .option('--check-expiry', `preflight for unattended runs (#4555): exit ${LZ_EXPIRY_CHECK_EXIT_CODE} when a stored session is expired or expires within --min-valid (default ${LZ_EXPIRY_CHECK_DEFAULT_MIN_VALID})`)
+    .option('--min-valid <duration>', 'minimum remaining session time for --check-expiry, e.g. 2h, 30m or 1h30m; implies --check-expiry')
+    .action(async (o: ListCliOptions) => {
+      process.exitCode = await lzListAction(defaultDeps(), o);
     });
 
   lz

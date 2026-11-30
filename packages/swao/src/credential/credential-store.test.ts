@@ -198,7 +198,10 @@ describe('CredentialStore -- AES-256-GCM vault (#0149)', () => {
     const vault = JSON.parse(raw) as { tag: string; [k: string]: unknown };
     vault.tag = 'deadbeef'.repeat(4);
     writeFileSync(join(TMP_DIR, '.swao-credentials.json'), JSON.stringify(vault));
-    await expect(store.get('x')).rejects.toThrow('Vault decryption failed');
+    // #4545: reads degrade to "not stored" (error logged) so SWAO_CREDENTIAL_* still work;
+    // writes keep refusing with the clear decryption error.
+    await expect(store.get('x')).resolves.toBeNull();
+    await expect(store.set('x', 'z')).rejects.toThrow('Vault decryption failed');
   });
 });
 

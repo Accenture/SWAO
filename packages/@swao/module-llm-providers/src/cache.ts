@@ -110,7 +110,7 @@ export class LlmCacheLayer implements LlmProvider {
         // the fast Linux CI runner, passed on Windows).
         if (ageDays < this.maxAgeDays) {
           this._lastCacheHit = true;
-          return { text: entry.response, usage: hitUsage };
+          return { text: entry.response, usage: hitUsage, cached: true };
         }
       } catch { /* expired or corrupt: fall through */ }
     }
@@ -122,7 +122,7 @@ export class LlmCacheLayer implements LlmProvider {
       try {
         const entry = JSON.parse(readFileSync(fixture, 'utf-8')) as CacheEntry;
         this._lastCacheHit = true;
-        return { text: entry.response, usage: hitUsage };
+        return { text: entry.response, usage: hitUsage, cached: true };
       } catch { /* corrupt fixture: fall through to real call */ }
     }
 

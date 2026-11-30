@@ -100,7 +100,7 @@ describe('SwaoYmlSchema landing_zones (#3567)', () => {
     ['an Azure client secret with ~ and .', 'Xk7Q~vB2nM.9pLr' + 'Ts4Wq_8Yz3Hd6Fg1Jc5Ae0Rb'],
     ['a PEM private key header', '-----BEGIN ' + 'PRIVATE KEY-----MIIEvQIBADANBg'],
     ['a JWT', 'ey' + 'JhbGciOiJIUzI1NiJ9.eyJzdWIiOiJyZWFkZXIifQ.c2lnbmF0dXJlLXZhbHVlLWhlcmU'],
-    ['a long high-entropy token', 'q8Zr2LkX9vB4nW7tY1mP5sD3fH6jK0aQ'],
+    ['a long high-entropy token', 'q8Zr2LkX9vB4nW7tY1mP5sD3fH6jK0aQ'], // gitleaks:allow (#4551): made-up high-entropy value, see the block comment above
   ];
 
   it.each(SECRET_SHAPED)('refuses %s as a string value with a vault hint', (_label, value) => {

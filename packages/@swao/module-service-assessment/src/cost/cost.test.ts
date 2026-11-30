@@ -22,7 +22,7 @@ import { planScaffold } from '../scaffold/plan.js';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { VM_PRICE_TARGETS, type VmPriceTable } from '@swao/core';
+import { VM_PRICE_PROVIDERS, VM_PRICE_TARGETS, type VmPriceTable } from '@swao/core';
 import { CostOptionsError, estimateCost, isWindowsServer, resolveCostOptions, NO_PRICE_TABLE_NOTE, PROVIDER_PARITY_NOTE, WINDOWS_LINUX_PRICED_NOTE } from './cost-model.js';
 import { loadPriceTable, PriceTableError, resolveBundledPriceTablePath, workspacePriceTablePath } from './price-table.js';
 import { VM_SKUS } from './vm-sku-table.js';
@@ -210,11 +210,14 @@ describe('VM price table resolution (#3288)', () => {
         expect(loaded.table.prices.some((p) => p.provider === s.provider && p.sku === s.sku && p.os === os), `${s.provider} ${s.sku} ${os}`).toBe(true);
       }
     }
-    expect(loaded.table.meta.sources.map((x) => x.provider).sort()).toEqual(['aws', 'azure']);
+    // #4548: the bundled table also carries the sovereign targets OTC eu-de and STACKIT eu01 (EUR).
+    expect(loaded.table.meta.sources.map((x) => x.provider).sort()).toEqual(['aws', 'azure', 'otc', 'stackit']);
+    expect(loaded.table.meta.sources.filter((x) => x.provider === 'otc' || x.provider === 'stackit').map((x) => `${x.provider}/${x.region}/${x.currency}`))
+      .toEqual(['otc/eu-de/EUR', 'stackit/eu01/EUR']);
   });
 
   it('the cost model sizes equal the sizes the price fetchers request (VM_PRICE_TARGETS)', () => {
-    for (const p of ['azure', 'aws'] as const) {
+    for (const p of VM_PRICE_PROVIDERS) {
       expect(VM_SKUS.filter((s) => s.provider === p).map((s) => s.sku).sort()).toEqual([...VM_PRICE_TARGETS[p].skus].sort());
     }
   });
@@ -243,5 +246,67 @@ describe('VM price table resolution (#3288)', () => {
     const t = table([row('azure', 'D4s_v3', 'linux', 0.5)]);
     t.prices[0]!.currency = 'GBP';
     expect(() => resolveCostOptions(undefined, { prices: { table: t, origin: 'bundled', path: 'x' } })).toThrow(/exchange_rates\.GBP/);
+  });
+});
+
+// #4548: sovereign targets OTC eu-de and STACKIT eu01 next to Azure and AWS.
+describe('cost model sovereign targets (#4548)', () => {
+  type P = 'azure' | 'aws' | 'otc' | 'stackit';
+  const REGION: Record<P, string> = { azure: 'germanywestcentral', aws: 'eu-central-1', otc: 'eu-de', stackit: 'eu01' };
+  const CUR: Record<P, string> = { azure: 'USD', aws: 'USD', otc: 'EUR', stackit: 'EUR' };
+  const src4 = (p: P) => ({ provider: p, api: `${p} price API`, url: `https://example.test/${p}`, region: REGION[p], currency: CUR[p], retrieved: '2026-11-28', published: null });
+  const row4 = (p: P, sku: string, os: 'linux' | 'windows', price_per_hour: number) => ({ provider: p, sku, os, region: REGION[p], currency: CUR[p], price_per_hour });
+  const opts4 = (providers: P[], prices: ReturnType<typeof row4>[]) => resolveCostOptions(undefined, { prices: {
+    table: { meta: { schema_version: '1.0', name: 't', generated_at: '2026-11-28', hours_per_month: 730, price_type: 'on-demand', sources: providers.map(src4) }, prices },
+    origin: 'bundled', path: 'test',
+  } });
+  const base = [row4('azure', 'D4s_v3', 'linux', 0.23), row4('aws', 'm5.xlarge', 'linux', 0.23)];
+
+  it('prices OTC and STACKIT from their own EUR rows; azure, aws and monthly_estimate stay as before', () => {
+    const before = estimateCost(hw(4, 16384), opts4(['azure', 'aws'], base));
+    const { cost, eurMonthly } = estimateCost(hw(4, 16384), opts4(['azure', 'aws', 'otc', 'stackit'], [
+      ...base, row4('otc', 's3.xlarge.4', 'linux', 0.228518), row4('stackit', 'g1a.4d', 'linux', 0.196653),
+    ]));
+    // 0.228518 EUR/h * 730 h = 166.82 EUR; 0.196653 * 730 = 143.56 EUR (no currency conversion).
+    expect(cost.otc).toEqual({ sku: 's3.xlarge.4', vcpu: 4, memory_gb: 16, monthly: 166.82, custom_size_needed: false, price_os: 'linux' });
+    expect(cost.stackit).toEqual({ sku: 'g1a.4d', vcpu: 4, memory_gb: 16, monthly: 143.56, custom_size_needed: false, price_os: 'linux' });
+    expect(cost.azure).toEqual(before.cost.azure);
+    expect(cost.aws).toEqual(before.cost.aws);
+    expect(cost.monthly_estimate).toBe(before.cost.monthly_estimate);
+    expect(eurMonthly).toBe(before.eurMonthly);
+    expect(cost.no_price_source).toBeUndefined();
+    expect(cost.basis).toMatch(/ \/ OTC eu-de \(otc price API, retrieved 2026-11-28\) \/ STACKIT eu01 \(stackit price API, retrieved 2026-11-28\), 730 h\/month/);
+  });
+
+  it('an Azure and AWS only table names the missing targets and keeps the azure/aws output unchanged', () => {
+    const { cost } = estimateCost(hw(4, 16384), opts4(['azure', 'aws'], base));
+    expect(cost.no_price_source).toEqual(['otc/eu-de', 'stackit/eu01']);
+    expect(cost).not.toHaveProperty('otc');
+    expect(cost).not.toHaveProperty('stackit');
+    expect(cost.basis).not.toMatch(/OTC|STACKIT/);
+    expect(cost.provider_parity_assumed).toBeUndefined();
+  });
+
+  it('no parity fallback for a sovereign target: a size without a price is null, never another provider price', () => {
+    const { cost } = estimateCost(hw(4, 16384), opts4(['azure', 'aws', 'otc', 'stackit'], [...base, row4('otc', 's3.xlarge.4', 'linux', 0.228518)]));
+    expect(cost.stackit).toBeNull();
+    expect(cost.otc!.monthly).toBe(166.82);
+    expect(cost.no_price_source).toBeUndefined();
+  });
+
+  it('a Windows server takes the sovereign Windows price, else the Linux price with price_os linux', () => {
+    const { cost } = estimateCost({ ...hw(2, 8192), os: 'Windows Server 2022' }, opts4(['azure', 'aws', 'otc', 'stackit'], [
+      row4('azure', 'D2s_v3', 'windows', 0.2), row4('aws', 'm5.large', 'windows', 0.2),
+      row4('otc', 's3.large.4', 'windows', 0.18216), row4('stackit', 'g1a.2d', 'linux', 0.098319),
+    ]));
+    expect(cost.otc).toMatchObject({ sku: 's3.large.4', price_os: 'windows', monthly: 132.98 });
+    expect(cost.stackit).toMatchObject({ sku: 'g1a.2d', price_os: 'linux', monthly: 71.77 });
+  });
+
+  it('the bundled table prices every OTC and STACKIT size for Linux and Windows', () => {
+    const { cost } = estimateCost(hw(2, 8192));
+    expect(cost.otc).toMatchObject({ sku: 's3.large.4', price_os: 'linux' });
+    expect(cost.stackit).toMatchObject({ sku: 'g1a.2d', price_os: 'linux' });
+    expect(cost.no_price_source).toBeUndefined();
   });
 });

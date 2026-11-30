@@ -55,22 +55,42 @@ import {
   AZURE_RETAIL_PRICES_URL,
   type AzureRegionOverlay,
 } from '../catalogue/fetch-azure.js';
-import { VM_PRICE_TABLE_FILE, safeParseVmPriceTable, type VmPriceProvider, type VmPriceTable } from '@swao/core';
+import { VM_PRICE_TABLE_FILE, safeParseVmPriceTable, providerLabel, type VmPriceProvider, type VmPriceTable } from '@swao/core';
 import {
   buildVmPriceTable,
   fetchAwsVmPrices,
   fetchAzureVmPrices,
+  fetchOtcVmPrices,
+  fetchStackitVmPrices,
   type VmPriceFetchResult,
 } from '../catalogue/fetch-vm-prices.js';
 
 /**
  * #3288 (Design 110 D-23): refresh the VM price table for the service cost
  * model in the same run as the service catalogues. Azure prices run with
- * provider azure or all, AWS prices with aws or all. A failed price fetch is
+ * provider azure or all, AWS prices with aws or all; #4548: STACKIT prices
+ * with stackit or all, OTC prices with all (and with a live OTC catalogue). A failed price fetch is
  * a warning: the catalogues stay written and the previous prices of that
  * provider are kept. Output lines start with "prices:" so the TUI progress
  * bar (which counts "updated:" and "written:" lines) is unaffected.
  */
+/** #4548: the price fetcher of one provider (exhaustive over VmPriceProvider). */
+function fetchVmPricesFor(
+  provider: VmPriceProvider,
+  opts: { today: string; azureBaseUrl?: string; awsBaseUrl?: string; otcBaseUrl?: string; stackitBaseUrl?: string },
+): Promise<VmPriceFetchResult> {
+  switch (provider) {
+    case 'azure': return fetchAzureVmPrices({ today: opts.today, ...(opts.azureBaseUrl ? { baseUrl: opts.azureBaseUrl } : {}) });
+    case 'aws': return fetchAwsVmPrices({ today: opts.today, ...(opts.awsBaseUrl ? { baseUrl: opts.awsBaseUrl } : {}) });
+    case 'otc': return fetchOtcVmPrices({ today: opts.today, ...(opts.otcBaseUrl ? { baseUrl: opts.otcBaseUrl } : {}) });
+    case 'stackit': return fetchStackitVmPrices({ today: opts.today, ...(opts.stackitBaseUrl ? { baseUrl: opts.stackitBaseUrl } : {}) });
+    default: {
+      const never: never = provider;
+      throw new Error(`no VM price fetcher for ${String(never)}`);
+    }
+  }
+}
+
 async function refreshVmPrices(opts: {
   dir: string;
   providers: VmPriceProvider[];
@@ -78,6 +98,8 @@ async function refreshVmPrices(opts: {
   dryRun: boolean;
   azureBaseUrl?: string;
   awsBaseUrl?: string;
+  otcBaseUrl?: string;
+  stackitBaseUrl?: string;
 }): Promise<{ written: boolean; providers: VmPriceProvider[]; failed: VmPriceProvider[] }> {
   const outPath = join(opts.dir, VM_PRICE_TABLE_FILE);
   const readTable = (p: string): VmPriceTable | null => {
@@ -94,9 +116,7 @@ async function refreshVmPrices(opts: {
   const failed: VmPriceProvider[] = [];
   for (const provider of opts.providers) {
     try {
-      const result = provider === 'azure'
-        ? await fetchAzureVmPrices({ today: opts.today, ...(opts.azureBaseUrl ? { baseUrl: opts.azureBaseUrl } : {}) })
-        : await fetchAwsVmPrices({ today: opts.today, ...(opts.awsBaseUrl ? { baseUrl: opts.awsBaseUrl } : {}) });
+      const result = await fetchVmPricesFor(provider, opts);
       console.log(`prices: ${provider} ${result.source.region}, ${result.rows.length} price(s) from the ${result.source.api}`);
       if (result.missing.length > 0) {
         console.warn(`[warn] prices: ${provider} returned no price for ${result.missing.join(', ')}; the cost model marks these estimates`);
@@ -718,6 +738,8 @@ export async function runLiveCatalogueUpdateCli(opts: {
   skipPrices?: boolean;
   azurePriceApi?: string;
   awsPriceList?: string;
+  otcPriceApi?: string;
+  stackitPriceApi?: string;
 }, deps: { cwd?: string; out?: (l: string) => void; err?: (l: string) => void; bundledDir?: string | null } = {}): Promise<number> {
   const out = deps.out ?? ((l: string) => console.log(l));
   const err = deps.err ?? ((l: string) => console.error(l));
@@ -750,7 +772,7 @@ export async function runLiveCatalogueUpdateCli(opts: {
       out,
     });
     // Manual skip writes nothing, so it refreshes no prices either.
-    const priceProviders = opts.skipPrices || r.file === '' || !r.diff.confidence.from ? [] : (['azure', 'aws'] as const).filter((x) => x === r.provider);
+    const priceProviders = opts.skipPrices || r.file === '' || !r.diff.confidence.from ? [] : (['azure', 'aws', 'otc', 'stackit'] as const).filter((x) => x === r.provider);
     if (priceProviders.length > 0) {
       await refreshVmPrices({
         dir: r.dir,
@@ -759,6 +781,8 @@ export async function runLiveCatalogueUpdateCli(opts: {
         dryRun: opts.dryRun ?? false,
         ...(opts.azurePriceApi ? { azureBaseUrl: opts.azurePriceApi } : {}),
         ...(opts.awsPriceList ? { awsBaseUrl: opts.awsPriceList } : {}),
+        ...(opts.otcPriceApi ? { otcBaseUrl: opts.otcPriceApi } : {}),
+        ...(opts.stackitPriceApi ? { stackitBaseUrl: opts.stackitPriceApi } : {}),
       });
     }
     try {
@@ -801,7 +825,7 @@ export function registerLzCatalogueUpdate(program: Command): void {
       'STACKIT: fetches from the STACKIT PIM API (pim.api.stackit.cloud/v1/skus). ' +
       'GCP: fetches from the GoogleCloudPlatform/region-picker products.json. ' +
       'Azure: fetches the Azure Retail Prices API (prices.azure.com; fully anonymous). ' +
-      'The same run refreshes the VM prices of the service cost model (Azure Retail Prices API and AWS Price List API, Linux and Windows) for provider azure, aws or all. ' +
+      `The same run refreshes the VM prices of the service cost model (Azure Retail Prices API, AWS Price List API, STACKIT PIM API and ${providerLabel('otc')} price API, Linux and Windows) for provider azure, aws, stackit or all (OTC prices with all). ` +
       'The bundled SWAO catalogue is used by default for assessments; run this command before an engagement to get the latest service list.',
     )
     .option('--provider <name>', 'CSP provider: aws, aws-esc, aws-iso-e, stackit, gcp, azure, or "all"', 'all')
@@ -814,6 +838,8 @@ export function registerLzCatalogueUpdate(program: Command): void {
     .option('--skip-prices', 'Do not refresh the VM price table of the service cost model (#3288)')
     .option('--azure-price-api <url>', 'Base URL of the Azure Retail Prices API (mirror or proxy; default https://prices.azure.com)')
     .option('--aws-price-list <url>', 'Base URL of the AWS Price List bulk API (mirror or proxy; default https://pricing.us-east-1.amazonaws.com)')
+    .option('--otc-price-api <url>', `Base URL of the ${providerLabel('otc')} price API (mirror or proxy; default https://calculator.otc-service.com/en/open-telekom-price-api)`)
+    .option('--stackit-price-api <url>', 'Base URL of the STACKIT PIM API for VM prices (mirror or proxy; default https://pim.api.stackit.cloud)')
     .option('--source <type>', 'Source type: internet (public CSP sources, default) or live (the live LZ catalogue of a landing zone run; Design 120 section 10.2)', 'internet')
     .option('--lz <lz-id>', 'For --source live: the registered landing zone whose live run is the source')
     .option('--run <ts>', 'For --source live: the live run to use (default latest-lz-live.txt)')
@@ -829,6 +855,8 @@ export function registerLzCatalogueUpdate(program: Command): void {
       skipPrices?: boolean;
       azurePriceApi?: string;
       awsPriceList?: string;
+      otcPriceApi?: string;
+      stackitPriceApi?: string;
       source?: string;
       lz?: string;
       run?: string;
@@ -1236,7 +1264,7 @@ export function registerLzCatalogueUpdate(program: Command): void {
       // --- #3288 (Design 110 D-23): VM prices for the service cost model ----
       const priceProviders: VmPriceProvider[] = opts.skipPrices
         ? []
-        : (['azure', 'aws'] as const).filter((p) => !providerFilter || providerFilter === p);
+        : (['azure', 'aws', 'otc', 'stackit'] as const).filter((p) => !providerFilter || providerFilter === p);
       let pricesResult: Awaited<ReturnType<typeof refreshVmPrices>> | undefined;
       if (priceProviders.length > 0) {
         console.log('');
@@ -1247,6 +1275,8 @@ export function registerLzCatalogueUpdate(program: Command): void {
           dryRun: opts.dryRun ?? false,
           ...(opts.azurePriceApi ? { azureBaseUrl: opts.azurePriceApi } : {}),
           ...(opts.awsPriceList ? { awsBaseUrl: opts.awsPriceList } : {}),
+        ...(opts.otcPriceApi ? { otcBaseUrl: opts.otcPriceApi } : {}),
+        ...(opts.stackitPriceApi ? { stackitBaseUrl: opts.stackitPriceApi } : {}),
         });
       }
 

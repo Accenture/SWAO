@@ -138,3 +138,26 @@ describe('LZ targets write adopts or removes the commented template (#4320)', ()
     expect(() => load(uncommentAll(dup))).toThrow(/duplicated mapping key/);
   });
 });
+
+describe('#4564 the targets writer keeps the primary only among the new targets', () => {
+  const ymlWith = (text: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'swao-4564-ws-'));
+    writeFileSync(join(dir, '.swao.yml'), text, 'utf-8');
+    return dir;
+  };
+  const lzOf = (dir: string) => (load(readFileSync(join(dir, '.swao.yml'), 'utf-8')) as { assessment: { landing_zone: Record<string, unknown> } }).assessment.landing_zone;
+
+  it('keeps a primary that stays among the targets', () => {
+    const dir = ymlWith('assessment:\n  landing_zone:\n    targets: [stackit:eu01]\n    primary: stackit:eu01\n');
+    expect(writeLzTargetsToYaml(dir, ['stackit:eu01', 'otc:eu-de'])).toBe(true);
+    expect(lzOf(dir)).toEqual({ targets: ['stackit:eu01', 'otc:eu-de'], primary: 'stackit:eu01' });
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('removes a primary that is no longer among the targets', () => {
+    const dir = ymlWith('assessment:\n  landing_zone:\n    targets: [stackit:eu01]\n    primary: stackit:eu01\n');
+    expect(writeLzTargetsToYaml(dir, ['otc:eu-de'])).toBe(true);
+    expect(lzOf(dir)).toEqual({ targets: ['otc:eu-de'] });
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

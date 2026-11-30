@@ -93,7 +93,7 @@ In a workspace that holds application and service apps, `wsp/portfolio-summary.j
 | APP-SEC-01 | APM-SEC | Findings: any negative critical 10; no negative high 100; 1 to 2 high 60; more 30 | Negative signals of all pass files |
 | APP-REG-01 | APM-REG | Compliance: mean of PASS 100, PARTIAL 50, GAP 0 | `wsp-plan.yaml` compliance regimes |
 | APP-MIG-01 | APM-MIG | Portability: `portability_score` x 100 | `wsp.yaml` overall |
-| APP-MIG-02 | APM-MIG | Landing zone fit: READY 100, READY_WITH_CHANGES 70, NEEDS_VERIFICATION 50, BLOCKED 0 | `wsp/latest-lz-primary.yaml` |
+| APP-MIG-02 | APM-MIG | Landing zone fit: READY 100, READY_WITH_CHANGES 70, NEEDS_VERIFICATION 50, BLOCKED 0 | `wsp/latest-lz-primary.yaml` (the primary landing zone you select in `assessment.landing_zone.primary`; no value without one) |
 
 Domain scores, health and risk are aggregated with the same domain weights as service apps. The TIME quadrant follows the 7R verdict:
 

@@ -41,7 +41,9 @@ See [Frameworks](/frameworks/) for the available framework IDs.
 2. **Read active frameworks.** It reads `assessment.regimes_active` from the app `.swao.yml`. When the app has no list, it uses the list in the workspace `.swao.yml`. If both are empty, the pass ends with status `not_applicable` and `skipped_reason: No regimes configured in .swao.yml`.
 3. **Load catalogues.** For each framework ID it resolves the catalogue through the regime registry in `wsp/inputs/catalogs/`. A missing catalogue produces a medium-severity `COMP-NN` signal that tells you how to install it, and the framework is skipped.
 4. **Batch the controls.** Controls are sent in batches of 20. Each prompt contains the framework name and version, the outcome definitions, a summary of every signal (ID, severity and the first 280 characters of the derivation), and the batch of controls (ID, title, description up to 400 characters, default severity).
-5. **Validate the answer.** The LLM must answer with JSON only. The response is parsed and validated against a strict schema. Controls missing from the answer, or a batch whose answer cannot be parsed, fall back to `UNKNOWN`.
+5. **Validate the answer.** The LLM must answer with JSON only. The response is parsed and validated against a strict schema; control ids are matched regardless of case and of `.`, `-` or blank separators. A model can return a valid but shortened answer (for example 4 of 20 controls plus a placeholder key). Such an answer is not accepted as complete (#4562): the controls it leaves out are requested once more, in batches of at most 5, also when the short answer came from the LLM cache. The retry prompt carries its own `RETRY:` line, so it has its own cache entry and a cached short answer is completed instead of replayed.
+
+   Controls that are still missing get `UNKNOWN` with `not_evaluated_reason: llm_incomplete_answer` ("the provider answered, but without these controls"). A failed call (the provider has already retried it) or an answer that cannot be parsed gives `UNKNOWN` with `llm_unavailable`. Either reason makes the framework `degraded`; the pass records `degraded_reason` (`llm_unavailable` when any control hit a failed call, otherwise `llm_incomplete_answer`), and the publication banner names each reason in its own sentence. For an incomplete answer it advises a re-run with `--no-cache`, not a check of the provider connection.
 6. **Remove invented references.** Any cited signal ID that does not exist in the run is dropped and a warning is printed. The control's `evidence_ids` are taken from the evidence of the cited signals; when nothing is cited for a `SATISFIED`, `PARTIAL` or `GAP` verdict, the evidence is recorded as `llm-inference`.
 7. **Summarise.** One `COMP-NN` summary signal is emitted per framework.
 
@@ -90,7 +92,7 @@ The LLM is instructed to decide only on the evidence in the signal list and not 
 | File | Content |
 |---|---|
 | `apps/<app>/wsp/runs/<ts>/passes/11-comp.yaml` | Pass header, summary signals and `assessment.regimes[]` with every evaluated control |
-| `apps/<app>/wsp/runs/<ts>/llm-traces/11-comp-call-1.json` | The first prompt (after redaction) and response, for review |
+| `apps/<app>/wsp/runs/<ts>/llm-traces/11-comp-call-<n>.json` | Every prompt (after redaction) and response of the pass in send order, retries included; answers served from the LLM cache are marked `cached: true` (at most 200 files per pass) |
 | `wsp-plan.yaml` (via plan derivation) | `compliance.regimes[]` copied from the pass output; if Pass 11 did not run, a fallback block with all controls `UNKNOWN` and `assessor: auto-derived` |
 
 ## Configuration and limitations

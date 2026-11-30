@@ -25,6 +25,8 @@
 //   runLzRemove          = remove a scope or a landing zone from .swao.yml and
 //                          delete its scoped vault keys lz:<lz>:<scope>:*
 //   legacyCredentialCounts = Pass 23 keys still in the vault, per provider
+//   expiringScopes       = #4555: scopes whose stored session expires within a
+//                          window (the `swao lz list --check-expiry` preflight)
 
 import {
   CredentialStore,
@@ -34,6 +36,7 @@ import {
   parseLzCredentialKey,
   resolveLzCredentials,
   logPortfolio,
+  lzSessionExpiry,
 } from '@swao/core';
 import type { LzCredentialField } from '@swao/core';
 import { getLiveLzDriver } from './registry.js';
@@ -57,6 +60,12 @@ export interface LzScopeConnection {
   /** Required field names of the auth method that are not stored. */
   missingFields: LzCredentialField[];
   credentials: LzScopeCredentialState;
+  /**
+   * #4555: when the stored session token expires (ISO 8601, the vault field
+   * `lz:<lz>:<scope>:expires-at`). Absent when the scope stores no expiry or
+   * the stored value is unreadable (then `credentials` is 'expired').
+   */
+  expiresAt?: string;
 }
 
 export interface LzConnection {
@@ -71,8 +80,9 @@ export interface LzConnection {
 /**
  * Registered landing zones with the offline connection state of each scope.
  * Reads `.swao.yml` (throws LzLiveError when invalid) and the vault key names;
- * the only value read is through resolveLzCredentials, which checks
- * `expires-at` and the required fields and is discarded at once.
+ * the only values read are through resolveLzCredentials, which checks
+ * `expires-at` and the required fields and is discarded at once, and the
+ * `expires-at` time itself (#4555), which is not a secret.
  */
 export async function describeLandingZones(
   workspaceRoot: string,
@@ -115,6 +125,13 @@ export async function describeLandingZones(
           } else throw err;
         }
       }
+      // #4555: the expiry time, so `swao lz list` can show the remaining time
+      // and a preflight can refuse a session that ends during the run.
+      let expiresAt: string | undefined;
+      if (storedFields.includes('expires-at')) {
+        const expiry = await lzSessionExpiry(store, lz.id, sc.id, now);
+        if (expiry && /^\d{4}-\d{2}-\d{2}T/.test(expiry.expiresAt) && !Number.isNaN(Date.parse(expiry.expiresAt))) expiresAt = expiry.expiresAt;
+      }
       scopes.push({
         id: sc.id,
         kind: sc.kind,
@@ -125,6 +142,7 @@ export async function describeLandingZones(
         storedFields,
         missingFields,
         credentials,
+        ...(expiresAt !== undefined ? { expiresAt } : {}),
       });
     }
     out.push({ id: lz.id, provider: lz.provider, ...(lz.display ? { display: lz.display } : {}), driverAvailable: driver !== undefined, scopes });
@@ -132,16 +150,75 @@ export async function describeLandingZones(
   return out;
 }
 
+/** #4555: a remaining time as `1h 05m`, `12m` or `40s` (negative: `0s`). */
+export function formatRemaining(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86_400);
+  const h = Math.floor((s % 86_400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return `${d}d ${String(h).padStart(2, '0')}h`;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}
+
+/**
+ * #4555: a duration such as `2h`, `30m`, `90s`, `1d` or `1h30m` in
+ * milliseconds; undefined when the text is not one.
+ */
+export function parseDuration(text: string): number | undefined {
+  const t = text.trim().toLowerCase();
+  if (!/^(\d+[dhms])+$/.test(t)) return undefined;
+  const unit: Record<string, number> = { d: 86_400_000, h: 3_600_000, m: 60_000, s: 1000 };
+  let ms = 0;
+  for (const m of t.matchAll(/(\d+)([dhms])/g)) ms += Number(m[1]) * (unit[m[2]!] ?? 0);
+  return ms;
+}
+
+/** #4555: a scope that fails the expiry preflight. */
+export interface LzExpiringScope {
+  lzId: string;
+  scopeId: string;
+  /** Absent for an unreadable stored expiry. */
+  expiresAt?: string;
+  /** Milliseconds left (0 or less: expired). Absent with expiresAt. */
+  remainingMs?: number;
+}
+
+/**
+ * #4555: scopes whose stored session is expired (or unreadable) or expires
+ * within `minValidMs` of `now`. Scopes without a stored expiry (long-lived
+ * keys) never fail the check.
+ */
+export function expiringScopes(lzs: readonly LzConnection[], minValidMs: number, now: Date = new Date()): LzExpiringScope[] {
+  const out: LzExpiringScope[] = [];
+  for (const lz of lzs) {
+    for (const sc of lz.scopes) {
+      if (sc.expiresAt !== undefined) {
+        const remainingMs = Date.parse(sc.expiresAt) - now.getTime();
+        if (remainingMs < minValidMs) out.push({ lzId: lz.id, scopeId: sc.id, expiresAt: sc.expiresAt, remainingMs });
+      } else if (sc.credentials === 'expired') {
+        out.push({ lzId: lz.id, scopeId: sc.id });
+      }
+    }
+  }
+  return out;
+}
+
 /** One line per landing zone and scope, the text of `swao lz list` (no values). */
-export function formatLandingZones(lzs: readonly LzConnection[]): string[] {
+export function formatLandingZones(lzs: readonly LzConnection[], now: Date = new Date()): string[] {
   if (lzs.length === 0) return ['no landing zones registered; add one with swao lz connect <lz-id> --provider <p> --scope <id> --kind platform|application --auth <method>'];
   const lines: string[] = [];
   for (const lz of lzs) {
     lines.push(`landing zone ${lz.id} (${lz.provider}${lz.display ? `, ${lz.display}` : ''})${lz.driverAvailable ? '' : ': no live driver for this provider in this build'}`);
     for (const sc of lz.scopes) {
-      const creds = sc.credentials === 'ok' ? `credentials stored (${sc.storedFields.length} field(s))`
-        : sc.credentials === 'missing' ? `credentials missing: ${sc.missingFields.join(', ')}`
-        : sc.credentials === 'expired' ? 'token expired, refresh it before a run'
+      // #4555: the remaining session time, so an operator sees it before a run.
+      const expiry = sc.expiresAt !== undefined && sc.credentials !== 'expired'
+        ? `; session expires at ${sc.expiresAt} (in ${formatRemaining(Date.parse(sc.expiresAt) - now.getTime())})`
+        : '';
+      const creds = sc.credentials === 'ok' ? `credentials stored (${sc.storedFields.length} field(s))${expiry}`
+        : sc.credentials === 'missing' ? `credentials missing: ${sc.missingFields.join(', ')}${expiry}`
+        : sc.credentials === 'expired' ? `token expired${sc.expiresAt !== undefined ? ` at ${sc.expiresAt}` : ''}, refresh it before a run`
         : sc.credentials === 'unknown-auth' ? `the driver has no auth method ${sc.auth}`
         : 'not checked (no driver)';
       lines.push(`  scope ${sc.id}: ${sc.kind}, auth ${sc.auth}${sc.regions.length > 0 ? `, regions ${sc.regions.join(', ')}` : ''}${sc.app ? `, app ${sc.app}` : ''}; ${creds}`);

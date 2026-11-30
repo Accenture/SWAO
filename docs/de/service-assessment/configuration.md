@@ -125,7 +125,9 @@ intake: { sheet: Inventory, row: 12, fields: [business_domain, business_function
 
 Die Lift-and-Shift-Schätzung bewertet jeden Server mit On-Demand-Listenpreisen (Pay-as-you-go) pro Stunde aus den öffentlichen Preis-APIs der Anbieter: der Azure Retail Prices API (Region `germanywestcentral`) und der AWS Price List API (Region `eu-central-1`). Jede Größe hat einen Linux-Preis und einen Windows-Preis mit enthaltener Windows-Server-Lizenz; ein Windows-Server (INFRA-CAT `os_class` oder der Betriebssystemtext im Intake) wird mit dem Windows-Preis dimensioniert und bewertet.
 
-Die Preise stammen aus der VM-Preistabelle `prices/vm-prices.json`. `swao lz catalogue update` (CLI, oder LZ-Katalog aktualisieren in der Terminaloberfläche) aktualisiert sie im selben Lauf wie die LZ-Kataloge und schreibt `wsp/inputs/catalogs/lz-catalogues/prices/vm-prices.json`; der Scaffold verwendet diese Workspace-Kopie vorrangig vor der mit SWAO ausgelieferten Tabelle. Die Tabelle hält API, URL, Region, Währung und Abrufdatum jeder Quelle fest, und der Text in `cost.basis` nennt sie.
+Die souveränen Ziele T Cloud Public (`otc`, Region `eu-de`) und STACKIT (Region `eu01`) werden aus ihren eigenen öffentlichen Preis-APIs bewertet, in EUR: T Cloud Public mit den General-Purpose-Größen `s3` (Linux und Windows), STACKIT mit den Größen `g1a` mit dedizierten vCPUs (Windows ist der Serverpreis plus die Windows-Server-Lizenz je vCPU). Diese Schätzungen kommen zu den Azure- und AWS-Werten hinzu; die Monatsschätzung und `est_cloud_cost_eur_mo` bleiben der niedrigere Wert von Azure und AWS.
+
+Die Preise stammen aus der VM-Preistabelle `prices/vm-prices.json`. `swao lz catalogue update` (CLI, oder LZ-Katalog aktualisieren in der Terminaloberfläche) aktualisiert sie im selben Lauf wie die LZ-Kataloge und schreibt `wsp/inputs/catalogs/lz-catalogues/prices/vm-prices.json`; der Scaffold verwendet diese Workspace-Kopie vorrangig vor der mit SWAO ausgelieferten Tabelle. Die Tabelle hält API, URL, Region, Währung und Abrufdatum jeder Quelle fest, und der Text in `cost.basis` nennt sie. Welchen Provider jeder Lauf aktualisiert und mit welchen Optionen eine Preis-API auf einen Spiegel oder Proxy zeigt (`--otc-price-api`, `--stackit-price-api` und die Entsprechungen für Azure und AWS), beschreibt [LZ-Kataloge anpassen](/de/runbooks/adapting-lz-catalogues).
 
 | Schlüssel in `cost` | Bedeutung |
 |---|---|
@@ -134,6 +136,8 @@ Die Preise stammen aus der VM-Preistabelle `prices/vm-prices.json`. `swao lz cat
 | `windows_priced_as_linux` | Nur gesetzt, wenn die Tabelle für die Größe eines Windows-Servers keinen Windows-Preis hat und der Linux-Preis einspringt (die Lizenz ist dann nicht enthalten) |
 | `provider_parity_assumed` | Nur gesetzt, wenn ein Provider für seine Größe keinen Preis hat; seine Schätzung übernimmt dann den Preis des anderen Providers (`price_from_provider` nennt ihn) |
 | `skipped_reason: prices_unavailable` | Für keinen der Provider gibt es einen Preis (zum Beispiel keine Preistabelle); es gibt keine Schätzung |
+| `otc`, `stackit` | Optionale Schätzungen für T Cloud Public eu-de und STACKIT eu01, jeweils nur aus den eigenen Zeilen bewertet: Es gibt keinen Paritäts-Rückfall auf einen anderen Provider, eine Größe ohne Preis ist daher `null` |
+| `no_price_source` | Souveräne Ziele, für die die Preistabelle keine Quelle hat, zum Beispiel `stackit/eu01` bei einer älteren Tabelle |
 
 Gleiche Schätzungen für Azure und AWS sind keine Annahme: Die Listenpreise von Azure D/E v3 und AWS m5/r5 sind in den beiden Regionen gleich (abgerufen am 2026-10-17).
 

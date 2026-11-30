@@ -65,6 +65,15 @@ describe('complianceNotEvaluatedReason', () => {
     expect(complianceNotEvaluatedReason({ not_evaluated_reason: 'llm_unavailable' })).toBe('llm_unavailable');
   });
 
+  it('#4562: llm_incomplete_answer has its own prefix that never reads as llm_unavailable', () => {
+    expect(COMPLIANCE_NOT_EVALUATED_REASONS).toContain('llm_incomplete_answer');
+    const p = NOT_EVALUATED_RATIONALE_PREFIX;
+    expect(p.llm_incomplete_answer.startsWith(p.llm_unavailable)).toBe(false);
+    expect(p.llm_unavailable.startsWith(p.llm_incomplete_answer)).toBe(false);
+    expect(complianceNotEvaluatedReason({ rationale: `${p.llm_incomplete_answer} had no entry for this control.` })).toBe('llm_incomplete_answer');
+    expect(complianceNotEvaluatedReason({ not_evaluated_reason: 'llm_incomplete_answer' })).toBe('llm_incomplete_answer');
+  });
+
   it('falls back to the rationale prefix for every reason', () => {
     for (const reason of COMPLIANCE_NOT_EVALUATED_REASONS) {
       expect(complianceNotEvaluatedReason({ rationale: `${NOT_EVALUATED_RATIONALE_PREFIX[reason]} and more text.` })).toBe(reason);

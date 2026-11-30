@@ -23,14 +23,34 @@ spec:
           env:
             - name: SWAO_LLM_PROVIDER
               value: {{ .Values.llm.provider | quote }}
+            - name: SWAO_CONFIG_DIR
+              value: /swao-home
+            {{- if .Values.home.vaultId }}
+            - name: SWAO_VAULT_ID
+              value: {{ .Values.home.vaultId | quote }}
+            {{- end }}
             {{- range $key, $value := .Values.credentials }}
             - name: {{ $key }}
               value: {{ $value | quote }}
             {{- end }}
+          {{- if .Values.credentialsSecretName }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.credentialsSecretName | quote }}
+          {{- end }}
           volumeMounts:
             - name: workspace
               mountPath: /workspace
+            - name: swao-home
+              mountPath: /swao-home
       volumes:
         - name: workspace
           persistentVolumeClaim:
             claimName: {{ .Values.app.workspacePvcName }}
+        - name: swao-home
+          {{- if .Values.home.pvcName }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.home.pvcName }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}

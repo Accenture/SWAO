@@ -137,7 +137,17 @@ Short-lived credentials carry an `expires-at` field (ISO 8601, for example
 the scope with the message `the token for <key> has expired; refresh it`. `swao lz probe`
 then exits with code 2, and an assessment records the scope as `failed`.
 For AWS IAM Identity Center (SSO), refresh with `aws sso login`, then store the new
-session keys again.
+session keys again, or let `swao lz credentials refresh` sign in and store them (Tools >
+Landing Zone Connections, "Refresh the AWS SSO session"). The sign-in page of the AWS
+device flow is now served on `<region>.signin.aws`, which SWAO opens in the browser like
+the older AWS sign-in hosts; a URL on any other host is printed but never opened, and the
+message says so.
+
+`swao lz list` shows the expiry time and the time left of every scope with a stored
+session. Before an unattended run, `swao lz list --check-expiry` (window 15 minutes) or
+`--min-valid 2h` exits with code 3 when a session is expired, unreadable or ends within
+the window, so the run stops before it needs the session instead of failing in it. See
+the [CLI reference](/runbooks/cli-reference).
 
 Landing zone readiness (Pass 23) used separate `aws-*` and `azure-*` vault keys. Move
 them to a scope once with `swao lz connect ... --move-legacy-credentials`. The old keys

@@ -324,9 +324,10 @@ describe('#3424 AC5: the cloud-native score no longer penalises Java apps for a 
   it('Spring Boot / Helm: factor III counts as pass in twelve_factor_pass_rate', async () => {
     const { passRate, factor } = await run(SPRING_HELM);
     expect(factor).toBe('pass');
-    // Checked: III pass, VIII pass (helm/), XI partial, IX fail (no Actuator):
-    // 2 of 4. Before #3424 factor III was fail: 1 of 4 = 0.25.
-    expect(passRate).toBe(0.5);
+    // Checked: III pass, VIII pass (helm/), XI partial, IX fail (no Actuator),
+    // and since #4549 VII pass (server.port from ${SERVER_PORT}): 3 of 5.
+    // Before #4549: 2 of 4 = 0.5; before #3424 factor III was fail: 1 of 4.
+    expect(passRate).toBe(0.6);
   });
 
   it('a Java service without recognisable evidence is unknown (excluded from the rate), not fail', async () => {
@@ -350,6 +351,10 @@ describe('#3424 helpers', () => {
     expect(credentialLiteral('spring.datasource.password', '${DB_PASSWORD:}')).toBeNull();
     expect(credentialLiteral('jasypt.password', 'ENC(abc)')).toBeNull();
     expect(credentialLiteral('db.password', '""')).toBeNull();
+    // #4547: an empty map or list in a Helm values file is no literal credential
+    expect(credentialLiteral('credentials', '{}')).toBeNull();
+    expect(credentialLiteral('credentials', '{ }')).toBeNull();
+    expect(credentialLiteral('secrets', '[]')).toBeNull();
     expect(credentialLiteral('security.oauth2.token-uri', 'https://idp/token')).toBeNull();
     expect(credentialLiteral('server.port', '8080')).toBeNull();
     expect(credentialLiteral('app.client-secret', 'abc')).toBe('literal value for app.client-secret');

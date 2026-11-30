@@ -102,7 +102,7 @@ describe('parseConnectorYaml (#1394)', () => {
 
   it('refuses secret-shaped values anywhere in the file', () => {
     const r = parseConnectorYaml(
-      VALID.replace('credential_key: openrouter-api-key', 'credential_key: sk-or-v1-abcdef0123456789abcdef0123456789'),
+      VALID.replace('credential_key: openrouter-api-key', 'credential_key: sk-or-v1-abcdef0123456789abcdef0123456789'), // gitleaks:allow (#4551): secret-shaped refusal test input
       'x.yaml',
     );
     expect(r.ok).toBe(false);

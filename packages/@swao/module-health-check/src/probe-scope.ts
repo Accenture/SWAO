@@ -131,6 +131,8 @@ export const CHECK_APPLIES_TO: Readonly<Record<string, readonly SetupScope[]>> =
   run_status_warnings: ['application'],
   context_config_messages: ['application'],
   image_sidecar_warnings: ['application'],
+  // #4557 follow-up: pass catalogues feed the app assessment passes 03, 05, 08 and 21.
+  pass_catalog_override_warnings: ['application'],
   lzr_snapshot_warnings: ['lz-catalog'],
   lzr_coverage_info: ['lz-catalog'],
   lz_catalogue_provenance: ['lz-catalog'],

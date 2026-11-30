@@ -11,10 +11,49 @@ Naming convention:
     pass-19-db-drivers.yaml       ->  Database Migration (Pass 19)
 
 Files in this folder are loaded by the SWAO engine and **merged** with
-the built-in catalogues in `controls/`. Workspace-level entries
-(placed in `wsp/inputs/pass-catalogs/`) take precedence over built-in
-entries on ID collision, allowing per-engagement overrides without
-modifying shared source.
+the built-in catalogues in `controls/`. Workspace entries (placed in an
+override folder, see below) take precedence over built-in entries on ID
+collision, allowing per-engagement overrides without modifying shared source.
+
+In a workspace, put only the entries you want to override into a file with
+the same name in an override folder; `swao init` seeds only this README and
+`_template.yaml` into the workspace-root folder. There are two override
+folders, merged in the same order as `.swao.yml` (#4557):
+
+| Folder | Applies to |
+|---|---|
+| `<workspace>/wsp/inputs/pass-catalogs/` | every app of the workspace |
+| `<workspace>/apps/<id>/wsp/inputs/pass-catalogs/` | that app only; wins over the workspace-root entry with the same `id` |
+
+The bundled catalogue is loaded first, then the workspace-root file, then the
+app file; a later layer replaces an entry with the same `id` and keeps all
+other entries. When the workspace root is itself the assessed folder
+(single-app layout), the one folder is read once.
+
+A file in either folder that is an unchanged copy of a released bundled
+catalogue (an older `swao init` copied them all) is ignored with a warning,
+so product fixes reach existing workspaces (#4557).
+
+The same rule applies per entry. In a copy you have edited, each entry whose
+content equals the current or an earlier bundled version of the same `id` is
+an unchanged seed entry: it is ignored and the bundled entry applies, so
+product fixes to the entries you did not touch still reach you. Only the
+entries you changed, and entries with an `id` the bundle never had, win. The
+comparison parses the YAML, so key order, quoting, comments and indentation do
+not count; values and the order of list items do. The loader prints one
+warning per file with the number of ignored entries. To keep an older bundled
+version of an entry on purpose, change at least one value in it; a verbatim
+copy of any released version is ignored.
+
+`swao health-check` lists the override folders it finds with, per file, the
+number of operator edits and of ignored seed entries, and warns about an
+ignored unchanged copy, about a file that holds ignored seed entries, and
+about an edited entry that replaces a bundled entry whose content has since
+changed (a product fix to that entry is then hidden until you update or
+remove the override).
+The known bundled versions of each file and of each entry are listed in
+`_seed-hashes.json` (blocks `files` and `entries`); regenerate it with
+`node scripts/pass-catalogs/gen-seed-hashes.mjs` after editing a catalogue.
 
 ## Open-source -- extend and contribute back
 
@@ -123,7 +162,7 @@ documented in `docs/adr/0063-pass-support-catalogue-two-tier-architecture.md`.
 
 ## Verification
 
-    swao doctor          # probe 12/14 validates pass-catalogue loading
+    swao health-check      # lists the override folders, operator edits, ignored copies and entries, shadowed changed entries
     swao assess --dry-run  # prints which catalogue entries were matched
 
 Documentation: https://accenture.github.io/SWAO/en/

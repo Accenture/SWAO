@@ -102,6 +102,8 @@ export {
   SwaoYmlAssessmentSchema,
   SwaoYmlTestCodeSchema,
   SwaoYmlCodeHealthSchema,
+  REMOVED_ASSESSMENT_KEYS, // #4568
+  removedAssessmentKeyWarnings, // #4568
   SwaoYmlPublicationSchema,
   SwaoYmlLlmAssessmentSchema,
   SwaoYmlLlmAssessmentLegSchema,
@@ -153,8 +155,15 @@ export {
   resolveLzTargets,
   setLzTargetsInSwaoYml,
   stripCommentedLzTargetsTemplate,
+  // #4564: the user-selected primary landing zone.
+  normaliseLzTargetId,
+  readLzPrimaryKey,
+  lzPrimaryInTargets,
+  resolveLzPrimary,
+  lzPrimaryMatchesTarget,
+  lzPrimarySpineId,
 } from './lz-targets.js';
-export type { LzTargetSpec, LzTargetSource, ResolvedLzTargets, ResolveLzTargetsInput } from './lz-targets.js';
+export type { LzTargetSpec, LzTargetSource, ResolvedLzTargets, ResolveLzTargetsInput, ResolvedLzPrimary } from './lz-targets.js';
 // PII redaction (#0591): relocated from @swao/swao so the app-assessment
 // module's `normalize` command can redact without importing from @swao/swao.
 // redact-pre-llm holds process-global state (allowlist, person-name opt-in);
@@ -392,6 +401,7 @@ export { logApp, logPortfolio, logPortfolioAt, setWorkspaceRoot, resolveWorkspac
 export type { LogLevel, LogScope, LogEntry, PortfolioLogOpts, AppLogOpts } from './log.js';
 export { openWithDefaultApp, copyToClipboard } from './shell-actions.js';
 export { CredentialStore, credentialStore, credentialEnvVarName } from './credential-store.js';
+export { swaoConfigDirOverride, swaoVaultIdOverride, SWAO_CONFIG_DIR_ENV, SWAO_VAULT_ID_ENV } from './config-dir.js';
 export { writeFileAtomicSync, renameWithRetrySync, atomicTempPath, TRANSIENT_RENAME_CODES } from './atomic-write.js';
 export type { AtomicWriteOptions, RenameRetryOptions as AtomicRenameRetryOptions } from './atomic-write.js';
 // #3570: scoped landing-zone vault keys, legacy Pass 23 key migration, expiry check
@@ -1060,3 +1070,7 @@ export { formatCostTotal, unpricedCallsSuffix, costAllUnpriced, COST_NOT_MEASURE
 export type { CostTotalInput } from './llm-cost-total.js';
 export { providerDescription } from './provider-names.js';
 export { lzTokenRefreshHint, lzSessionExpiry, lzExpiredSessionLine, LZ_EXPIRED_SESSION_LINE_PREFIX } from './lz-credentials.js';
+
+// #4542: Host / Origin guard for local HTTP servers
+export { normaliseAuthority, buildHostAllowList, checkRequestOrigin } from './http-origin-guard.js';
+export type { OriginCheck } from './http-origin-guard.js';

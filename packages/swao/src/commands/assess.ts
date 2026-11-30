@@ -47,6 +47,7 @@ import type { PortfolioRunDeps, PortfolioResult } from '@swao/module-portfolio';
 // import { PlaywrightCrawlProvider } from '../crawl/playwright-driver.js';
 import { writeParityBaseline } from '../crawl/parity-baseline.js';
 import { findWorkspace, invalidLzTargetEntries, setWorkspaceRoot, lzCatalogueFitFileName } from '@swao/core';
+import { removedAssessmentKeyWarnings } from '@swao/core'; // #4568
 import { providerLabel } from '@swao/core';
 // Pass 10 (DYNAMIC) and Pass 23 (LZR) are dispatched directly (they take
 // orchestrator-supplied inputs beyond PassContext). The 12 uniform passes are
@@ -75,7 +76,7 @@ import { createRunLifecycle } from './run-lifecycle.js';
 import { assessChallengeOfferLines } from './assess-challenge-offer.js'; // #3427
 import { applyRunRetention } from './run-retention.js';
 import { frameworkSelection, frameworkSelectionLine, serviceBaselineAdded, serviceRunRegimes, SERVICE_BASELINE_FRAMEWORK } from './framework-selection.js';
-import { effectiveCatalogueTargets, resolveRunLzTargets, readWorkspaceAssessment, attributeLzTargets, configuredRunLzTargets } from './lz-target-config.js';
+import { effectiveCatalogueTargets, resolveRunLzTargets, readWorkspaceAssessment, attributeLzTargets, configuredRunLzTargets, writeLzPrimaryPointer } from './lz-target-config.js';
 import { lzLiveAppRequiredServices } from './lz-live-app-fit.js';
 import { resolveLzSource, resolveLzTargets, parseLzTargetList, seedLinkedCatalogueTargets, isLzCatalogueSeedSource, lzAppLinks, describeLzAppLinks, type LzCatalogueSeed, type LzAppLink, LZ_LIVE_LINK_CATALOGUE_NOTICE, LZ_LIVE_LINK_NO_TARGETS_NOTICE, LZ_LIVE_LINK_NO_LZ_FIT_NOTICE, SwaoYmlLandingZonesSchema, type LzSourceSelection, type SwaoYmlLzRegistration } from '@swao/core';
 import { RunContextSchema, lzTargetLabel, type RunContext, type WspResult } from '@swao/core';
@@ -97,7 +98,7 @@ import { beginSourceScopeRun, endSourceScopeRun, getSourceScope, listInputFiles,
 import { scopeTestCodeMode, applyTestCodeMarker } from '@swao/core'; // #3403
 import { readRunCodeHealthSetting, readRunTestCodeSetting, testCodeFilesAssessed } from './assess-test-code.js'; // #3403, #3487
 import { scrubRunDirectory } from '../util/report-scrub.js';
-import { writeMaskedLlmTrace } from '../util/llm-trace-writer.js';
+import { PassTraceCollector, writePassLlmTraces } from '../util/llm-trace-writer.js';
 import { buildAuthenticatedCloneUrl, diagnoseCloneFailure, type VcsTokenScheme } from '../providers/vcs/auth.js';
 import { buildCloneArgs, buildCloneEnv, runGitClone, redactVcsUrl, cloneTimeoutMsFromVcs } from '../providers/vcs/clone.js';
 import { logApp, logPortfolio } from '@swao/core';
@@ -1013,6 +1014,9 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
           swaoYml.assessment = { ...rest, regimes_active: runRegimes };
         }
         const assessmentCfg = swaoYml.assessment as Record<string, unknown> | undefined;
+        // #4568: assessment.egress.declared / assessment.vendor_sdk.declared were removed in favour
+        // of source evidence; a file that still carries them gets one warning per key and they are ignored.
+        for (const w of removedAssessmentKeyWarnings(assessmentCfg)) console.warn(`[warn] ${w}`);
         const requestedType = opts.type ?? (assessmentCfg?.['type'] as string | undefined);
         const assessRouter = new AssessmentTypeRouter();
         assessRouter.register(appAssessmentType);
@@ -1667,27 +1671,20 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
           // completed LZ catalog run (mirrors the app assessment findings.yaml pattern).
           try { writeFileSync(join(lzRunDir, 'findings.yaml'), dump({ findings: [] }), 'utf-8'); } catch { /* best-effort */ }
 
-          // #1505/#1510: Write primary LZ selection to a workspace-level pointer file.
-          // Never mutate a previous run's wsp.yaml -- each run's output files are immutable
-          // once written (#1510). The extractor reads latest-lz-primary.yaml as a fallback
-          // when spine.landing_zone.primary is null.
-          const firstBestTarget = lzTargetResults.find(
-            r => r.overall === 'READY' || r.overall === 'NEEDS_VERIFICATION',
-          );
-          if (firstBestTarget) {
-            const lzPrimaryRecord = {
-              landing_zone: {
-                primary: `${firstBestTarget.provider}/${firstBestTarget.region}`,
-                verdict: firstBestTarget.overall,
-              },
-              generated_by: `runs/${lzRunTs}`,
-              generated_at: lzAssessedAt,
-            };
-            try {
-              writeFileSync(join(lzWspDir, 'latest-lz-primary.yaml'), dump(lzPrimaryRecord), 'utf-8');
-            } catch (err) {
-              console.warn(`[warn] LZ: could not write latest-lz-primary.yaml: ${err instanceof Error ? err.message : String(err)}`);
-            }
+          // #1505/#1510: the primary LZ pointer file of the app (never a previous run's wsp.yaml;
+          // each run's output files are immutable once written, #1510).
+          // #4564 (owner decision 2026-11-28, Design 093 point 5): only the primary landing zone the
+          // user selected (assessment.landing_zone.primary) is recorded, with selected_by: user;
+          // SWAO no longer records the first READY or NEEDS_VERIFICATION target as the primary.
+          let lzPrimaryOutcome: ReturnType<typeof writeLzPrimaryPointer> | undefined;
+          try {
+            lzPrimaryOutcome = writeLzPrimaryPointer({
+              wspDir: lzWspDir, runRef: `runs/${lzRunTs}`, assessedAt: lzAssessedAt,
+              appAssessment: assessmentCfg, workspaceAssessment: readWorkspaceAssessment(workspaceRoot),
+              results: lzTargetResults, resolved: [...lzTargetConfig.resolved, ...lzTargetAttr.resolved],
+            });
+          } catch (err) {
+            console.warn(`[warn] LZ: could not write latest-lz-primary.yaml: ${err instanceof Error ? err.message : String(err)}`);
           }
 
           // #3440: one write attempt; a failure logs
@@ -1706,7 +1703,12 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
             for (const r of lzTargetResults) {
               console.log(`  ${`${r.provider}/${r.region}`.padEnd(32)} ${r.overall.padEnd(10)} ${r.signals}`);
             }
-            console.log(`\n  Overall: ${lzOverallVerdict}  (${lzTargetResults.length} CSP/region target(s) assessed)`);
+            // #4564: name the user's primary; without one, say that this is the worst target, not the app's verdict
+            if (lzPrimaryOutcome?.kind === 'written') {
+              console.log(`\n  Primary landing zone (selected in .swao.yml): ${lzPrimaryOutcome.primary} ${lzPrimaryOutcome.verdict}  (${lzTargetResults.length} CSP/region target(s) assessed)`);
+            } else {
+              console.log(`\n  No primary landing zone selected (assessment.landing_zone.primary). Worst verdict of the ${lzTargetResults.length} target(s): ${lzOverallVerdict}`);
+            }
           }
           // #4506: the verdicts of the run for the Done screen (single and multi target).
           for (const r of lzTargetResults) lzMark(formatLzTargetVerdict(`${r.provider}/${r.region}`, r.overall, r.signals));
@@ -2502,6 +2504,10 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
           testCode: scopeTestCodeMode(testCodeSetting.mode),
           extraTestPatterns: testCodeSetting.extraPatterns,
           keepPatterns: testCodeSetting.keepPatterns,
+          // #4541: source.exclude of the app file
+          excludePatterns: Array.isArray((swaoYml.source as Record<string, unknown> | undefined)?.['exclude'])
+            ? ((swaoYml.source as Record<string, unknown>)['exclude'] as unknown[]).filter((x): x is string => typeof x === 'string' && x.length > 0)
+            : undefined,
         });
 
         // #2959: pre-compute CTX prompt budget from active connector's context window.
@@ -2889,10 +2895,13 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
               ? new LlmCacheLayer(rawLlm, workspaceAppDir, 30, opts.cassette, FIXTURE_CASSETTES_DIR)
               : null;
           const baseLlm = cacheLayer ?? rawLlm;
-          const trackingLlm = baseLlm ? new UsageTrackingLlmProvider(baseLlm) : undefined;
-          // #1709: points to whichever tracking wrapper produced the final result.
-          // Updated to secondaryTracking when the secondary failover path is taken.
-          let resultTracking: UsageTrackingLlmProvider | undefined = trackingLlm;
+          // #4562: records every call of the pass (cache hits and RETRY batches
+          // included), not only the first; sits under the usage tracker.
+          const traceCollector = baseLlm ? new PassTraceCollector(baseLlm) : undefined;
+          const trackingLlm = traceCollector ? new UsageTrackingLlmProvider(traceCollector) : undefined;
+          // #1709: points to whichever trace collector produced the final result.
+          // Updated to the secondary collector when the secondary failover path is taken.
+          let resultTraces: PassTraceCollector | undefined = traceCollector;
           // #1421 (design 092 s3.1): in leg mode (child process spawned by the
           // LLM Assessment orchestrator) every call streams a CallRecord to
           // the sink named by SWAO_LLM_ASSESSMENT_RECORD. Null outside legs.
@@ -2986,12 +2995,13 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
                     },
                   });
                   console.warn(`[warn] Primary LLM connectivity failure on pass ${passKey}; trying secondary connector (${llmSecondaryConfig.connector ?? llmSecondaryConfig.type})`);
-                  const secondaryTracking = new UsageTrackingLlmProvider(secondaryRaw);
+                  const secondaryTraces = new PassTraceCollector(secondaryRaw); // #4562
+                  const secondaryTracking = new UsageTrackingLlmProvider(secondaryTraces);
                   const secondaryCtx: PassContext = { ...ctx, llm: secondaryTracking };
                   result = await passDef.runner(secondaryCtx);
                   const secUsage = secondaryTracking.snapshot();
                   if (secUsage) totalLlmUsage = mergeUsage(totalLlmUsage, secUsage);
-                  resultTracking = secondaryTracking;
+                  resultTraces = secondaryTraces;
                   console.log(`[ok]  Pass ${passKey} recovered via secondary LLM connector`);
                 } catch (_secondaryErr) {
                   // Secondary also failed -- degrade gracefully (original #0716 path).
@@ -3199,27 +3209,23 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
           writeFileSync(outFile, dump(result, { lineWidth: 120 }), 'utf-8');
           if (servicePlan) servicePassStatuses[passKey] = result.pass.status;
 
-          // #1709: write LLM prompt trace (post-redaction prompt + response) for
-          // each LLM-driven pass. First call wins for looping sites (pass 11, 12).
-          if (passDef.llmPassName !== null && rawLlm) {
-            const firstTrace = resultTracking?.getFirstTrace();
-            if (firstTrace) {
-              const traceOutDir = legTracesDir
-                ? join(legTracesDir, 'traces')
-                : join(runDir, 'llm-traces');
-              // #3447: masked at write time (prompt + response); leg traces
-              // sit outside the run dir and are never reached by the sweep.
-              writeMaskedLlmTrace(traceOutDir, {
-                pass: `${passDef.num}-${passKey}`,
-                callIndex: 1,
-                leg: process.env['SWAO_LLM_ASSESSMENT_LEG_ID'] ?? undefined,
-                model: rawLlm.model,
-                connector: rawLlm.name,
-                scrubbedPrompt: firstTrace.scrubbedPrompt,
-                response: firstTrace.response,
-                responseTokens: trackingLlm?.snapshot().output_tokens,
-              });
-            }
+          // #1709: write LLM prompt traces (post-redaction prompt + response) for
+          // each LLM-driven pass. #4562: one file per call (<pass>-call-<n>.json,
+          // n in send order), cache hits marked `cached: true`, the RETRY batches
+          // of Pass 11 included, capped at MAX_LLM_TRACES_PER_PASS.
+          if (passDef.llmPassName !== null && rawLlm && resultTraces) {
+            const traceOutDir = legTracesDir
+              ? join(legTracesDir, 'traces')
+              : join(runDir, 'llm-traces');
+            // #3447: masked at write time (prompt + response) by
+            // writeMaskedLlmTrace; leg traces sit outside the run dir and are
+            // never reached by the sweep.
+            writePassLlmTraces(traceOutDir, resultTraces, {
+              pass: `${passDef.num}-${passKey}`,
+              leg: process.env['SWAO_LLM_ASSESSMENT_LEG_ID'] ?? undefined,
+              model: rawLlm.model,
+              connector: rawLlm.name,
+            });
           }
 
           // #3419: the default secret scan also feeds --malware-fail-on-detection (MAL-03).
@@ -3290,6 +3296,8 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
             tokens_out: passUsage?.output_tokens,
             cost_usd: passUsage?.cost_usd,
             llm_calls: passUsage?.call_count,
+            // #4554: cached answers reported apart from provider calls
+            ...(passUsage?.cache_hits ? { llm_cache_hits: passUsage.cache_hits } : {}),
             iter,
           });
           totalSignals += result.signals.length;

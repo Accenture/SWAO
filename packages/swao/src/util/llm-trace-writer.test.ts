@@ -24,8 +24,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { UsageTrackingLlmProvider } from '@swao/module-llm-providers';
-import type { LlmProvider, LlmTrace } from '@swao/module-llm-providers';
-import { buildMaskedLlmTrace, writeMaskedLlmTrace } from './llm-trace-writer.js';
+import type { LlmCompletion, LlmProvider, LlmTrace } from '@swao/module-llm-providers';
+import { buildMaskedLlmTrace, MAX_LLM_TRACES_PER_PASS, PassTraceCollector, writeMaskedLlmTrace, writePassLlmTraces } from './llm-trace-writer.js';
 
 const PLANTED = 'Zx9-fake-Pw42'; // gitleaks:allow (synthetic #3447 fixture)
 const PLANTED_TOKEN = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'; // gitleaks:allow (synthetic)
@@ -122,10 +122,128 @@ describe('writeMaskedLlmTrace (#3447)', () => {
 });
 
 // #3447: assess.ts must write traces only through the masking writer.
-describe('assess.ts trace call site (#3447)', () => {
-  it('writes llm-traces through writeMaskedLlmTrace, never a raw writeFileSync of the trace', () => {
+// #4562: the call site writes every call through writePassLlmTraces, which
+// delegates each file to writeMaskedLlmTrace.
+describe('assess.ts trace call site (#3447, #4562)', () => {
+  it('writes llm-traces through the masking writer, never a raw writeFileSync of the trace', () => {
     const src = readFileSync(join(fileURLToPath(new URL('.', import.meta.url)), '..', 'commands', 'assess.ts'), 'utf-8');
-    expect(src).toContain('writeMaskedLlmTrace(traceOutDir,');
+    expect(src).toContain('writePassLlmTraces(traceOutDir,');
     expect(src).not.toMatch(/writeFileSync\([^)]*traceOutDir/);
+    // #4562: the collector sits under the usage tracker on both the primary and the secondary path.
+    expect(src).toContain('new UsageTrackingLlmProvider(traceCollector)');
+    expect(src).toContain('new UsageTrackingLlmProvider(secondaryTraces)');
+    expect(src).not.toContain('callIndex: 1,');
+  });
+});
+
+// #4562: every call of a pass is traced, not only the first one.
+/** Driver double: echoes a scrubbed prompt in its trace, like a real driver after scrubForEgress. */
+class TracingProvider implements LlmProvider {
+  readonly name = 'stub' as const;
+  readonly model = 'multi';
+  async complete(prompt: string): Promise<string> {
+    return (await this.completeDetailed(prompt)).text;
+  }
+  async completeDetailed(prompt: string): Promise<LlmCompletion> {
+    // Calls finish in reverse send order to exercise the send-sequence numbering (#3284).
+    const n = Number(/#(\d+)/.exec(prompt)?.[1] ?? 0);
+    await new Promise((r) => setTimeout(r, Math.max(0, 20 - n * 4)));
+    const text = `{"answer":${n}}`;
+    return { text, usage: { input_tokens: 10, output_tokens: 3 + n, cost_usd: 0 }, trace: { scrubbedPrompt: `scrubbed ${prompt}`, response: text } };
+  }
+}
+
+/** Cache double: answers every prompt as a cache hit (no driver trace), like LlmCacheLayer. */
+class CacheHitProvider implements LlmProvider {
+  readonly name = 'stub' as const;
+  readonly model = 'cache';
+  async complete(prompt: string): Promise<string> {
+    return (await this.completeDetailed(prompt)).text;
+  }
+  async completeDetailed(_prompt: string): Promise<LlmCompletion> {
+    return { text: '{"cached":"answer"}', usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 }, cached: true };
+  }
+}
+
+type TraceJson = { call_index: number; prompt: { content: string }; response: { content: string; tokens?: number }; cached?: boolean; untraced_calls?: number };
+const readTrace = (f: string): TraceJson => JSON.parse(readFileSync(f, 'utf-8')) as TraceJson;
+const META = { pass: '11-comp', model: 'multi', connector: 'stub' };
+
+describe('PassTraceCollector + writePassLlmTraces (#4562)', () => {
+  let root: string | undefined;
+  afterEach(() => { if (root) rmSync(root, { recursive: true, force: true }); root = undefined; });
+
+  it('writes one file per call, numbered in send order, including the RETRY call', async () => {
+    root = mkdtempSync(join(tmpdir(), 'swao-trace-'));
+    const collector = new PassTraceCollector(new TracingProvider());
+    const tracker = new UsageTrackingLlmProvider(collector);
+    await Promise.all([
+      tracker.complete('COMPLIANCE batch #1'),
+      tracker.complete('COMPLIANCE batch #2'),
+      tracker.complete('COMPLIANCE batch #3'),
+    ]);
+    await tracker.complete('COMPLIANCE\nRETRY: an earlier answer had no entry for these controls. #4');
+
+    const files = writePassLlmTraces(join(root, 'llm-traces'), collector, META);
+    expect(files.map((f) => f.split(/[\\/]/).pop())).toEqual([
+      '11-comp-call-1.json', '11-comp-call-2.json', '11-comp-call-3.json', '11-comp-call-4.json',
+    ]);
+    const traces = files.map(readTrace);
+    expect(traces.map((t) => t.call_index)).toEqual([1, 2, 3, 4]);
+    expect(traces[0]!.prompt.content).toBe('scrubbed COMPLIANCE batch #1');
+    expect(traces[3]!.prompt.content).toContain('RETRY:');
+    // Per-call output tokens, not the pass total.
+    expect(traces.map((t) => t.response.tokens)).toEqual([4, 5, 6, 7]);
+    // A provider call keeps the pre-#4562 format: no cached / untraced_calls keys.
+    expect('cached' in traces[0]!).toBe(false);
+    expect('untraced_calls' in traces[3]!).toBe(false);
+    expect(tracker.snapshot().call_count).toBe(4);
+  });
+
+  it('traces cache hits with cached: true, a redacted prompt and no provider call counted (#4554)', async () => {
+    root = mkdtempSync(join(tmpdir(), 'swao-trace-'));
+    const collector = new PassTraceCollector(new CacheHitProvider());
+    const tracker = new UsageTrackingLlmProvider(collector);
+    // The cache sits in front of the driver's egress scrub: the prompt is pre-redaction.
+    await tracker.complete(`classify; contact ops@example.com; db password = "${PLANTED}"; token ${PLANTED_TOKEN}`);
+    await tracker.complete('classify the second batch');
+
+    const files = writePassLlmTraces(join(root, 'llm-traces'), collector, META);
+    expect(files).toHaveLength(2);
+    const raw = readFileSync(files[0]!, 'utf-8');
+    expect(raw).not.toContain('ops@example.com');
+    expect(raw).not.toContain(PLANTED);
+    expect(raw).not.toContain(PLANTED_TOKEN);
+    const t = readTrace(files[0]!);
+    expect(t.cached).toBe(true);
+    expect(t.prompt.content).toContain('classify');
+    expect(t.response.content).toBe('{"cached":"answer"}');
+    expect(t.response.tokens).toBeUndefined();
+    expect(tracker.snapshot().call_count).toBe(0);
+    expect(tracker.snapshot().cache_hits).toBe(2);
+  });
+
+  it('caps the files per pass and records the untraced calls in the last file', async () => {
+    root = mkdtempSync(join(tmpdir(), 'swao-trace-'));
+    expect(MAX_LLM_TRACES_PER_PASS).toBe(200);
+    const collector = new PassTraceCollector(new TracingProvider(), 3);
+    const tracker = new UsageTrackingLlmProvider(collector);
+    for (let i = 1; i <= 5; i++) await tracker.complete(`batch #${i}`);
+
+    const files = writePassLlmTraces(join(root, 'llm-traces'), collector, META);
+    expect(files).toHaveLength(3);
+    const traces = files.map(readTrace);
+    expect(traces[0]!.untraced_calls).toBeUndefined();
+    expect(traces[1]!.untraced_calls).toBeUndefined();
+    expect(traces[2]!.untraced_calls).toBe(2);
+    expect(traces[2]!.prompt.content).toBe('scrubbed batch #3');
+    expect(tracker.snapshot().call_count).toBe(5);
+  });
+
+  it('writes nothing for a pass without LLM calls and forwards vision only when the inner provider has it', () => {
+    const collector = new PassTraceCollector(new TracingProvider());
+    expect(collector.traces()).toEqual([]);
+    expect(collector.completeVision).toBeUndefined();
+    expect(new UsageTrackingLlmProvider(collector).completeVision).toBeUndefined();
   });
 });

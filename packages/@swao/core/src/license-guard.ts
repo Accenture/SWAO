@@ -13,6 +13,7 @@
 //
 // ================================================================
 
+import { swaoConfigDirOverride } from './config-dir.js';
 import { createHash, sign as edSign, verify as edVerify, createPrivateKey, createPublicKey } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, renameSync } from 'node:fs';
 import { homedir, hostname, platform, networkInterfaces } from 'node:os';
@@ -48,10 +49,14 @@ function resolveAppDataDir(): string {
   return join(process.env['XDG_CONFIG_HOME'] ?? join(homedir(), '.config'), 'swao');
 }
 
+// #4544: SWAO_CONFIG_DIR moves the state file and the licence into one directory (a
+// persisted volume in a container); unset, both keep their historic paths.
+const CONFIG_DIR_OVERRIDE = swaoConfigDirOverride();
+
 // Exported so tests can override paths without mocking node:os
 export const _paths = {
-  statePath: join(homedir(), '.swao-state.json'),
-  licensePath: join(resolveAppDataDir(), 'licence.json'),
+  statePath: CONFIG_DIR_OVERRIDE ? join(CONFIG_DIR_OVERRIDE, '.swao-state.json') : join(homedir(), '.swao-state.json'),
+  licensePath: join(CONFIG_DIR_OVERRIDE ?? resolveAppDataDir(), 'licence.json'),
   // Old per-user home path used before #2588; kept for one-time migration.
   // Exposed so tests can point it at a non-existent path to skip migration.
   legacyLicencePath: join(homedir(), '.swao-license.json'),

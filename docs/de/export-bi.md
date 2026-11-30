@@ -29,6 +29,18 @@ In Consultant und Enterprise sind zwei `.pbit`-Vorlagen in Ihrem Workspace unter
 ![Power-BI-Seite Risks mit Risikoregister, Risikowerten und Risikokategorien](../samples/06-powerbi-risks.png)
 *Die Seite Risks von `swao-report.pbit`: Risikoregister mit Eintrittswahrscheinlichkeit, Auswirkung und Maßnahme, nach Wert sortiert.*
 
+## Code Health je Lauf
+
+Das Sternschema enthält `fact_code_health_run.csv` (Bundle-Schema 1.6.0): eine Zeile je Lauf der App mit einem Code-Health-Ergebnis, der älteste zuerst, bis zum exportierten Lauf. Sie enthält den Gesamtwert, die vier Kennzahlen (Komplexität, Wartbarkeit, Duplikation, Konfigurationshygiene), Dateien, NLOC, fest codierte URLs und IPs, den Duplikationsanteil und einen `settings_hash`. Läufe mit unterschiedlichem `settings_hash` haben eine andere Dateimenge gemessen (Testcode-Regeln, `source.exclude`); ein Kennzahlsprung zwischen ihnen ist daher keine Codeänderung. Die Tabelle speist denselben Verlauf wie die Publikation ([Pass 26](/de/passes/26-quality)). Der Portfolio-Export enthält sie ebenfalls.
+
+```
+app_id,run_id,run_folder,run_date,overall,complexity,maintainability,
+duplication,configuration_hygiene,files,nloc,hardcoded_urls,hardcoded_ips,
+duplication_pct,settings_hash
+```
+
+Die mitgelieferten `.pbit`-Vorlagen laden diese Tabelle ab ihrer nächsten Aktualisierung; bis dahin fügen Sie sie in Power BI Desktop als CSV-Abfrage auf `fact_code_health_run.csv` hinzu, verknüpft mit `dim_app` über `app_id`.
+
 ## Portfolio-Export (Anwendungs- und Service-Apps)
 
 `swao service export` <Badge type="warning" text="Enterprise"/> schreibt das Portfolio-Sternschema (`wsp/star-schema/portfolio-*.json`, 9 Tabellen) und die Portfolio-Arbeitsmappe (`wsp/reports/swao-portfolio-YYYYMMDD.xlsx`, 14 Blätter) aus `wsp/portfolio-summary.json`. Seit der kombinierten Portfolio-Sicht ([Portfolio-Betrieb](/de/portfolio)) enthalten beide Anwendungs- und Service-Apps:
@@ -42,6 +54,9 @@ Ein reiner Service-Workspace erzeugt dieselben Tabellen und Blätter wie bisher,
 
 ```bash
 swao export --app meine-app --formats csv,ndjson,xlsx
+swao export --app meine-app --output D:/bi/meine-app   # Paket in einen Ordner Ihrer Wahl
 ```
+
+Standardmäßig landet das Paket in `apps/<id>/wsp/exports/<Zeitstempel>/`. Mit `--output <Ordner>` landet es in `<Ordner>` (wird bei Bedarf angelegt, darunter `star/`, `ndjson/` und `xlsx/`). In beiden Fällen aktualisiert SWAO `wsp/exports/latest/star/`, den Ordner, den die Power-BI-Vorlagen lesen; eine Vorlage lädt also immer den neuesten Export. CSV-Zellen enthalten keine Zeilenumbrüche (ein Umbruch im Text wird zu einem Leerzeichen); NDJSON und XLSX behalten sie.
 
 Siehe auch: [HTML veröffentlichen](/de/publish-html)

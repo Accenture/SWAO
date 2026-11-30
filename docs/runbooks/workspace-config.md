@@ -132,6 +132,8 @@ apps:
 
 Global exclusions (applying to all apps) are not currently supported. Use per-app exclusion blocks.
 
+To leave rule tables, vendored scanners or fixture apps out of every pass while the secret scan still reads them, set `source.exclude` in the app `.swao.yml`; see [Workspace Setup](/workspace-setup#excluding-files-from-the-assessment). No key lowers or raises an assessment result; a provider with a sovereign alternative in the same code is recognised from the source (#4568); see [Selectable providers](/workspace-setup#selectable-providers).
+
 ---
 
 ## MCP tool profile

@@ -132,6 +132,8 @@ apps:
 
 Globale Ausschlüsse (für alle Apps geltend) werden derzeit nicht unterstützt. Per-App-Ausschlussblocks verwenden.
 
+Um Regeltabellen, mitgelieferte Scanner oder Fixture-Anwendungen aus jedem Pass herauszunehmen, während der Secret-Scan sie weiterhin liest, setzen Sie `source.exclude` in der App-`.swao.yml`; siehe [Workspace-Setup](/de/workspace-setup#dateien-von-der-bewertung-ausschließen). Kein Schlüssel senkt oder erhöht ein Bewertungsergebnis; ein Anbieter mit souveräner Alternative im selben Code wird am Quellcode erkannt (#4568); siehe [Wählbare Anbieter](/de/workspace-setup#waehlbare-anbieter).
+
 ---
 
 ## MCP-Tool-Profil

@@ -36,7 +36,9 @@ import {
 import { checkReferenceCatalogues, formatRefCatalogueFindings, type RefCatalogueInput } from './reference-catalogue-quality.js';
 
 // #3302: legacy-indicators and vendor-sdk were reviewed on 2026-10-18.
-const TODAY = new Date('2026-10-18T12:00:00Z');
+// #4568: the sovereign-service entries added on 2026-11-28 (AI inference
+// alternatives) need a clock on or after that review date.
+const TODAY = new Date('2026-11-28T12:00:00Z');
 
 function shipped(): RefCatalogueInput[] {
   const pairs: Array<[string, (p?: string) => RefCatalogueInput['load']]> = [

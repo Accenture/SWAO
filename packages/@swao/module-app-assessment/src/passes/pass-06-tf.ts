@@ -13,7 +13,7 @@
 //
 // ================================================================
 
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { load } from 'js-yaml';
 import type { PassContext, PassResult } from '@swao/core';
@@ -84,6 +84,217 @@ export function findTerraformRoots(root: string, maxDepth = 6, cap = 10): string
   return topMost.slice(0, cap).map((d) => (d === '' ? root : join(root, ...d.split('/'))));
 }
 
+// ---------------------------------------------------------------------------
+// #4549: platform evidence for factors II, V, VII, VIII and XII
+// ---------------------------------------------------------------------------
+
+/**
+ * #4549: deployment and build evidence anywhere in the scanned source, not
+ * only Compose files and root-level k8s/ or helm/ folders. Every entry cites
+ * `file:line` (or the file for a whole-file fact such as Chart.yaml).
+ */
+export interface PlatformEvidence {
+  /** Dockerfile / Containerfile paths. */
+  dockerfiles: string[];
+  /** Dockerfile FROM base images (stage aliases, scratch and ARG references dropped). */
+  baseImages: Evidence[];
+  /** Dockerfile EXPOSE instructions. */
+  exposes: Evidence[];
+  /** A listen port read from the environment (code or Spring config). */
+  envPorts: Evidence[];
+  /** Helm Chart.yaml paths. */
+  charts: string[];
+  /** Kubernetes workload kinds that run long-lived replicas (Deployment, StatefulSet, ...). */
+  workloads: Evidence[];
+  /** Horizontal scaling: HPA, KEDA ScaledObject, replicas >= 2 or a templated replica count. */
+  scaling: Evidence[];
+  /** Other orchestrator manifests that do not show scale-out (DaemonSet, Job, CronJob). */
+  otherManifests: Evidence[];
+  /** Kubernetes Job / CronJob manifests (one-off and scheduled admin processes). */
+  adminJobs: Evidence[];
+  /** One-off admin commands (migrate / seed scripts, Django manage.py). */
+  adminCommands: Evidence[];
+  /** CI pipeline definitions. */
+  ciFiles: Evidence[];
+}
+
+const PLATFORM_MAX_DEPTH = 10;
+const PLATFORM_MAX_YAML_FILES = 400;
+const PLATFORM_MAX_CODE_FILES = 4000;
+const PLATFORM_MAX_BYTES = 512_000;
+const PLATFORM_MAX_ITEMS = 20;
+
+const DOCKERFILE_NAME_RE = /^(Dockerfile|Containerfile)([.-][\w.-]+)?$|\.(dockerfile|containerfile)$/i;
+const DOCKER_FROM_RE = /^[ \t]*FROM[ \t]+(?:--platform=\S+[ \t]+)?(\S+)(?:[ \t]+AS[ \t]+(\S+))?/gim;
+const DOCKER_EXPOSE_RE = /^[ \t]*EXPOSE[ \t]+([^\r\n#]+)/gim;
+const K8S_WORKLOAD_KIND_RE = /^[ \t]*kind:[ \t]*['"]?(Deployment|StatefulSet|ReplicaSet|Rollout|DaemonSet|Job|CronJob|HorizontalPodAutoscaler|ScaledObject)\b/gm;
+const K8S_REPLICAS_RE = /^[ \t]*(replicas|replicaCount|minReplicas|maxReplicas)[ \t]*:[ \t]*['"]?([^\r\n'"#]+)/gm;
+const ENV_PORT_CODE_RE = new RegExp([
+  String.raw`\bprocess\.env\.([A-Z_]*PORT)\b`,
+  String.raw`\bprocess\.env\[\s*['"]([A-Z_]*PORT)['"]\s*\]`,
+  String.raw`\bos\.(?:environ\.get|getenv)\(\s*['"]([A-Z_]*PORT)['"]`,
+  String.raw`\bos\.environ\[\s*['"]([A-Z_]*PORT)['"]\s*\]`,
+  String.raw`\bos\.Getenv\(\s*"([A-Z_]*PORT)"`,
+  String.raw`\bSystem\.getenv\(\s*"([A-Z_]*PORT)"`,
+  String.raw`\bEnvironment\.GetEnvironmentVariable\(\s*"([A-Z_]*PORT)"`,
+  String.raw`\b(?:std::)?env::var\(\s*"([A-Z_]*PORT)"`,
+].join('|'));
+const ENV_PORT_CODE_EXTS = ['.ts', '.js', '.mjs', '.cjs', '.py', '.go', '.java', '.kt', '.cs', '.rs'];
+const SPRING_PORT_RE = /^[ \t]*(?:server\.)?port[ \t]*[:=][ \t]*['"]?\$\{([A-Z_]*PORT)\b/im;
+const SPRING_FILE_RE = /^(application|bootstrap)([-.][\w.-]+)?\.(ya?ml|properties)$/i;
+const ADMIN_SCRIPT_RE = /^(db:)?(migrate|migration|migrations|seed)(:[\w:-]+)?$/i;
+const CI_ROOT_FILES = [
+  '.gitlab-ci.yml', 'azure-pipelines.yml', 'Jenkinsfile', 'bitbucket-pipelines.yml',
+  '.drone.yml', '.woodpecker.yml', 'cloudbuild.yaml', join('.circleci', 'config.yml'),
+];
+const CI_IMAGE_BUILD_RE = /docker[ \t]+build|docker\/build-push-action|buildah|kaniko|podman[ \t]+build|\bjib\b|buildpacks|pack[ \t]+build/i;
+
+function lineAt(content: string, index: number): number {
+  let line = 1;
+  for (let i = 0; i < index && i < content.length; i++) if (content.charCodeAt(i) === 10) line++;
+  return line;
+}
+
+function readCapped(abs: string, sizeBytes: number): string | null {
+  if (sizeBytes > PLATFORM_MAX_BYTES) return null;
+  try { return readFileSync(abs, 'utf-8'); } catch { return null; }
+}
+
+function pushCapped(list: Evidence[], e: Evidence): void {
+  if (list.length < PLATFORM_MAX_ITEMS) list.push(e);
+}
+
+/**
+ * #4549: true when an image reference resolves to public Docker Hub (no
+ * registry host, or docker.io). Same meaning as the Compose check of TF-02.
+ */
+export function isDockerHubImage(ref: string): boolean {
+  const first = ref.split('/')[0] ?? '';
+  const hasRegistry = ref.includes('/') && (first.includes('.') || first.includes(':') || first === 'localhost');
+  if (!hasRegistry) return true;
+  return /^(docker\.io|index\.docker\.io|registry-1\.docker\.io|hub\.docker\.com)$/i.test(first);
+}
+
+/** #4549: collect the platform evidence of one source tree (see PlatformEvidence). */
+export function collectPlatformEvidence(sourcePath: string): PlatformEvidence {
+  const ev: PlatformEvidence = {
+    dockerfiles: [], baseImages: [], exposes: [], envPorts: [], charts: [], workloads: [], scaling: [],
+    otherManifests: [], adminJobs: [], adminCommands: [], ciFiles: [],
+  };
+  if (!existsSync(sourcePath)) return ev;
+  const all = listSourceFiles(sourcePath, { purpose: 'config', maxDepth: PLATFORM_MAX_DEPTH, includeHidden: true })
+    .filter((f) => !f.isTest);
+
+  // --- Dockerfiles: base images (Factor II), EXPOSE (Factor VII) ---
+  for (const f of all) {
+    if (!DOCKERFILE_NAME_RE.test(f.name) || f.ext === '.md' || f.ext === '.txt') continue;
+    const content = readCapped(f.abs, f.sizeBytes);
+    if (content === null) continue;
+    ev.dockerfiles.push(f.rel);
+    const stages = new Set<string>();
+    for (const m of content.matchAll(DOCKER_FROM_RE)) {
+      const image = m[1] ?? '';
+      if (m[2]) stages.add(m[2].toLowerCase());
+      if (image.includes('$') || image.toLowerCase() === 'scratch' || stages.has(image.toLowerCase())) continue;
+      pushCapped(ev.baseImages, { file: `${f.rel}:${lineAt(content, m.index ?? 0)}`, detail: image });
+    }
+    for (const m of content.matchAll(DOCKER_EXPOSE_RE)) {
+      pushCapped(ev.exposes, { file: `${f.rel}:${lineAt(content, m.index ?? 0)}`, detail: `EXPOSE ${(m[1] ?? '').trim()}` });
+    }
+  }
+
+  // --- Helm charts and Kubernetes manifests (Factors VIII and XII) ---
+  for (const f of all) if (f.name === 'Chart.yaml' || f.name === 'Chart.yml') ev.charts.push(f.rel);
+  const yamlFiles = all.filter((f) => (f.ext === '.yaml' || f.ext === '.yml') && !SPRING_FILE_RE.test(f.name))
+    .slice(0, PLATFORM_MAX_YAML_FILES);
+  for (const f of yamlFiles) {
+    const content = readCapped(f.abs, f.sizeBytes);
+    if (content === null) continue;
+    for (const m of content.matchAll(K8S_WORKLOAD_KIND_RE)) {
+      const kind = m[1] ?? '';
+      const e: Evidence = { file: `${f.rel}:${lineAt(content, m.index ?? 0)}`, detail: `Kubernetes ${kind}` };
+      if (kind === 'HorizontalPodAutoscaler' || kind === 'ScaledObject') pushCapped(ev.scaling, e);
+      else if (kind === 'Job' || kind === 'CronJob') { pushCapped(ev.adminJobs, e); pushCapped(ev.otherManifests, e); }
+      else if (kind === 'DaemonSet') pushCapped(ev.otherManifests, e);
+      else pushCapped(ev.workloads, e);
+    }
+    for (const m of content.matchAll(K8S_REPLICAS_RE)) {
+      const value = (m[2] ?? '').trim();
+      const n = Number(value);
+      const templated = value.includes('{{');
+      if (!templated && !(Number.isFinite(n) && n >= 2)) continue;
+      pushCapped(ev.scaling, { file: `${f.rel}:${lineAt(content, m.index ?? 0)}`, detail: `${m[1]}: ${value}` });
+    }
+  }
+
+  // --- Listen port from the environment (Factor VII) ---
+  for (const f of all) {
+    if (ev.envPorts.length >= 5) break;
+    if (!SPRING_FILE_RE.test(f.name)) continue;
+    const content = readCapped(f.abs, f.sizeBytes);
+    const m = content !== null ? SPRING_PORT_RE.exec(content) : null;
+    if (m && content !== null) ev.envPorts.push({ file: `${f.rel}:${lineAt(content, m.index)}`, detail: `server port from \${${m[1]}}` });
+  }
+  if (ev.envPorts.length < 5) {
+    const codeFiles = listSourceFiles(sourcePath, { purpose: 'code', maxDepth: PLATFORM_MAX_DEPTH, extensions: ENV_PORT_CODE_EXTS, maxFiles: PLATFORM_MAX_CODE_FILES })
+      .filter((f) => !f.isTest && !f.isGenerated);
+    for (const f of codeFiles) {
+      if (ev.envPorts.length >= 5) break;
+      const content = readCapped(f.abs, f.sizeBytes);
+      const m = content !== null ? ENV_PORT_CODE_RE.exec(content) : null;
+      if (!m || content === null) continue;
+      const name = m.slice(1).find((g) => g !== undefined) ?? 'PORT';
+      ev.envPorts.push({ file: `${f.rel}:${lineAt(content, m.index)}`, detail: `listen port read from ${name}` });
+    }
+  }
+
+  // --- One-off admin commands (Factor XII) ---
+  for (const f of all) {
+    if (f.depth > 2) continue;
+    if (f.name === 'manage.py') {
+      pushCapped(ev.adminCommands, { file: `${f.rel}:1`, detail: 'Django manage.py admin commands' });
+    } else if (f.name === 'package.json') {
+      const content = readCapped(f.abs, f.sizeBytes);
+      if (content === null) continue;
+      let scripts: Record<string, unknown> = {};
+      try { scripts = ((JSON.parse(content) as { scripts?: Record<string, unknown> }).scripts) ?? {}; } catch { continue; }
+      for (const key of Object.keys(scripts)) {
+        if (!ADMIN_SCRIPT_RE.test(key)) continue;
+        const idx = content.indexOf(`"${key}"`);
+        pushCapped(ev.adminCommands, { file: `${f.rel}:${idx >= 0 ? lineAt(content, idx) : 1}`, detail: `npm script "${key}"` });
+      }
+    }
+  }
+
+  // --- CI pipeline definitions (Factor V) ---
+  // The source scope never walks dot-directories, so .github/workflows and
+  // .circleci are read directly at the source root.
+  const ciCandidates: string[] = [];
+  const workflowsDir = join(sourcePath, '.github', 'workflows');
+  if (existsSync(workflowsDir)) {
+    try {
+      for (const name of readdirSync(workflowsDir).sort()) {
+        if (/\.ya?ml$/i.test(name)) ciCandidates.push(join('.github', 'workflows', name));
+      }
+    } catch { /* unreadable folder: no CI evidence */ }
+  }
+  for (const rel of CI_ROOT_FILES) if (existsSync(join(sourcePath, rel))) ciCandidates.push(rel);
+  for (const rel of ciCandidates.slice(0, PLATFORM_MAX_ITEMS)) {
+    const relPosix = rel.replace(/\\/g, '/');
+    const content = readFileSync_safe(join(sourcePath, rel));
+    if (content === null) continue;
+    const m = CI_IMAGE_BUILD_RE.exec(content);
+    ev.ciFiles.push(m
+      ? { file: `${relPosix}:${lineAt(content, m.index)}`, detail: 'CI pipeline builds a container image' }
+      : { file: `${relPosix}:1`, detail: 'CI pipeline definition' });
+  }
+  return ev;
+}
+
+const evidenceFiles = (items: Evidence[], max = 10): string[] => [...new Set(items.map((e) => e.file))].slice(0, max);
+const evidenceText = (items: Evidence[], max = 5): string =>
+  items.slice(0, max).map((e) => `${e.detail} (${e.file})`).join('; ') + (items.length > max ? '; ...' : '');
+
 // #1501: read INV-01 assessment.language from a prior run pass file.
 function readInvLanguage(passesDir: string | undefined): string | null {
   if (!passesDir) return null;
@@ -123,7 +334,14 @@ export async function runTfPass(ctx: PassContext): Promise<PassResult> {
     /^docker-compose.*\.(ya?ml)$/.test(n) || /^compose.*\.(ya?ml)$/.test(n),
   );
   const composeContent = composePath ? readFileSync_safe(composePath) : null;
-  const hasK8s = existsSync(join(sourcePath, 'k8s')) || existsSync(join(sourcePath, 'helm'));
+  const rootK8sDir = existsSync(join(sourcePath, 'k8s')) ? 'k8s/' : existsSync(join(sourcePath, 'helm')) ? 'helm/' : null;
+  // #4549: Dockerfiles, Helm charts and Kubernetes manifests anywhere in the
+  // scanned source (examples/helm/<chart>, deploy/k8s/...), not only Compose
+  // files and root-level k8s/ or helm/ folders.
+  const platform = collectPlatformEvidence(sourcePath);
+  const nestedK8s = platform.charts.length > 0 || platform.workloads.length > 0
+    || platform.scaling.length > 0 || platform.otherManifests.length > 0;
+  const hasK8s = rootK8sDir !== null || nestedK8s;
 
   // --- TF-01: Factor III -- Config (env vars) ---
   // #3424: stack-aware. The legacy `.env.example` check stays the Node path
@@ -154,48 +372,102 @@ export async function runTfPass(ctx: PassContext): Promise<PassResult> {
     ? /docker\.io|hub\.docker\.com/.test(composeContent) ||
       /image:\s*(postgres|redis|node|nginx|ubuntu)/.test(composeContent)
     : false;
-  const factorIiStatus = !composeContent ? 'unknown' : hasPublicRegistry ? 'partial' : 'pass';
-  factorScores.push({
-    factor: 'II (Dependencies)',
-    status: factorIiStatus,
-    note: hasPublicRegistry ? 'Registry not sovereign; images from public docker.io' : undefined,
-  });
-
-  signals.push({
-    id: 'TF-02',
-    source: 'static_analysis',
-    category: 'infrastructure_platform',
-    severity: hasPublicRegistry ? 'medium' : composeContent ? 'positive' : 'low',
-    derivation: hasPublicRegistry
-      ? `Docker Compose references public docker.io images. For sovereign deployment, images must be mirrored to a sovereign container registry. Factor II partially satisfied.`
-      : composeContent
-        ? `Docker Compose found at ${composeRelPath}. No public registry references detected. Factor II satisfied.`
-        : `No Docker Compose found. Cannot assess Factor II (Dependencies).`,
-    evidence: composeRelPath ? [composeRelPath] : [],
-    confidence: composeContent ? 'high' : 'low',
-  });
+  if (composeContent) {
+    // Compose path unchanged (pre-#4549 wording and verdict).
+    factorScores.push({
+      factor: 'II (Dependencies)',
+      status: hasPublicRegistry ? 'partial' : 'pass',
+      note: hasPublicRegistry ? 'Registry not sovereign; images from public docker.io' : undefined,
+    });
+    signals.push({
+      id: 'TF-02',
+      source: 'static_analysis',
+      category: 'infrastructure_platform',
+      severity: hasPublicRegistry ? 'medium' : 'positive',
+      derivation: hasPublicRegistry
+        ? `Docker Compose references public docker.io images. For sovereign deployment, images must be mirrored to a sovereign container registry. Factor II partially satisfied.`
+        : `Docker Compose found at ${composeRelPath}. No public registry references detected. Factor II satisfied.`,
+      evidence: composeRelPath ? [composeRelPath] : [],
+      confidence: 'high',
+    });
+  } else if (platform.dockerfiles.length > 0) {
+    // #4549: a Dockerfile declares and isolates the dependencies in an image.
+    // Base images without a registry host (or from docker.io) come from public
+    // Docker Hub, the same partial verdict as the Compose check.
+    const publicBases = platform.baseImages.filter((e) => isDockerHubImage(e.detail));
+    const df = platform.dockerfiles.slice(0, 3).join(', ') + (platform.dockerfiles.length > 3 ? ', ...' : '');
+    factorScores.push({
+      factor: 'II (Dependencies)',
+      status: publicBases.length > 0 ? 'partial' : 'pass',
+      note: publicBases.length > 0 ? 'Registry not sovereign; images from public docker.io' : undefined,
+    });
+    signals.push({
+      id: 'TF-02',
+      source: 'static_analysis',
+      category: 'infrastructure_platform',
+      severity: publicBases.length > 0 ? 'medium' : 'positive',
+      derivation: publicBases.length > 0
+        ? `Dependencies are declared and isolated in container images (${df}), but base images come from public Docker Hub: ${evidenceText(publicBases)}. For sovereign deployment, images must be mirrored to a sovereign container registry. Factor II partially satisfied.`
+        : `Dependencies are declared and isolated in container images (${df})${platform.baseImages.length > 0 ? `; base images from a private registry: ${evidenceText(platform.baseImages)}` : ''}. No public registry references detected. Factor II satisfied.`,
+      evidence: publicBases.length > 0 ? evidenceFiles(publicBases) : platform.baseImages.length > 0 ? evidenceFiles(platform.baseImages) : platform.dockerfiles.slice(0, 10),
+      confidence: platform.baseImages.length > 0 ? 'high' : 'medium',
+    });
+  } else {
+    factorScores.push({ factor: 'II (Dependencies)', status: 'unknown', note: undefined });
+    signals.push({
+      id: 'TF-02',
+      source: 'static_analysis',
+      category: 'infrastructure_platform',
+      severity: 'low',
+      derivation: `No Docker Compose file, Dockerfile or Containerfile found. Cannot assess Factor II (Dependencies).`,
+      evidence: [],
+      confidence: 'low',
+    });
+  }
 
   // --- TF-03: Factor VIII -- Concurrency (K8s / horizontal scaling) ---
   const hasCompose = composeContent !== null;
-  const factorViiiStatus = hasK8s ? 'pass' : hasCompose ? 'fail' : 'unknown';
+  // #4549: scale-out evidence (HPA, KEDA, replicas >= 2, a templated replica
+  // count, or a Deployment / StatefulSet) or a root k8s/ / helm/ folder is a
+  // pass; a chart or orchestrator manifest that shows no scalable workload
+  // (only a Job, CronJob or DaemonSet) is partial.
+  const scaleOut = [...platform.scaling, ...platform.workloads];
+  const viiiPartial = hasK8s && rootK8sDir === null && scaleOut.length === 0;
+  const factorViiiStatus = viiiPartial ? 'partial' : hasK8s ? 'pass' : hasCompose ? 'fail' : 'unknown';
   factorScores.push({
     factor: 'VIII (Concurrency)',
     status: factorViiiStatus,
-    note: !hasK8s && hasCompose ? 'No orchestrator; DORA resilience gap' : undefined,
+    note: !hasK8s && hasCompose ? 'No orchestrator; DORA resilience gap'
+      : viiiPartial ? 'Orchestrator manifests without a scalable workload' : undefined,
   });
 
+  const k8sEvidence: Evidence[] = [
+    ...scaleOut,
+    ...platform.charts.map((c) => ({ file: c, detail: 'Helm chart' })),
+    ...platform.otherManifests,
+  ];
+  let tf03Derivation: string;
+  if (viiiPartial) {
+    tf03Derivation = `Orchestrator configuration found (${evidenceText(k8sEvidence)}) but no scalable workload: no Deployment, StatefulSet, HorizontalPodAutoscaler or replica count of 2 or more. Factor VIII partially satisfied.`;
+  } else if (hasK8s && scaleOut.length > 0) {
+    tf03Derivation = `Kubernetes manifests found: ${evidenceText(k8sEvidence)}. Horizontal scaling supported. Factor VIII satisfied.`;
+  } else if (hasK8s) {
+    tf03Derivation = `Kubernetes manifests found. Horizontal scaling supported. Factor VIII satisfied.`;
+  } else if (hasCompose) {
+    tf03Derivation = `Docker Compose at ${composeRelPath} with no replicas/scaling config. No Kubernetes manifests. Factor VIII not met. DORA operational resilience requires multi-instance deployment.`;
+  } else {
+    tf03Derivation = `No container orchestration config found. Cannot assess Factor VIII.`;
+  }
   signals.push({
     id: 'TF-03',
     source: 'static_analysis',
     category: 'infrastructure_platform',
-    severity: !hasK8s && hasCompose ? 'high' : 'informational',
-    derivation: hasK8s
-      ? `Kubernetes manifests found. Horizontal scaling supported. Factor VIII satisfied.`
-      : hasCompose
-        ? `Docker Compose at ${composeRelPath} with no replicas/scaling config. No Kubernetes manifests. Factor VIII not met. DORA operational resilience requires multi-instance deployment.`
-        : `No container orchestration config found. Cannot assess Factor VIII.`,
-    evidence: hasK8s ? ['k8s/'] : composeRelPath ? [composeRelPath] : [],
-    confidence: hasK8s || hasCompose ? 'high' : 'low',
+    severity: !hasK8s && hasCompose ? 'high' : viiiPartial ? 'low' : 'informational',
+    derivation: tf03Derivation,
+    evidence: hasK8s
+      ? (k8sEvidence.length > 0 ? evidenceFiles(k8sEvidence) : [rootK8sDir ?? 'k8s/'])
+      : composeRelPath ? [composeRelPath] : [],
+    confidence: viiiPartial ? 'medium' : hasK8s || hasCompose ? 'high' : 'low',
   });
 
   // --- TF-04: Factor XI -- Logs (structured logging) ---
@@ -362,6 +634,80 @@ export async function runTfPass(ctx: PassContext): Promise<PassResult> {
     derivation: tf05Derivation,
     evidence: tf05Evidence,
     confidence: tf05Confidence,
+  });
+
+  // #4549: factors VII, XII and V, appended after TF-05 so TF-01..TF-05 keep
+  // their meaning. Each is reported only on positive evidence (or, for V, a
+  // half of the build pipeline); no evidence is "unknown", never a fail,
+  // because absence in the scanned source is not proof of absence.
+
+  // --- TF-06: Factor VII -- Port binding ---
+  const portEvidence = [...platform.exposes, ...platform.envPorts];
+  const viiPass = portEvidence.length > 0;
+  factorScores.push({
+    factor: 'VII (Port binding)',
+    status: viiPass ? 'pass' : 'unknown',
+    note: viiPass ? undefined : 'Port binding not determinable',
+  });
+  signals.push({
+    id: 'TF-06',
+    source: 'static_analysis',
+    category: 'application',
+    severity: viiPass ? 'positive' : 'informational',
+    derivation: viiPass
+      ? `The service exports itself by binding to a port: ${evidenceText(portEvidence)}.${platform.envPorts.length > 0 ? ' The listen port comes from the environment.' : ''} Factor VII (Port binding) satisfied.`
+      : `No Dockerfile EXPOSE instruction and no listen port read from the environment found. Factor VII (Port binding) status unknown.`,
+    evidence: evidenceFiles(portEvidence),
+    confidence: viiPass ? (platform.exposes.length > 0 ? 'high' : 'medium') : 'low',
+  });
+
+  // --- TF-07: Factor XII -- Admin processes ---
+  const adminEvidence = [...platform.adminJobs, ...platform.adminCommands];
+  const xiiPass = adminEvidence.length > 0;
+  factorScores.push({
+    factor: 'XII (Admin processes)',
+    status: xiiPass ? 'pass' : 'unknown',
+    note: xiiPass ? undefined : 'Admin processes not determinable',
+  });
+  signals.push({
+    id: 'TF-07',
+    source: 'static_analysis',
+    category: 'application',
+    severity: xiiPass ? 'positive' : 'informational',
+    derivation: xiiPass
+      ? `One-off admin processes run as separate processes against the same release: ${evidenceText(adminEvidence)}. Factor XII (Admin processes) satisfied.`
+      : `No Kubernetes Job / CronJob manifest and no one-off admin command (migrate / seed script, manage.py) found. Factor XII (Admin processes) status unknown.`,
+    evidence: evidenceFiles(adminEvidence),
+    confidence: xiiPass ? (platform.adminJobs.length > 0 ? 'high' : 'medium') : 'low',
+  });
+
+  // --- TF-08: Factor V -- Build, release, run ---
+  const hasDockerfile = platform.dockerfiles.length > 0;
+  const hasCi = platform.ciFiles.length > 0;
+  const dockerEvidence: Evidence[] = platform.dockerfiles.map((d) => ({ file: `${d}:1`, detail: 'Dockerfile' }));
+  const vEvidence = [...dockerEvidence, ...platform.ciFiles];
+  const factorVStatus = hasDockerfile && hasCi ? 'pass' : hasDockerfile || hasCi ? 'partial' : 'unknown';
+  factorScores.push({
+    factor: 'V (Build, release, run)',
+    status: factorVStatus,
+    note: factorVStatus === 'partial'
+      ? (hasDockerfile ? 'No CI pipeline in the scanned source' : 'CI pipeline without a container build file')
+      : factorVStatus === 'unknown' ? 'Build pipeline not determinable' : undefined,
+  });
+  signals.push({
+    id: 'TF-08',
+    source: 'static_analysis',
+    category: 'application',
+    severity: factorVStatus === 'pass' ? 'positive' : factorVStatus === 'partial' ? 'low' : 'informational',
+    derivation: factorVStatus === 'pass'
+      ? `Build and run stages are separated: the image is defined in ${evidenceText(dockerEvidence, 3)} and a CI pipeline builds releases (${evidenceText(platform.ciFiles, 3)}). Factor V (Build, release, run) satisfied.`
+      : factorVStatus === 'partial'
+        ? hasDockerfile
+          ? `Container build defined (${evidenceText(dockerEvidence, 3)}) but no CI pipeline definition (.github/workflows, .gitlab-ci.yml, Jenkinsfile, azure-pipelines.yml, ...) in the scanned source; the CI may live outside it. Factor V (Build, release, run) partially satisfied.`
+          : `CI pipeline found (${evidenceText(platform.ciFiles, 3)}) but no Dockerfile or Containerfile defines an immutable build artefact in the scanned source. Factor V (Build, release, run) partially satisfied.`
+        : `No Dockerfile and no CI pipeline definition found. Factor V (Build, release, run) status unknown.`,
+    evidence: evidenceFiles(vEvidence),
+    confidence: factorVStatus === 'pass' ? 'high' : factorVStatus === 'partial' ? 'medium' : 'low',
   });
 
   // design 085 SS9, #1327: IaC security scanner stub.

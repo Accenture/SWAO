@@ -13,6 +13,7 @@
 //
 // ================================================================
 
+import { swaoConfigDirOverride, swaoVaultIdOverride } from './config-dir.js';
 import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { writeFileAtomicSync } from './atomic-write.js';
 import { join } from 'path';
@@ -25,7 +26,8 @@ import {
   createDecipheriv,
 } from 'crypto';
 
-const DEFAULT_CONFIG_DIR = join(homedir(), '.config', 'swao');
+// #4544: SWAO_CONFIG_DIR (shared with the licence state) overrides the vault directory.
+const DEFAULT_CONFIG_DIR = swaoConfigDirOverride() ?? join(homedir(), '.config', 'swao');
 const CREDENTIALS_FILE = '.swao-credentials.json';
 
 // EncryptedVault -- the on-disk format after migration from plaintext.
@@ -50,6 +52,9 @@ const KDF_R = 8;
 const KDF_P = 1;
 
 function machineInput(): string {
+  // #4545: a stable SWAO_VAULT_ID replaces user and host name (containers, changing pod names).
+  const vaultId = swaoVaultIdOverride();
+  if (vaultId) return `${vaultId}:swao-vault-v1`;
   // username@hostname deliberately avoids the license fingerprint inputs
   // (platform + firstRun). See src/license/license-guard.ts.
   try {
@@ -96,8 +101,10 @@ function decryptCredentials(vault: EncryptedVault): string {
     return decipher.update(data).toString('utf-8') + decipher.final('utf-8');
   } catch {
     throw new Error(
-      '[credential] Vault decryption failed. ' +
-      'The credential file may have been created on a different machine or the vault is corrupt.'
+      '[credential] Vault decryption failed. The vault key is derived from the user name and the host name ' +
+      '(or SWAO_VAULT_ID when set): it was probably written on another machine or container, under another user, ' +
+      'or with another SWAO_VAULT_ID, or the file is corrupt. Credentials can still come from SWAO_CREDENTIAL_<NAME> ' +
+      'environment variables; to start a new vault, move the file away and store the credentials again.'
     );
   }
 }
@@ -178,6 +185,18 @@ export class CredentialStore {
     return { data: parsed as Record<string, string> };
   }
 
+  /** #4545: load() for read paths: a vault that cannot be decrypted reads as empty (logged). */
+  private loadForRead(): { data: Record<string, string>; salt?: Buffer } {
+    try {
+      return this.load();
+    } catch (err) {
+      logPortfolio('error', 'credential.store.error', 'Credential vault unreadable; using SWAO_CREDENTIAL_* only', {
+        context: { error: 'decrypt_failed', vaultIdSet: swaoVaultIdOverride() !== undefined },
+      });
+      return { data: {} };
+    }
+  }
+
   private save(data: Record<string, string>, existingSalt?: Buffer): void {
     try {
       mkdirSync(this.configDir, { recursive: true });
@@ -211,12 +230,14 @@ export class CredentialStore {
     const envVal = process.env[envKey];
     if (envVal !== undefined) return envVal;
 
-    const { data } = this.load();
+    // #4545: an unreadable vault must not block credentials that come from the environment;
+    // reads degrade to 'not stored' with an error log, writes keep refusing (see set()).
+    const { data } = this.loadForRead();
     return data[name] ?? null;
   }
 
   async list(): Promise<string[]> {
-    const { data } = this.load();
+    const { data } = this.loadForRead();
     const fileKeys = Object.keys(data);
     const envKeys = Object.keys(process.env)
       .filter((k) => k.startsWith('SWAO_CREDENTIAL_'))

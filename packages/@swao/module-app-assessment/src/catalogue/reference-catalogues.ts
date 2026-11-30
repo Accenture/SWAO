@@ -249,6 +249,7 @@ export const SovereignServiceEntrySchema = z
       'eu_cdn_routing',
       'eu_proxy_available',
       'no_eu_equivalent',
+      'self_hosted', // #4568: open software the operator runs; no vendor operates the service
       'not_assessed',
     ]),
     verdict_confidence: VerdictConfidenceSchema,

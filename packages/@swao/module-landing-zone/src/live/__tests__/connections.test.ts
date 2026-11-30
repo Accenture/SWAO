@@ -16,6 +16,7 @@
 // #3589: Landing Zone Connections shared by CLI, TUI and health check:
 // `swao lz list`, `swao lz remove`, `swao lz connect --display` and
 // `--credentials-stdin`, and the empty landing_zones block round trip.
+// #4555: the session expiry in `swao lz list` and the --check-expiry preflight.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ import { load as yamlLoad } from 'js-yaml';
 import { CredentialStore } from '@swao/core';
 import { registerLiveLzDriver, unregisterLiveLzDriver } from '../registry.js';
 import { readLandingZones, removeRegistration, upsertScope } from '../session.js';
-import { describeLandingZones, formatLandingZones, legacyCredentialCounts, runLzRemove } from '../connections.js';
+import { describeLandingZones, formatLandingZones, formatRemaining, legacyCredentialCounts, parseDuration, runLzRemove } from '../connections.js';
 import { lzConnectAction, lzListAction, lzRemoveAction } from '../cli.js';
 import type { LzLiveCliDeps } from '../cli.js';
 import { makeFakeDriver, makeTransport, VERIFIED, REFUSED } from './fake-driver.js';
@@ -144,6 +145,92 @@ describe('swao lz list (#3589)', () => {
     const h = harness();
     expect(await lzListAction(h.deps())).toBe(0);
     expect(h.out[0]).toMatch(/no landing zones registered; add one with swao lz connect/);
+  });
+});
+
+describe('swao lz list: session expiry and --check-expiry preflight (#4555)', () => {
+  const NOW = new Date('2026-11-27T10:00:00Z');
+  const TWO_SCOPES = 'landing_zones:\n  - id: fake-prod\n    provider: fakecsp\n    scopes:\n      - id: platform\n        kind: platform\n        auth: aksk\n      - id: app-pay\n        kind: application\n        auth: aksk\n';
+
+  async function twoScopes(platformExpiry: string | null, appExpiry: string | null): Promise<Harness> {
+    registerLiveLzDriver(makeFakeDriver(VERIFIED));
+    const h = harness(TWO_SCOPES);
+    for (const [scope, expiry] of [['platform', platformExpiry], ['app-pay', appExpiry]] as const) {
+      await h.store.set(`lz:fake-prod:${scope}:access-key-id`, AK);
+      await h.store.set(`lz:fake-prod:${scope}:secret-access-key`, SK);
+      if (expiry !== null) await h.store.set(`lz:fake-prod:${scope}:expires-at`, expiry);
+    }
+    return h;
+  }
+
+  it('describeLandingZones carries expiresAt when the scope stores one, and only then', async () => {
+    const h = await twoScopes('2026-11-27T11:05:00Z', null);
+    const [platform, app] = (await describeLandingZones(h.ws, h.store, NOW))[0]!.scopes;
+    expect(platform).toMatchObject({ credentials: 'ok', expiresAt: '2026-11-27T11:05:00Z' });
+    expect(app).not.toHaveProperty('expiresAt');
+  });
+
+  it('an unreadable expiry is reported as expired without an expiresAt', async () => {
+    const h = await twoScopes('tomorrow', null);
+    const sc = (await describeLandingZones(h.ws, h.store, NOW))[0]!.scopes[0]!;
+    expect(sc.credentials).toBe('expired');
+    expect(sc).not.toHaveProperty('expiresAt');
+  });
+
+  it('lz list shows the remaining session time and an expired time', async () => {
+    const h = await twoScopes('2026-11-27T11:05:00Z', '2026-11-27T09:00:00Z');
+    expect(await lzListAction(h.deps(), {}, NOW)).toBe(0);
+    const text = h.out.join('\n');
+    expect(text).toContain('scope platform: platform, auth aksk; credentials stored (3 field(s)); session expires at 2026-11-27T11:05:00Z (in 1h 05m)');
+    expect(text).toContain('scope app-pay: application, auth aksk; token expired at 2026-11-27T09:00:00Z, refresh it before a run');
+    expect(text).not.toContain(SK);
+  });
+
+  it('--check-expiry passes (exit 0) when every stored session outlives the default window', async () => {
+    const h = await twoScopes('2026-11-27T11:05:00Z', null);
+    expect(await lzListAction(h.deps(), { checkExpiry: true }, NOW)).toBe(0);
+    expect(h.err).toEqual([]);
+    expect(h.out.join('\n')).toContain('expiry check passed: no stored session expires within 15m');
+  });
+
+  it('--min-valid 2h fails with exit 3 and names the scope that ends within the window', async () => {
+    const h = await twoScopes('2026-11-27T11:05:00Z', null);
+    expect(await lzListAction(h.deps(), { minValid: '2h' }, NOW)).toBe(3);
+    expect(h.err).toHaveLength(1);
+    expect(h.err[0]).toMatch(/^\[error\] expiry check: landing zone fake-prod scope platform expires at 2026-11-27T11:05:00Z \(in 1h 05m\), within 2h; refresh it before the run/);
+    expect(h.err.join('\n')).not.toContain(SK);
+  });
+
+  it('--check-expiry fails with exit 3 on an expired and on an unreadable expiry; a scope without one passes', async () => {
+    const h = await twoScopes('2026-11-27T09:00:00Z', null);
+    expect(await lzListAction(h.deps(), { checkExpiry: true }, NOW)).toBe(3);
+    expect(h.err.join('\n')).toMatch(/scope platform expired at 2026-11-27T09:00:00Z/);
+    expect(h.err.join('\n')).not.toMatch(/scope app-pay/);
+    const u = await twoScopes('not-a-time', null);
+    expect(await lzListAction(u.deps(), { checkExpiry: true }, NOW)).toBe(3);
+    expect(u.err.join('\n')).toMatch(/scope platform has an unreadable expiry/);
+  });
+
+  it('refuses a --min-valid that is not a duration (exit 1) before reading the vault', async () => {
+    const h = await twoScopes('2026-11-27T11:05:00Z', null);
+    expect(await lzListAction(h.deps(), { checkExpiry: true, minValid: 'soon' }, NOW)).toBe(1);
+    expect(h.err.join('\n')).toMatch(/--min-valid soon is not a duration/);
+    expect(h.out).toEqual([]);
+  });
+
+  it('parseDuration and formatRemaining', () => {
+    expect(parseDuration('2h')).toBe(7_200_000);
+    expect(parseDuration('30m')).toBe(1_800_000);
+    expect(parseDuration('1h30m')).toBe(5_400_000);
+    expect(parseDuration('90s')).toBe(90_000);
+    expect(parseDuration('1d')).toBe(86_400_000);
+    expect(parseDuration('2')).toBeUndefined();
+    expect(parseDuration('-1h')).toBeUndefined();
+    expect(formatRemaining(3_900_000)).toBe('1h 05m');
+    expect(formatRemaining(720_000)).toBe('12m');
+    expect(formatRemaining(40_000)).toBe('40s');
+    expect(formatRemaining(-5)).toBe('0s');
+    expect(formatRemaining(90_000_000)).toBe('1d 01h');
   });
 });
 

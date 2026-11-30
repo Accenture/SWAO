@@ -17,7 +17,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { load, dump } from 'js-yaml';
 import { computeMigrationScores } from '../scoring/migration-scores.js';
-import { resolveCatalogsDir, loadRegimeCatalogue, WspRiskImportOverlaySchema, WSP_SCHEMA_VERSION, isEvidenceNote, evidenceLookupKey, evidenceRefLookupKeys, evidenceCatalogueId, secretScanRefShape, trimPathSlashes } from '@swao/core';
+import { resolveCatalogsDir, loadRegimeCatalogue, WspRiskImportOverlaySchema, WSP_SCHEMA_VERSION, isEvidenceNote, evidenceLookupKey, evidenceRefLookupKeys, evidenceCatalogueId, secretScanRefShape, trimPathSlashes, resolveLzPrimary, lzPrimarySpineId, readRunStatus } from '@swao/core';
 
 // Derive a minimal wsp-plan.yaml (#0232) from the assessment's emitted
 // signals + the workspace's loaded regime catalogs.
@@ -149,6 +149,31 @@ function loadAppMeta(workspaceAppDir: string): AppMeta | null {
       business_criticality: yml.business_criticality,
     };
   } catch { return null; }
+}
+
+// #4564 (owner decision 2026-11-28, Design 093 point 5): wsp.yaml
+// landing_zone.primary carries the primary landing zone the user selected in
+// .swao.yml (assessment.landing_zone.primary, from the block that supplies the
+// targets), as provider/region; a geography the run resolved (run-status.json
+// resolved_targets) is written as its region. Null when none is selected: SWAO
+// never picks a primary itself.
+function assessmentBlockOf(ymlPath: string): Record<string, unknown> | undefined {
+  if (!existsSync(ymlPath)) return undefined;
+  try {
+    const yml = load(readFileSync(ymlPath, 'utf-8')) as Record<string, unknown> | null;
+    const a = yml?.['assessment'];
+    return a && typeof a === 'object' && !Array.isArray(a) ? (a as Record<string, unknown>) : undefined;
+  } catch { return undefined; }
+}
+export function loadUserLzPrimary(workspaceRoot: string, workspaceAppDir: string, runDir: string): string | null {
+  const configured = resolveLzPrimary({
+    appAssessment: assessmentBlockOf(join(workspaceAppDir, '.swao.yml')),
+    workspaceAssessment: assessmentBlockOf(join(workspaceRoot, '.swao.yml')),
+  });
+  if (!configured) return null;
+  let resolved: Array<{ requested: string; resolved: string }> = [];
+  try { resolved = readRunStatus(runDir)?.resolved_targets ?? []; } catch { /* no run status: as configured */ }
+  return lzPrimarySpineId(configured.primary, resolved) ?? null;
 }
 
 // Read Pass 11 (compliance_evaluation) output if it exists. The pass
@@ -953,7 +978,7 @@ export function derivePlanForRun(
         : {}),
     },
     landing_zone: {
-      primary: null,
+      primary: loadUserLzPrimary(workspaceRoot, workspaceAppDir, runDir), // #4564: the user's choice, else null
       status: synth?.landing_zone ?? '',
     },
   };

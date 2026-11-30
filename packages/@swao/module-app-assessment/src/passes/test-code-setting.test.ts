@@ -139,7 +139,8 @@ describe('#3403 default include is byte-identical', () => {
     const results = await runStaticPasses();
     const marked = results.map((r) => ({ ...r, signals: applyTestCodeMarker(r.signals, 'include', isTestPath, src).signals }));
     expect(JSON.stringify(marked)).toBe(before);
-    expect(before).not.toContain('test_code');
+    // #4558: the posture value weak_primitives_in_test_code_only may appear; the #3403 marker field must not
+    expect(before).not.toContain('"test_code":');
   });
 });
 

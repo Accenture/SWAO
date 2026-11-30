@@ -61,11 +61,17 @@ FROM node:22-alpine AS runtime
 WORKDIR /workspace
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV SWAO_BINARY_TIER=community
+# #4544: licence state, licence file and credential vault in one directory. Mount a
+# persistent volume here, or every container start is a first run with a new licence
+# fingerprint. Set SWAO_VAULT_ID when the host name changes per container (#4545).
+ENV SWAO_CONFIG_DIR=/swao-home
+VOLUME ["/swao-home"]
 # Runtime prerequisites:
 #   git             -- `swao assess` shells out to `git clone` for source ingestion
 #   openssh-client  -- the SSH-key clone path alongside HTTPS+PAT
 #   ca-certificates -- HTTPS clone trust store (alpine ships it bare)
-RUN apk add --no-cache git openssh-client ca-certificates
+# #4571: upgrade the base packages first (same rule as the tier Dockerfiles).
+RUN apk upgrade --no-cache && apk add --no-cache git openssh-client ca-certificates
 COPY --from=builder /repo /repo
 
 # OCI labels -- consumed by ghcr.io UI, image inspectors.

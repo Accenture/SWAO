@@ -112,7 +112,9 @@ export function isAwsSignInUrl(url: string): boolean {
   try { u = new URL(url); } catch { return false; }
   if (u.protocol !== 'https:') return false;
   const host = u.hostname.toLowerCase();
-  return host.endsWith('.amazonaws.com') || host.endsWith('.awsapps.com') || host.endsWith('.aws.amazon.com') || host.endsWith('.amazonaws.cn');
+  // #4555: the IAM Identity Center sign-in page of the device flow is served on signin.aws
+  // (for example eu-central-1.signin.aws) since 2026.
+  return host === 'signin.aws' || host.endsWith('.signin.aws') || host.endsWith('.amazonaws.com') || host.endsWith('.awsapps.com') || host.endsWith('.aws.amazon.com') || host.endsWith('.amazonaws.cn');
 }
 
 /**

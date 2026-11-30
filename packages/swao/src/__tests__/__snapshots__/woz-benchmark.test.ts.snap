@@ -36,6 +36,9 @@ exports[`WoZ benchmark -- ghostfolio > engine signal ID set matches regression b
   "TF-03",
   "TF-04",
   "TF-05",
+  "TF-06",
+  "TF-07",
+  "TF-08",
 ]
 `;
 
@@ -66,6 +69,9 @@ exports[`WoZ benchmark -- medplum > engine signal ID set matches regression base
   "TF-03",
   "TF-04",
   "TF-05",
+  "TF-06",
+  "TF-07",
+  "TF-08",
 ]
 `;
 
@@ -93,5 +99,8 @@ exports[`WoZ benchmark -- sovereign-health > engine signal ID set matches regres
   "TF-03",
   "TF-04",
   "TF-05",
+  "TF-06",
+  "TF-07",
+  "TF-08",
 ]
 `;

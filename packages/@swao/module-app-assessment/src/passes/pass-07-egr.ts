@@ -17,17 +17,28 @@ import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import type { PassContext, PassResult } from '@swao/core';
 import type { Signal } from '@swao/core';
-import { listSourceFiles, type SourceFile } from '@swao/core';
+import { listSourceFiles, isTestPath, type SourceFile } from '@swao/core';
 import { compileTokenMatcher, scanCatalogueRules, type ScanRule } from './pass-catalog-loader.js';
 import {
   loadSovereignServiceCatalogue,
   type SovereignServiceCatalogue,
   type SovereignServiceEntry,
 } from '../catalogue/reference-catalogues.js';
-import { collectDependencyInventory, matchesPattern, type DependencyRef } from './inv-reference-scans.js';
+import { collectDependencyInventory, matchesPattern, type DependencyRef, type DependencyInventory, type PackageServiceLookup } from './inv-reference-scans.js';
+import {
+  alternativeFor,
+  capAtMedium,
+  isSovereignAlternative,
+  selectableProviderRecord,
+  selectableProviderText,
+  selectableRuleChangesRating,
+  sovereignAlternativesFrom,
+  type SelectableProviderRecord,
+  type SovereignAlternative,
+} from './selectable-provider.js';
 import { isPropertiesFile, isSpringConfigFile } from './jvm-source-patterns.js';
 import { collectEgressEndpoints, hostMatchesCatalogueDomain, type EndpointHostRecord } from './egress-endpoints.js';
-import { MAX_EVIDENCE_HITS } from './catalogue-matcher.js';
+import { MAX_EVIDENCE_HITS, type CatalogueHit } from './catalogue-matcher.js';
 
 interface DomainEntry {
   jurisdiction: string;
@@ -102,6 +113,10 @@ const KNOWN_EGRESS_PACKAGES: Record<string, { domain: string; note: string }> = 
 export const SOVEREIGN_SERVICE_DETECTION: Readonly<Record<string, { npm?: string[]; pip?: string[]; domains?: string[] }>> = {
   'anthropic-api': { npm: ['@anthropic-ai/sdk'], pip: ['anthropic'], domains: ['api.anthropic.com'] },
   'openai-api': { npm: ['openai'], pip: ['openai'], domains: ['api.openai.com'] },
+  // #4568: AI inference alternatives and the Bedrock runtime client (catalogue entries of the same id)
+  'aws-bedrock': { npm: ['@aws-sdk/client-bedrock-runtime', '@aws-sdk/client-bedrock', '@aws-sdk/client-bedrock-agent-runtime'], pip: [] },
+  'stackit-ai-model-serving': { domains: ['api.openai-compat.model-serving.eu01.onstackit.cloud'] },
+  'ollama-self-hosted': { npm: ['ollama'], pip: ['ollama'], domains: ['localhost:11434', '127.0.0.1:11434'] },
   stripe: { npm: ['stripe'], pip: ['stripe'], domains: ['api.stripe.com'] },
   sentry: { npm: ['@sentry/*'], pip: ['sentry-sdk'], domains: ['sentry.io'] },
   datadog: { npm: ['dd-trace'], pip: ['ddtrace'], domains: ['datadoghq.com', 'datadoghq.eu'] },
@@ -191,8 +206,10 @@ export function sovereignServiceSeverity(s: SovereignServiceEntry): NonNullable<
 
 const SEVERITY_RANK: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, informational: 1, positive: 0 };
 
+// #4563 item 6: "catalogue verdict: ..." instead of "blocks_migration: true." so the
+// catalogue sentence is visibly distinct from the outcome that follows it (#4568 selectable provider).
 function sovereignVerdictText(s: SovereignServiceEntry): string {
-  return `Sovereign service catalogue verdict for ${s.name} (${s.vendor}): ${s.portability_verdict} (${s.verdict_confidence}, evidence class ${s.sovereign_evidence}, last reviewed ${s.last_reviewed}). blocks_migration: ${sovereignServiceBlocks(s)}.${s.verdict_confidence === 'verified' ? '' : ' The verdict is not verified against a public source, so it is not treated as a migration blocker.'}`;
+  return `Sovereign service catalogue verdict for ${s.name} (${s.vendor}): ${s.portability_verdict} (${s.verdict_confidence}, evidence class ${s.sovereign_evidence}, last reviewed ${s.last_reviewed}). catalogue verdict: ${sovereignServiceBlocks(s) ? 'blocks migration' : 'does not block migration'}.${s.verdict_confidence === 'verified' ? '' : ' The verdict is not verified against a public source, so it is not treated as a migration blocker.'}`;
 }
 
 function readJson(filePath: string): Record<string, unknown> | null {
@@ -214,7 +231,8 @@ function allDeps(pkg: Record<string, unknown>): Record<string, string> {
 interface EgressFinding {
   domain: string;
   source: string;
-  detectedVia: 'package' | 'source_scan';
+  /** #4550: `mentioned` = bare host name only; `test_code` = hits only in test code. */
+  detectedVia: 'package' | 'source_scan' | 'mentioned' | 'test_code';
   entry: DomainEntry;
   blocksForResidency: string[];
 }
@@ -231,8 +249,33 @@ function isDomainScanFile(f: SourceFile): boolean {
   return EGR_SOURCE_SCAN_EXTENSIONS.has(f.ext) || isSpringConfigFile(f) || isPropertiesFile(f);
 }
 
-function scanSourceFiles(dir: string, scope: readonly SourceFile[], domains: string[] = Object.keys(EGRESS_CATALOGUE)): Map<string, string> {
-  const hits = new Map<string, string>();
+/**
+ * #4541 / #4550: one source hit of a catalogued domain. `endpoint` is true when the domain
+ * appears as an http(s) URL (an address SWAO's target would call); a bare host name in a
+ * list, a table or a doc string is only a mention. Comments are masked before matching.
+ */
+export interface DomainHit {
+  /** Root-relative file of the chosen evidence hit. */
+  file: string;
+  line: number;
+  path_class: 'prod' | 'test' | 'unknown';
+  /** An http(s) URL of this domain is in production code (in test code when `production` is false). */
+  endpoint: boolean;
+  /** Some hit of this domain is outside test code. */
+  production: boolean;
+}
+
+/** Evidence string of a domain hit: `file:line`. */
+export function domainHitEvidence(h: DomainHit): string {
+  return `${h.file}:${h.line}`;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function scanSourceFiles(dir: string, scope: readonly SourceFile[], domains: string[] = Object.keys(EGRESS_CATALOGUE)): Map<string, DomainHit> {
+  const hits = new Map<string, DomainHit>();
 
   if (!existsSync(dir) || domains.length === 0) return hits;
   // #3428: central source scope (canonical skips: .git/, target/ and the other
@@ -248,17 +291,87 @@ function scanSourceFiles(dir: string, scope: readonly SourceFile[], domains: str
   for (const domain of domains) {
     const matcher = compileTokenMatcher([domain], { match: 'identifier' });
     if (matcher) rules.push({ key: domain, matcher, via: 'domain' });
+    // #4550: the same domain as an http(s) URL (scheme, optional sub-domains, the domain)
+    // (user info such as a Sentry DSN key is allowed before the host)
+    const url = new RegExp(`https?://(?:[^\\s/@'"\`]+@)?(?:[a-z0-9-]+\\.)*${escapeRegExp(domain)}(?![a-z0-9-])`, 'i');
+    rules.push({ key: `url:${domain}`, via: 'url', matcher: { source: url.source, exec: (line: string) => { const m = url.exec(line); return m ? { index: m.index, text: m[0] } : null; } } });
   }
-  const scan = scanCatalogueRules(files, rules, { maxHitsPerKey: Number.POSITIVE_INFINITY, firstHitPerFile: true });
-  const absByRel = new Map(files.map((f) => [f.rel, f.abs]));
+  // #4541: every hit with its line and test or production class (no longer only the last file)
+  const scan = scanCatalogueRules(files, rules, { maxHitsPerKey: Number.POSITIVE_INFINITY, firstHitPerFile: true, skipComments: true });
+  const rank = (h: CatalogueHit, isUrl: boolean): number => (h.path_class === 'test' ? 0 : 2) + (isUrl ? 1 : 0);
   for (const domain of domains) {
-    const list = scan.hits.get(domain);
-    const last = list?.[list.length - 1];
-    if (!last) continue;
-    const full = absByRel.get(last.file) ?? last.file;
-    hits.set(domain, full.replace(dir + '/', '').replace(dir + '\\', ''));
+    const plain = scan.hits.get(domain) ?? [];
+    const urls = scan.hits.get(`url:${domain}`) ?? [];
+    if (plain.length === 0 && urls.length === 0) continue;
+    // Evidence: a production URL first, then a production mention, then test code.
+    const candidates: Array<[CatalogueHit, boolean]> = [...urls.map((h): [CatalogueHit, boolean] => [h, true]), ...plain.map((h): [CatalogueHit, boolean] => [h, false])];
+    let best = candidates[0]!;
+    for (const c of candidates) if (rank(c[0], c[1]) > rank(best[0], best[1])) best = c;
+    // A call needs one hit that is both: an http(s) URL outside test code. A URL in a test
+    // and a bare name in a production table are two weak hits, not a call (UC-001 reassessment).
+    const production = candidates.some(([h]) => h.path_class !== 'test');
+    hits.set(domain, {
+      file: best[0].file,
+      line: best[0].line,
+      path_class: best[0].path_class,
+      endpoint: production ? urls.some((h) => h.path_class !== 'test') : urls.length > 0,
+      production,
+    });
   }
   return hits;
+}
+
+/** #4568: a dependency that is production evidence (not an npm dev dependency, not JVM test scope, not a manifest in test code). */
+export function isProductionDep(d: DependencyRef): boolean {
+  return d.dev !== true && d.scope !== 'test' && !isTestPath(d.file);
+}
+
+/**
+ * #4568: sovereign alternatives in production code (selectable provider rule,
+ * selectable-provider.ts): catalogue services whose verdict is available and
+ * verified, matched on a production package or an http(s) endpoint URL in
+ * production code. Pass 07 passes its own scan results; Pass 01 calls it with
+ * its dependency inventory before Pass 07 runs.
+ */
+export function collectSovereignAlternatives(
+  sourcePath: string,
+  opts: { catalogue?: SovereignServiceCatalogue; inventory?: DependencyInventory; scope?: readonly SourceFile[]; domainHits?: Map<string, DomainHit> } = {},
+): SovereignAlternative[] {
+  let catalogue = opts.catalogue;
+  if (!catalogue) {
+    const loaded = loadSovereignServiceCatalogue();
+    if (!loaded.ok) return [];
+    catalogue = loaded.data;
+  }
+  const candidates = catalogue.services.filter(isSovereignAlternative);
+  if (candidates.length === 0) return [];
+  const domains = [...new Set(candidates.flatMap((c) => SOVEREIGN_SERVICE_DETECTION[c.id]?.domains ?? []))];
+  let domainHits = opts.domainHits;
+  if (!domainHits) {
+    const scope = opts.scope ?? (existsSync(sourcePath) ? listSourceFiles(sourcePath, { purpose: 'code', includeHidden: true }) : []);
+    domainHits = scanSourceFiles(sourcePath, scope, domains);
+  }
+  const callDomains = new Map([...domainHits].filter(([d, h]) => domains.includes(d) && h.endpoint && h.production).map(([d, h]) => [d, domainHitEvidence(h)]));
+  const deps = (opts.inventory ?? collectDependencyInventory(sourcePath)).deps.filter(isProductionDep);
+  return sovereignAlternativesFrom(matchSovereignServices({ ...catalogue, services: candidates }, deps, callDomains));
+}
+
+/**
+ * #4568: the catalogue service (id and category) a package is a client of, via the
+ * npm and pip detection keys above (Pass 01 INV-09 selectable provider rule).
+ * Maven coordinates have no detection key and map to nothing.
+ */
+export function packageServiceLookup(catalogue: SovereignServiceCatalogue): PackageServiceLookup {
+  const byId = new Map(catalogue.services.map((s) => [s.id, s]));
+  return (pkg: string) => {
+    for (const [id, rule] of Object.entries(SOVEREIGN_SERVICE_DETECTION)) {
+      const svc = byId.get(id);
+      if (!svc) continue;
+      const hit = (rule.npm ?? []).some((p) => matchesPattern(pkg, p, undefined, 'npm')) || (rule.pip ?? []).some((p) => matchesPattern(pkg, p, undefined, 'pip'));
+      if (hit) return { service_id: svc.id, category: svc.category };
+    }
+    return undefined;
+  };
 }
 
 function testCodeTagged(ctx: PassContext): boolean {
@@ -363,7 +476,10 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
   const scope = existsSync(sourcePath) ? listSourceFiles(sourcePath, { purpose: 'code', includeHidden: true }) : [];
   const catalogueDomains = [...new Set([...Object.keys(EGRESS_CATALOGUE), ...sovereignDomains])];
   const sourceDomains = scanSourceFiles(sourcePath, scope, catalogueDomains);
-  for (const [domain, filePath] of sourceDomains) {
+  for (const [domain, domainHit] of sourceDomains) {
+    const filePath = domainHitEvidence(domainHit);
+    // #4541 / #4550: only an http(s) URL outside test code is evidence of a call
+    const via: EgressFinding['detectedVia'] = !domainHit.production ? 'test_code' : !domainHit.endpoint ? 'mentioned' : 'source_scan';
     const alreadyFound = findings.some((f) => f.domain === domain);
     if (!alreadyFound) {
       const domainEntry = EGRESS_CATALOGUE[domain];
@@ -371,7 +487,7 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
         findings.push({
           domain,
           source: filePath,
-          detectedVia: 'source_scan',
+          detectedVia: via,
           entry: domainEntry,
           blocksForResidency: domainEntry.blocksForResidency ?? [],
         });
@@ -393,17 +509,22 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
   // eu_details and remediation are not copied into signals.
   let sovereignServiceCheck: string;
   let sovereignHits: SovereignServiceHit[] = [];
+  let alternatives: SovereignAlternative[] = [];
   const sovereignCat = loadSovereignServiceCatalogue();
   if (!sovereignCat.ok) {
     sovereignServiceCheck = `skipped: ${sovereignCat.reason}`;
   } else {
     const inventory = collectDependencyInventory(sourcePath);
-    sovereignHits = matchSovereignServices(sovereignCat.data, inventory.deps, sourceDomains);
+    // #4550: a sovereign service counts from a package or an endpoint URL in production code, not a mention
+    const callDomains = new Map([...sourceDomains].filter(([, h]) => h.endpoint && h.production).map(([d, h]) => [d, domainHitEvidence(h)]));
+    sovereignHits = matchSovereignServices(sovereignCat.data, inventory.deps, callDomains);
     sovereignServiceCheck = sovereignHits.length > 0 ? 'matched' : 'no_match';
+    // #4568: sovereign alternatives in production code (selectable provider rule)
+    alternatives = collectSovereignAlternatives(sourcePath, { catalogue: sovereignCat.data, inventory, domainHits: sourceDomains });
   }
   const pendingHits = new Map(sovereignHits.map((h) => [h.service.id, h]));
   const sovereignServices: Array<Record<string, unknown>> = [];
-  const recordService = (hit: SovereignServiceHit, signalRef: string, egressDomain?: string): void => {
+  const recordService = (hit: SovereignServiceHit, signalRef: string, egressDomain?: string, selectable?: SelectableProviderRecord): void => {
     const s = hit.service;
     sovereignServices.push({
       service_id: s.id,
@@ -412,11 +533,12 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
       portability_verdict: s.portability_verdict,
       verdict_confidence: s.verdict_confidence,
       sovereign_evidence: s.sovereign_evidence,
-      blocks_migration: sovereignServiceBlocks(s),
+      blocks_migration: selectable ? false : sovereignServiceBlocks(s), // #4568
       detected_via: hit.detectedVia,
       last_reviewed: s.last_reviewed,
       signal_ref: signalRef,
       ...(egressDomain ? { merged_with_egress_destination: egressDomain } : {}),
+      ...(selectable ? { selectable_provider: selectable } : {}), // #4568
     });
   };
 
@@ -431,18 +553,26 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
     // sourced and reviewed, while the egress catalogue records only the host
     // jurisdiction. An unverified verdict leaves the egress rating unchanged.
     const verified = hit !== undefined && hit.service.verdict_confidence === 'verified';
-    const residencyBlocker = finding.blocksForResidency.length > 0;
-    const isBlocker = hit !== undefined && verified ? sovereignServiceBlocks(hit.service) : residencyBlocker;
+    // #4550: a mention or a test-only hit is no evidence of a call: informational, never a blocker
+    const weakEvidence = finding.detectedVia === 'mentioned' || finding.detectedVia === 'test_code';
+    const residencyBlocker = !weakEvidence && finding.blocksForResidency.length > 0;
+    const ratedBlocker = weakEvidence ? false : hit !== undefined && verified ? sovereignServiceBlocks(hit.service) : residencyBlocker;
     const egressSeverity: NonNullable<Signal['severity']> = residencyBlocker
       ? 'critical'
       : finding.entry.jurisdiction === 'uncertain' ? 'medium' : 'high';
-    const severity = hit !== undefined && verified ? sovereignServiceSeverity(hit.service) : egressSeverity;
+    const ratedSeverity: NonNullable<Signal['severity']> = weakEvidence ? 'informational' : hit !== undefined && verified ? sovereignServiceSeverity(hit.service) : egressSeverity;
+    // #4568: selectable provider (a sovereign alternative of the same category in production code)
+    const alt = !weakEvidence && hit && hit.service.portability_verdict !== 'available' && selectableRuleChangesRating(ratedSeverity, ratedBlocker)
+      ? alternativeFor(hit.service.category, hit.service.id, alternatives) : undefined;
+    const selectable = alt ? selectableProviderRecord(alt, ratedSeverity, ratedBlocker) : undefined;
+    const isBlocker = selectable ? false : ratedBlocker;
+    const severity = selectable ? capAtMedium(ratedSeverity) : ratedSeverity;
     signals.push({
       id,
       source: 'static_analysis',
       category: 'application',
       severity,
-      derivation: `${finding.entry.note}. Jurisdiction: ${finding.entry.jurisdiction}. SCC in place: ${finding.entry.scc}. Detected via: ${finding.detectedVia}.${isBlocker && !verified ? ' blocks_migration: true for DE_only / EU_only residency.' : ''}${hit ? ` ${sovereignVerdictText(hit.service)}` : ''}`,
+      derivation: `${finding.entry.note}. Jurisdiction: ${finding.entry.jurisdiction}. SCC in place: ${finding.entry.scc}. Detected via: ${finding.detectedVia}.${finding.detectedVia === 'mentioned' ? ' The host name appears only as a name (list, table or string), not as an http(s) address: no evidence of a call.' : finding.detectedVia === 'test_code' ? ' The host appears only in test code.' : ''}${ratedBlocker && !verified && !selectable ? ' blocks_migration: true for DE_only / EU_only residency.' : ''}${hit ? ` ${sovereignVerdictText(hit.service)}` : ''}${alt ? selectableProviderText(alt, ratedSeverity, ratedBlocker) : ''}`,
       evidence: hit ? [...new Set([finding.source, ...hit.evidence])] : [finding.source],
       confidence: 'high',
       ...(hit ? { implies: [`sovereign_service:${hit.service.id}`] } : {}),
@@ -456,9 +586,10 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
       detected_via: finding.detectedVia,
       signal_ref: id,
       ...(hit ? { sovereign_service_id: hit.service.id } : {}),
+      ...(selectable ? { selectable_provider: selectable } : {}), // #4568
     });
     if (hit) {
-      recordService(hit, id, finding.domain);
+      recordService(hit, id, finding.domain, selectable);
       pendingHits.delete(hit.service.id);
     }
 
@@ -499,17 +630,23 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
     if (!pendingHits.has(hit.service.id)) continue;
     const s = hit.service;
     const id = `EGR-${String(sigNum).padStart(2, '0')}`;
+    const ratedSeverity = sovereignServiceSeverity(s);
+    // #4568: selectable provider (a sovereign alternative of the same category in production code)
+    const ratedBlocker = sovereignServiceBlocks(s);
+    const alt = s.portability_verdict !== 'available' && selectableRuleChangesRating(ratedSeverity, ratedBlocker)
+      ? alternativeFor(s.category, s.id, alternatives) : undefined;
+    const selectable = alt ? selectableProviderRecord(alt, ratedSeverity, ratedBlocker) : undefined;
     signals.push({
       id,
       source: 'static_analysis',
       category: 'application',
-      severity: sovereignServiceSeverity(s),
-      derivation: `${s.name} detected via ${hit.detectedVia}. ${sovereignVerdictText(s)} Confirm the configured region and contract before relying on the verdict.`,
+      severity: selectable ? capAtMedium(ratedSeverity) : ratedSeverity,
+      derivation: `${s.name} detected via ${hit.detectedVia}. ${sovereignVerdictText(s)} Confirm the configured region and contract before relying on the verdict.${alt ? selectableProviderText(alt, ratedSeverity, ratedBlocker) : ''}`,
       evidence: hit.evidence,
       confidence: hit.detectedVia === 'package' ? 'high' : 'medium',
       implies: [`sovereign_service:${s.id}`],
     });
-    recordService(hit, id);
+    recordService(hit, id, undefined, selectable);
     sigNum++;
   }
 

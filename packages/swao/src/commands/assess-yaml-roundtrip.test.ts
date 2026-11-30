@@ -221,7 +221,7 @@ describe('crawl block YAML round-trip (#0751 Task B)', () => {
     // Old configs written before vault-first may still have credentials in YAML.
     const path = join(TMP_DIR, 'crawl-legacy-password.swao.yml');
     const legacyYaml = APP_YAML_TEMPLATE.trimEnd() +
-      '\ncrawl:\n  target_url: https://app.example.com\n  username: legacy-user\n  password: legacy-secret-123\n';
+      '\ncrawl:\n  target_url: https://app.example.com\n  username: legacy-user\n  password: legacy-secret-123\n'; // gitleaks:allow (#4551): placeholder crawl password in a legacy YAML fixture
     writeFileSync(path, legacyYaml, 'utf-8');
 
     const cfg = buildCrawlConfig(parseSwaoYml(readFileSync(path, 'utf-8')));

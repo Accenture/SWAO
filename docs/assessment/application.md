@@ -96,12 +96,15 @@ apps/<id>/wsp/
     |   +-- 13-scope.yaml
     |   +-- 23-lzr.yaml           only with --lzr
     +-- run-manifest.json         LLM provider and model, cost, pass statistics, schema version
+    +-- llm-traces/               every LLM prompt (after redaction) and answer, per pass and call
     +-- run-context.yaml
     +-- findings.yaml
     +-- lz-catalogue-fit*.yaml    only when an inline landing zone fit ran
     +-- lz-narratives.json        only when an inline landing zone fit ran
     +-- redaction-report.json     what the redactor masked before LLM calls
 ```
+
+The pass statistics of `run-manifest.json` count provider calls (`llm_calls`, with tokens and cost) and answers served from the LLM cache (`llm_cache_hits`, no tokens, no cost) separately, so a cached run no longer shows calls without tokens. `llm-traces/` holds one file per LLM call (`<pass>-call-<n>.json`, cache hits marked `cached: true`, at most 200 per pass). The run manifest also records the source scope of the run: the test-code rules and, when the app sets `source.exclude`, the exclusion rules and the number of excluded files ([Workspace Setup](/workspace-setup#excluding-files-from-the-assessment)).
 
 Every signal carries:
 

@@ -451,6 +451,10 @@ describe('swao lz credentials refresh (#4459, CLI)', () => {
     const { isAwsSignInUrl } = await import('../aws-sso-scope.js');
     expect(isAwsSignInUrl('https://device.sso.eu-central-1.amazonaws.com/?user_code=AB-CD')).toBe(true);
     expect(isAwsSignInUrl('https://d-123.awsapps.com/start/#/device')).toBe(true);
+    // #4555: the device-flow sign-in page on signin.aws
+    expect(isAwsSignInUrl('https://eu-central-1.signin.aws/platform/authorize?request_uri=urn')).toBe(true);
+    expect(isAwsSignInUrl('https://signin.aws.example.com/')).toBe(false);
+    expect(isAwsSignInUrl('https://evilsignin.aws/')).toBe(false);
     expect(isAwsSignInUrl('http://device.sso.eu-central-1.amazonaws.com/')).toBe(false);
     expect(isAwsSignInUrl('https://example.com/?u=amazonaws.com')).toBe(false);
     expect(isAwsSignInUrl('file:///etc/passwd')).toBe(false);

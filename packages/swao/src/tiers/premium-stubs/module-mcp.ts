@@ -120,7 +120,7 @@ export function registerMcp(program: Command, _deps?: unknown, _version = '', in
       'a non-loopback address needs --allow-remote.',
       'localhost',
     )
-    .option('--allow-remote', 'With --http: allow a non-loopback --host (the server has no authentication)')
+    .option('--allow-remote', 'With --http: allow a non-loopback --host; needs a bearer token in SWAO_MCP_TOKEN (clients send Authorization: Bearer <token>)')
     .option(
       '--log-file <path>',
       'Request log file (default <workspace>/wsp/logs/mcp-server.log, else wsp/logs next to the SWAO binary); ' +

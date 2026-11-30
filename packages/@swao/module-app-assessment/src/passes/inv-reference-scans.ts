@@ -26,6 +26,15 @@
 // vendor_sdks); reference_catalogue_checks records whether each catalogue
 // loaded, so a skipped check is visible in the WSP.
 
+import {
+  alternativeFor,
+  capAtMedium,
+  selectableProviderRecord,
+  selectableProviderText,
+  selectableRuleChangesRating,
+  type SelectableProviderRecord,
+  type SovereignAlternative,
+} from './selectable-provider.js';
 import { existsSync, readFileSync } from 'fs';
 import { listSourceFiles, reportPassProgress, type Signal } from '@swao/core';
 import { collectJvmProject, type JvmProject, type JvmScope, type JvmVersionSource } from './jvm-build-files.js';
@@ -60,6 +69,8 @@ export interface DependencyRef {
   scope?: JvmScope;
   /** #3420: how a Maven / Gradle version was resolved (declared, property, managed, catalog, lockfile, unresolved). */
   versionSource?: JvmVersionSource;
+  /** #4568: listed under npm devDependencies (not production evidence of a sovereign alternative). */
+  dev?: true;
 }
 
 export interface ImageRef {
@@ -96,7 +107,7 @@ function parsePackageJson(content: string, file: string): DependencyRef[] {
     const block = pkg[key];
     if (!block || typeof block !== 'object') continue;
     for (const [name, version] of Object.entries(block as Record<string, unknown>)) {
-      out.push({ ecosystem: 'npm', name, version: typeof version === 'string' ? version : undefined, file });
+      out.push({ ecosystem: 'npm', name, version: typeof version === 'string' ? version : undefined, file, ...(key === 'devDependencies' ? { dev: true as const } : {}) });
     }
   }
   return out;
@@ -354,12 +365,20 @@ export interface VendorSdkHit {
   sovereign_impact: string;
   sovereign_alternative?: string;
   evidence: string[];
+  /** #4563 / #4568: matched package names (npm/pip name, maven group:artifact); absent for a jar-file hit. */
+  packages?: string[];
+  /** #4568: migration blocker after the selectable provider rule (sovereign_impact blocks_migration and no selectable_provider). */
+  blocks_migration?: boolean;
+  /** #4568: every matched package is a client of one service category and production code contains a sovereign alternative of it. */
+  selectable_provider?: SelectableProviderRecord & { service_ids: string[] };
 }
 
 export function matchVendorSdks(catalogue: VendorSdkCatalogue, inv: DependencyInventory): VendorSdkHit[] {
   const hits: VendorSdkHit[] = [];
   for (const sdk of catalogue.sdks) {
     const evidence = new Set<string>();
+    const packages = new Set<string>();
+    let fileOnly = false;
     for (const [key, ecosystem] of Object.entries(VENDOR_KEY_ECOSYSTEM)) {
       const rules = (sdk.detection as Record<string, unknown>)[key] as
         | Array<{ pattern: string; match?: MatchMode }>
@@ -369,13 +388,13 @@ export function matchVendorSdks(catalogue: VendorSdkCatalogue, inv: DependencyIn
           if (d.ecosystem !== ecosystem) continue;
           // maven_group_ids patterns are matched against the groupId.
           const value = ecosystem === 'maven' ? (d.group ?? '') : d.name;
-          if (matchesPattern(value, rule.pattern, rule.match, ecosystem)) evidence.add(depLabel(d));
+          if (matchesPattern(value, rule.pattern, rule.match, ecosystem)) { evidence.add(depLabel(d)); packages.add(d.group ? d.group + ':' + d.name : d.name); }
         }
       }
     }
     for (const rule of sdk.detection.jar_patterns ?? []) {
       const re = globToRegExp(rule.pattern);
-      for (const f of inv.files) if (re.test(f.split('/').pop() ?? f)) evidence.add(f);
+      for (const f of inv.files) if (re.test(f.split('/').pop() ?? f)) { evidence.add(f); fileOnly = true; }
     }
     if (evidence.size > 0) {
       hits.push({
@@ -386,6 +405,8 @@ export function matchVendorSdks(catalogue: VendorSdkCatalogue, inv: DependencyIn
         sovereign_impact: sdk.sovereign_impact,
         ...(sdk.sovereign_alternative ? { sovereign_alternative: sdk.sovereign_alternative.trim() } : {}),
         evidence: [...evidence].sort(),
+        // a jar file hit has no package name: the selectable provider rule cannot map it (#4568)
+        ...(packages.size > 0 && !fileOnly ? { packages: [...packages].sort() } : {}),
       });
     }
   }
@@ -649,6 +670,45 @@ const SEVERITY_RANK: Record<string, number> = {
   critical: 5, high: 4, medium: 3, low: 2, informational: 1, positive: 0,
 };
 
+/** #4568: the service (id and catalogue category) a vendor SDK package is a client of, or undefined. */
+export type PackageServiceLookup = (pkg: string) => { service_id: string; category: string } | undefined;
+
+/**
+ * #4568 selectable provider rule for INV-09 (selectable-provider.ts): a hit
+ * whose matched packages are all clients of services of ONE catalogue category
+ * is selectable when production code contains a sovereign alternative of that
+ * category. It is then rated at most medium and is not a migration blocker;
+ * sovereign_impact keeps the catalogue value. Applied only when it changes the
+ * rating (sovereign_impact blocks_migration). A jar-file hit has no package and
+ * is never selectable. Every hit gets an explicit blocks_migration.
+ * `alternatives` may be a function: it is called (once) only when a hit could
+ * be selectable, so a run without such a hit does not scan for alternatives.
+ */
+export function applySelectableVendorSdks(
+  hits: VendorSdkHit[],
+  alternatives: readonly SovereignAlternative[] | (() => readonly SovereignAlternative[]) | undefined,
+  packageService: PackageServiceLookup | undefined,
+): VendorSdkHit[] {
+  let alts: readonly SovereignAlternative[] | undefined;
+  const resolveAlts = (): readonly SovereignAlternative[] => (alts ??= (typeof alternatives === 'function' ? alternatives() : alternatives) ?? []);
+  return hits.map((h) => {
+    const ratedBlocker = h.sovereign_impact === 'blocks_migration';
+    const ratedSeverity = IMPACT_SEVERITY[h.sovereign_impact] ?? 'medium';
+    const pkgs = h.packages ?? [];
+    if (!packageService || !alternatives || pkgs.length === 0 || !selectableRuleChangesRating(ratedSeverity, ratedBlocker)) {
+      return { ...h, blocks_migration: ratedBlocker };
+    }
+    const services = pkgs.map((p) => packageService(p));
+    if (services.some((x) => x === undefined)) return { ...h, blocks_migration: ratedBlocker };
+    const categories = new Set(services.map((x) => x!.category));
+    if (categories.size !== 1) return { ...h, blocks_migration: ratedBlocker };
+    const serviceIds = [...new Set(services.map((x) => x!.service_id))];
+    const alt = alternativeFor([...categories][0], undefined, resolveAlts().filter((a) => !serviceIds.includes(a.service_id)));
+    if (!alt) return { ...h, blocks_migration: ratedBlocker };
+    return { ...h, blocks_migration: false, selectable_provider: { ...selectableProviderRecord(alt, ratedSeverity, ratedBlocker), service_ids: serviceIds } };
+  });
+}
+
 function worstSeverity(list: Array<Signal['severity']>): NonNullable<Signal['severity']> {
   let worst: NonNullable<Signal['severity']> = 'informational';
   for (const s of list) if (s && SEVERITY_RANK[s]! > SEVERITY_RANK[worst]!) worst = s;
@@ -721,6 +781,10 @@ export interface InvReferenceScanInput {
   inventory?: DependencyInventory;
   /** Catalogue path overrides for tests. */
   cataloguePaths?: { vendorSdk?: string; legacyIndicators?: string; dbCompatibility?: string };
+  /** #4568: sovereign alternatives in production code (Pass 07 collectSovereignAlternatives); a function is called only when a hit could be selectable. */
+  sovereignAlternatives?: readonly SovereignAlternative[] | (() => readonly SovereignAlternative[]);
+  /** #4568: package to service category, from the sovereign service catalogue and its detection keys. */
+  packageService?: PackageServiceLookup;
 }
 
 export interface InvReferenceScanResult {
@@ -744,12 +808,17 @@ export function runInvReferenceScans(input: InvReferenceScanInput): InvReference
   if (!vendorCat.ok) {
     checks.vendor_sdk = `skipped: ${vendorCat.reason}`;
   } else {
-    vendorHits = matchVendorSdks(vendorCat.data, inv);
+    vendorHits = applySelectableVendorSdks(matchVendorSdks(vendorCat.data, inv), input.sovereignAlternatives, input.packageService);
     checks.vendor_sdk = vendorHits.length > 0 ? 'matched' : 'no_match';
     if (vendorHits.length > 0) {
       assessment.vendor_sdks = vendorHits;
-      const severity = worstSeverity(vendorHits.map((h) => IMPACT_SEVERITY[h.sovereign_impact]));
-      const blocking = vendorHits.filter((h) => h.sovereign_impact === 'blocks_migration');
+      // #4568: a selectable SDK keeps its evidence but is rated at most medium and never blocks
+      const severity = worstSeverity(vendorHits.map((h) => {
+        const rated = IMPACT_SEVERITY[h.sovereign_impact];
+        return h.selectable_provider && rated ? capAtMedium(rated) : rated;
+      }));
+      const blocking = vendorHits.filter((h) => h.blocks_migration === true);
+      const selectableHits = vendorHits.filter((h) => h.selectable_provider);
       signals.push({
         id: 'INV-09',
         source: 'static_analysis',
@@ -757,7 +826,9 @@ export function runInvReferenceScans(input: InvReferenceScanInput): InvReference
         severity,
         derivation: `Vendor SDK lock-in (vendor-sdk-catalogue.yaml): ${vendorHits.length} proprietary SDK(s) found: ${vendorHits
           .map((h) => `${h.name} (lock-in ${h.lock_in_level}, sovereign impact ${h.sovereign_impact})`)
-          .join('; ')}.${blocking.length > 0 ? ` ${blocking.length} SDK(s) have no sovereign-cloud equivalent and must be replaced before a sovereign migration.` : ''}`,
+          .join('; ')}.${blocking.length > 0 ? ` ${blocking.length} SDK(s) have no sovereign-cloud equivalent and must be replaced before a sovereign migration.` : ''}${selectableHits
+          .map((h) => ` ${h.name} (${(h.packages ?? []).join(', ')}) is a client of ${h.selectable_provider!.service_ids.join(', ')} (category ${h.selectable_provider!.alternative.category}).${selectableProviderText(h.selectable_provider!.alternative, h.selectable_provider!.severity_original, h.selectable_provider!.blocks_migration_original)}`)
+          .join('')}`,
         evidence: clip(vendorHits.flatMap((h) => h.evidence.map((e) => `${h.id}: ${e}`)), 20),
         confidence: 'high',
       });

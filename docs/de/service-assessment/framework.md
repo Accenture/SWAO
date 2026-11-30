@@ -93,7 +93,7 @@ In einem Workspace mit Anwendungs- und Service-Apps listet `wsp/portfolio-summar
 | APP-SEC-01 | APM-SEC | Befunde: ein negativer kritischer Befund 10; kein negativer hoher 100; 1 bis 2 hohe 60; mehr 30 | Negative Signale aller Pass-Dateien |
 | APP-REG-01 | APM-REG | Compliance: Mittelwert aus PASS 100, PARTIAL 50, GAP 0 | Compliance-Regime in `wsp-plan.yaml` |
 | APP-MIG-01 | APM-MIG | Portabilität: `portability_score` x 100 | `wsp.yaml` overall |
-| APP-MIG-02 | APM-MIG | Landing-Zone-Eignung: READY 100, READY_WITH_CHANGES 70, NEEDS_VERIFICATION 50, BLOCKED 0 | `wsp/latest-lz-primary.yaml` |
+| APP-MIG-02 | APM-MIG | Landing-Zone-Eignung: READY 100, READY_WITH_CHANGES 70, NEEDS_VERIFICATION 50, BLOCKED 0 | `wsp/latest-lz-primary.yaml` (die primäre Landing Zone, die Sie in `assessment.landing_zone.primary` auswählen; ohne Auswahl kein Wert) |
 
 Domänenwerte, Health und Risiko werden mit denselben Domänengewichten wie bei Service-Apps berechnet. Der TIME-Quadrant folgt dem 7R-Urteil:
 

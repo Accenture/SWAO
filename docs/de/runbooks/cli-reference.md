@@ -63,7 +63,7 @@ swao setup --type application
 swao setup --type service --non-interactive --json
 ```
 
-Eine vollständige Erklärung der einzelnen Prüfpunkte findet sich unter [Doctor-Ausgabe verstehen](./doctor-output.md).
+Eine vollständige Erklärung der einzelnen Prüfpunkte findet sich unter [Health-Check-Ausgabe verstehen](./health-check-output.md).
 
 ---
 
@@ -149,7 +149,7 @@ swao publish --export ./dist/gallery
 
 ## swao init
 
-Einen neuen Workspace scaffolden oder eine neue App zu einem bestehenden Workspace hinzufügen. Die `.swao.yml` im Workspace-Stammverzeichnis (sie kennzeichnet den Workspace für `swao assess` und `swao report`) wird angelegt, wenn sie fehlt, und nie überschrieben.
+Einen neuen Workspace scaffolden oder eine neue App zu einem bestehenden Workspace hinzufügen. Die `.swao.yml` im Workspace-Stammverzeichnis (sie kennzeichnet den Workspace für `swao assess` und `swao report`) wird angelegt, wenn sie fehlt, und nie überschrieben. Der Pass-Katalog-Ordner `wsp/inputs/pass-catalogs/` erhält nur `README.md` und `_template.yaml`: Ergänzen Sie dort nur die Katalogeinträge, die Sie überschreiben wollen (siehe [Pass 08](/de/passes/08-crypto#konfiguration-und-einschrankungen)).
 
 ```
 swao init [--app <id>] [--workspace <path>]
@@ -160,7 +160,7 @@ swao init [--app <id>] [--workspace <path>]
 | `--app <id>` | Neues App-Verzeichnis mit einer Starter-Konfiguration scaffolden |
 | `--workspace <path>` | Zielverzeichnis (Standard: aktuelles Verzeichnis) |
 | `--interactive` | Interaktiven TUI-Setup-Assistenten starten |
-| `--reconfigure` | Workspace-Scaffolds auffrischen (Community-Framework-Spiegel, Power-BI-Vorlagen sofern lizenziert, `.gitignore`); ohne `--name` bleibt `apps/` unverändert und es wird keine App angelegt. Mit `--name <app-id>` wird zusätzlich das Scaffold dieser App aufgefrischt, ohne ihre `.swao.yml` zu überschreiben |
+| `--reconfigure` | Workspace-Scaffolds erneut ausführen (Demo-Community-Frameworks, Power-BI-Vorlagen sofern lizenziert, `.gitignore`); ohne `--name` bleibt `apps/` unverändert und es wird keine App angelegt. Wie ein einfacher erneuter Aufruf von `swao init` legt es nur Demo-Framework-Ordner unter `wsp/inputs/catalogs/community/` an, die fehlen und nie zuvor angelegt wurden, und überschreibt nie einen vorhandenen oder geänderten Framework-Ordner; die Ausgabe nennt die angelegten Frameworks und meldet, dass vorhandene Ordner unverändert blieben. Mit `--name <app-id>` wird zusätzlich das Scaffold dieser App aufgefrischt, ohne ihre `.swao.yml` zu überschreiben |
 | `--no-save-default` | Den Workspace nicht als gespeicherten Standard-Workspace eintragen (`~/.config/swao/config.json`, letzter Rückfall des MCP-Servers); ohne die Option meldet `swao init` eine Änderung des Standards (alter Pfad -> neuer Pfad) |
 
 ```bash
@@ -278,9 +278,19 @@ nur lesen können. `swao lz scan --mode live` liest ihre Scopes in einen Ordner,
 `swao publish --lz-live <lz-id>`; siehe
 [Landing-Zone-Live-Bewertung](/de/assessment/landing-zone-live).
 
+`swao lz list` zeigt für jeden Scope, der einen Sitzungsablauf speichert (zum Beispiel
+AWS-SSO-Sitzungsschlüssel), die Ablaufzeit und die Restlaufzeit. Zwei Optionen machen den
+Befehl zu einer Vorabprüfung für unbeaufsichtigte Läufe:
+
+| Option | Wirkung |
+|---|---|
+| `--check-expiry` | Exit 3, wenn eine gespeicherte Sitzung abgelaufen oder nicht lesbar ist oder innerhalb des Fensters endet (Standard 15m); jeder solche Scope wird mit dem Erneuerungsbefehl genannt. Scopes ohne gespeicherten Ablauf bestehen die Prüfung. |
+| `--min-valid <dauer>` | Das Fenster der Prüfung, zum Beispiel `2h`, `30m` oder `1h30m`; schließt `--check-expiry` ein. Eine ungültige Dauer endet mit Exit 1. |
+
 ```bash
 swao lz connect otc-prod --provider otc --scope platform --kind platform --auth iam-password-token --region eu-de --credentials-file otc-prod.creds
 swao lz list
+swao lz list --check-expiry --min-valid 2h   # Exit 3, wenn eine Sitzung innerhalb von 2 Stunden endet
 swao lz probe otc-prod
 ```
 

@@ -121,7 +121,32 @@ assessment:
 - `tag`: everything is analysed; findings that rest only on test code are marked `test_code` and lowered one severity step (the original severity is kept).
 - `exclude`: test files are not read. The secret scan still covers them: a password in test code stays a finding, marked as test code.
 
-Test code is recognised by built-in rules (`src/test/`, `test/`, `tests/`, `__tests__/`, `systemtest/`, `e2e/`, `mock/`, `*.test.ts`, `*.spec.js`, `*Test.java`, `*IT.java`, `*ITest.java`, ...) and by the test folders declared in `pom.xml`, Gradle source sets and vitest / jest configuration. `keep_patterns` wins over every rule. An app `.swao.yml` overrides the workspace setting. The publication's **Assessment Scope** shows the mode, the test-file count and the marked findings.
+Test code is recognised by built-in rules (`src/test/`, `test/`, `tests/`, `__tests__/`, `__fixtures__/`, `testfixtures/`, `stubs/`, `fakes/`, `systemtest/`, `e2e/`, `mock/`, `*.test.ts`, `*.spec.js`, `stub.ts`, `fakes.mjs`, `*Test.java`, `*IT.java`, `*ITest.java`, ...) and by the test folders declared in `pom.xml`, Gradle source sets and vitest / jest configuration. `keep_patterns` wins over every rule. An app `.swao.yml` overrides the workspace setting. The publication's **Assessment Scope** shows the mode, the test-file count and the marked findings.
+
+Two passes apply a fixed rule in every mode, including the default `include`: test code does not run in the migrated workload, so egress ([Pass 07](/passes/07-egr)) and weak cryptography ([Pass 08](/passes/08-crypto)) found only in test code are informational and never block migration. The same evidence in production code keeps its rating.
+
+## Excluding files from the assessment
+
+Some files in a source tree are data, not code: rule tables, vendored scanners, sample or fixture applications. `source.exclude` in the app `.swao.yml` takes them out of every pass:
+
+```yaml
+# apps/<id>/.swao.yml
+source:
+  path: wsp/inputs/source/
+  exclude:                     # globs relative to the source root
+    - "pass-catalogs/**"       # a rule table that lists weak algorithms by name
+    - "vendor/scanner/**"
+```
+
+- Every pass leaves the excluded files out. The secret scan still reads them, so an exclusion never hides a leaked credential.
+- The run manifest records the rules and the number of excluded files (`files_assessed.source_scope.exclude_rules`, `files_excluded`). The [code health trend](/passes/26-quality) compares these settings between runs, so a score change caused by a different file set is not read as a code change.
+- Use `assessment.test_code` for test code and `source.exclude` for everything else that is not part of the workload.
+
+## Selectable providers
+
+SWAO has no setting that lowers, raises or replaces an assessment result: results change only when the inputs change (source code, ingestion files). The app `.swao.yml` keeps the scope (`source.exclude`) and your choices (`assessment.landing_zone.primary`). The former `assessment.egress.declared` and `assessment.vendor_sdk.declared` were removed in favour of source evidence (#4568): a file that still contains them stays valid, and `swao assess` prints one warning per key and ignores it.
+
+Instead, SWAO recognises a selectable provider from the code itself. When a US service with an unavailable or partial sovereign verdict (for example a hosted LLM API) sits next to an alternative of the same catalogue category whose verdict is available (an EU-sovereign or self-hosted service, for example STACKIT AI Model Serving or a local Ollama endpoint), the US service is rated at most medium and is never a migration blocker. The finding names the alternative with its `file:line` and the rating it would have had. Only production evidence counts: a package outside dev and test scope or an http(s) endpoint URL in production code; a mention, a comment or a test-only hit does not. The same rule applies to a vendor SDK whose packages are all clients of one such service category, for example the Bedrock runtime client. Details: [Pass 07](/passes/07-egr#selectable-provider) and [Pass 01](/passes/01-inv).
 
 ## After setup
 

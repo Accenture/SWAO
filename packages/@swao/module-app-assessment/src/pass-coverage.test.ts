@@ -156,6 +156,15 @@ describe('classifyPassOutcome (#3419 / #3436)', () => {
     expect(ev.context).toEqual({ pass: 'comp', num: '11', name: 'compliance_evaluation', reason: 'llm_unavailable', regimes: [{ id: 'gdpr', controls_without_verdict: 6 }], pass_id: 'run-p11-comp' });
   });
 
+  it('#4562: an incomplete LLM answer keeps its own reason in the degraded entry and the log event', () => {
+    const out = classifyPassOutcome('comp', result('compliance_evaluation', 'complete', {
+      degraded: true, degraded_reason: 'llm_incomplete_answer', degraded_regimes: [{ id: 'BSI_GRUNDSCHUTZ_PP', controls_without_verdict: 17 }],
+    }), { skipLlm: false });
+    expect(out.degraded?.reason).toBe('llm_incomplete_answer');
+    expect(passDegradedLogEvent(out.degraded!, 'run-p11-comp').message)
+      .toBe('Pass 11 compliance_evaluation compliance not fully evaluated (llm_incomplete_answer): BSI_GRUNDSCHUTZ_PP (17)');
+  });
+
   it('a complete pass without markers is neither degraded nor not run', () => {
     expect(classifyPassOutcome('comp', result('compliance_evaluation', 'complete', {}), { skipLlm: false })).toEqual({});
   });

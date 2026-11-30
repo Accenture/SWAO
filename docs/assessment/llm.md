@@ -108,6 +108,9 @@ Connectors are discovered from the bundled LLM-Gateway seeds and from
 | `ollama` | Ollama (local) | `ollama` | local |
 | `vllm-generic` | Generic OpenAI-compatible endpoint (vLLM, internal hub) | `openai-chat` | self-hosted |
 | `open-llm` | Remote OpenAI-compatible endpoint (hosted GenAI hub or vLLM) | `openai-chat` | provider-defined |
+| `stackit-ai-model-serving` | STACKIT AI Model Serving, region eu01 (shared models `openai/gpt-oss-120b`, the default, and `cortecs/Llama-3.3-70B-Instruct-FP8-Dynamic`; model list read from `/v1/models`) | `openai-chat` | DE (STACKIT region eu01) |
+
+The `stackit-ai-model-serving` connector cites every fact from STACKIT's public documentation and service certificate. It uses a bearer token (credential `stackit-ai-model-serving-token` or `SWAO_STACKIT_AI_MODEL_SERVING_TOKEN`). Its `zero_retention` stays `unknown`: STACKIT states that it stores no request data, but zero retention is a contractual property, and the service logs keep e-mail address and subject ID for 30 days. Set it to `true` in a workspace copy once your contract confirms it. No prices are bundled, because STACKIT bills per token by service plan; add `cost_per_token` for your contract.
 
 To add your own connector, copy `_template.yaml` into `wsp/inputs/llm-gateway/`. See
 [LLM gateway authoring](/runbooks/llm-gateway-authoring).

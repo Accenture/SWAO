@@ -235,7 +235,7 @@ describe('LicenseGuard -- signature invalid', () => {
   it('throws LicenseInvalidError with signature_invalid code for tampered key', () => {
     LicenseGuard.load();
     writeFileSync(_paths.licensePath, JSON.stringify({
-      key: 'dGVzdA==.invalidsig',
+      key: 'dGVzdA==.invalidsig', // gitleaks:allow (#4551): invalid licence key fixture
       activated_at: '2026-04-28',
       tier: 'consultant',
       exp: '2027-12-31',

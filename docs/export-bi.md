@@ -29,6 +29,18 @@ Open the `.pbit` file in Power BI Desktop, set `SWAOExportPath` to your `star/` 
 ![Power BI Risks page with the risk register, risk scores and risk categories](./samples/06-powerbi-risks.png)
 *The Risks page of `swao-report.pbit`: risk register with likelihood, impact and mitigation, ranked by score.*
 
+## Code health per run
+
+The star schema contains `fact_code_health_run.csv` (bundle schema 1.6.0): one row per run of the app that has a code health result, oldest first, up to the exported run. It carries the overall score, the four KPIs (complexity, maintainability, duplication, configuration hygiene), files, NLOC, hard-coded URLs and IPs, the duplication percentage and a `settings_hash`. Runs with different `settings_hash` values measured a different file set (test-code rules, `source.exclude`), so a KPI jump between them is not a code change. The table drives the same trend as the publication ([Pass 26](/passes/26-quality)). The portfolio export contains it too.
+
+```
+app_id,run_id,run_folder,run_date,overall,complexity,maintainability,
+duplication,configuration_hygiene,files,nloc,hardcoded_urls,hardcoded_ips,
+duplication_pct,settings_hash
+```
+
+The bundled `.pbit` templates load this table from their next template update; until then, add it in Power BI Desktop as a CSV query on `fact_code_health_run.csv`, related to `dim_app` on `app_id`.
+
 ## Portfolio export (application and service apps)
 
 `swao service export` <Badge type="warning" text="Enterprise"/> writes the portfolio star schema (`wsp/star-schema/portfolio-*.json`, 9 tables) and the portfolio workbook (`wsp/reports/swao-portfolio-YYYYMMDD.xlsx`, 14 sheets) from `wsp/portfolio-summary.json`. Since the combined portfolio view ([Portfolio Operations](/portfolio)) both hold application and service apps:
@@ -42,6 +54,9 @@ A service-only workspace produces the same tables and sheets as before, apart fr
 
 ```bash
 swao export --app my-app --formats csv,ndjson,xlsx
+swao export --app my-app --output D:/bi/my-app      # bundle to a folder of your choice
 ```
+
+By default the bundle goes to `apps/<id>/wsp/exports/<timestamp>/`. With `--output <dir>` it goes to `<dir>` (created when missing, with `star/`, `ndjson/` and `xlsx/` below it). In both cases SWAO refreshes `wsp/exports/latest/star/`, the folder the Power BI templates read, so a template keeps loading the newest export. CSV cells carry no line breaks (a line break inside a text becomes a space); NDJSON and XLSX keep them.
 
 See also: [Publish HTML](/publish-html)

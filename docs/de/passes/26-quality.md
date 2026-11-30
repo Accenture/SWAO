@@ -73,6 +73,10 @@ Arbeitslisten-Wert = 0,30 Komplexität + 0,25 Größe + 0,20 Duplikation + 0,15 
 
 Ausgenommen: Loopback (`127.x`, `::1`, `localhost`), `0.0.0.0`, Link-Local-Adressen, Dokumentationsbereiche (RFC 5737, RFC 3849), reservierte Namen (`example.com`, `.test`, `.invalid`), XML-Namespace- und Lizenz-URLs, Platzhalter (`${DB_HOST}`, <code v-pre>{{ .Values.host }}</code>), Netzmasken, vierteilige Versionsnummern und reine Kommentarzeilen (Lizenzköpfe, Javadoc, YAML-Kommentare). Ein fester Standardwert in einem Platzhalter (`${DB_HOST:10.0.0.1}`) zählt dennoch. Hosts auf der Allowlist des Betreibers (`assessment.code_health.endpoint_allowlist`) zählen nicht.
 
+Quellen- und Dokumentationslinks sind Verweise, keine Endpunkte (#4560). In YAML, formatiertem JSON und Objektliteralen zählt eine URL nicht, wenn der Schlüssel in ihrer Zeile einen Verweis bezeichnet (`references`, `homepage`, `documentation`, `see_also`, `citation`, `source_url`, `license_url`, `changelog`, `$schema`, `$id` und ähnliche) oder wenn sie ein Listeneintrag oder ein Eintrag `url`, `href`, `link`, `uri`, `email`, `homepage` oder `website` unter einem Verweis-Elternschlüssel ist (`sources`, `references`, `see_also`, `citations`, `links`, `evidence_sources` sowie die Autorenschlüssel `contributor`, `author`, `maintainer`, `publisher`, `contact`). Laufzeitschlüssel (`base_url`, `endpoint`, ein `url` auf oberster Ebene) und URLs im Code zählen weiterhin. Regeltabellen und Kataloge, die ihre Quellen zitieren, drücken die Kennzahl Konfigurationshygiene daher nicht mehr auf 0: Im eigenen Quellcode von SWAO sank die Zahl der gezählten URLs von 1.304 auf 235. Derselbe Scanner speist die fest codierten Endpunkte von Pass 07 und TF-01, die damit folgen.
+
+Ganze Ordner (Regeltabellen, mitgelieferter Fremdcode) lassen Sie mit `source.exclude` aus ([Workspace-Setup](/de/workspace-setup#dateien-von-der-bewertung-ausschließen)).
+
 ## Optionale Werkzeug-Anreicherung
 
 Wenn `assessment.code_health.tools` sie aufführt, liefern zwei externe Werkzeuge Details, die die eingebauten Näherungen nicht bieten:
@@ -94,6 +98,7 @@ Wenn `assessment.code_health.tools` sie aufführt, liefern zwei externe Werkzeug
 - Signale: `QUAL-01` Kennzahlen-Übersicht; `QUAL-02` Komplexitäts-Hotspots; `QUAL-03` sehr große Dateien; `QUAL-04` Duplikation; `QUAL-05` fest codierte IP-Adressen; `QUAL-06` fest codierte URLs; `QUAL-07` TODO-Marker; `QUAL-08` Zusammenfassung der Werkzeug-Anreicherung (informativ, nur mit konfigurierten `tools`); `QUAL-00`, wenn kein messbarer Produktivcode vorliegt. Jedes Signal nennt `Datei:Zeile` als Nachweis; der Schweregrad ist höchstens mittel.
 - Pass 12 (`blocks`): `architecture_assessment` und `testing_maturity` nutzen `assessment.code_health` als Nachweis (Kontext im Prompt und ein Objekt `code_health_evidence`).
 - Publikation: Abschnitt "Code Health" mit Kennzahl-Kacheln, der Arbeitsliste (sortierbar, CSV-Export, Detailansicht je Datei) und der Endpunkt-Tabelle (CSV-Export); die Formeln stehen im Methodik-Abschnitt.
+- Verlauf über Läufe (#4561): Unter den Kennzahl-Kacheln zeigt die Publikation den Gesamtwert und die vier Kennzahlen der letzten Läufe der App (höchstens 8, der älteste zuerst, der veröffentlichte Lauf zuletzt und fett) mit dem Laufdatum. Die Spalte Source Scope vergleicht die Testcode-Regeln und die `source.exclude`-Regeln jedes Laufs mit dem veröffentlichten Lauf: "wie dieser Lauf", "abweichend: nicht vergleichbar" (ein Sprung durch eine Einstellung, nicht durch den Code) oder "nicht erfasst" (ein Lauf ohne erfassten Source Scope). Gelesen werden nur Läufe bis einschließlich des veröffentlichten Laufs und nur der eigene Ordner `wsp/runs` der App, sodass eine erneute Veröffentlichung eines älteren Laufs dieselbe Seite ergibt. Der Verlauf ist ausgeblendet, wenn nur ein Lauf ein Code-Health-Ergebnis hat. Der BI-Export enthält dieselben Läufe in `fact_code_health_run` ([BI-Export](/de/export-bi)).
 - `wsp/portfolio-summary.json`: `code_health`-Kennzahlen je Anwendung, angezeigt in der Portfolio-Tabelle des Engagement Hubs.
 
 ## Einschränkungen
@@ -102,6 +107,7 @@ Wenn `assessment.code_health.tools` sie aufführt, liefern zwei externe Werkzeug
 - PMD (CPD und Regeltreffer) ist nicht angebunden; es braucht eine Java-Laufzeit und folgt in einer späteren Runde.
 - Gemessene Sprachen: Java, Kotlin, Groovy, Scala, TypeScript, JavaScript, Vue, Svelte, Go, C#, C, C++, Rust, Swift, PHP, Python, Ruby, Shell, PowerShell, SQL, VB.NET. Der Block `languages` zeigt, was gemessen wurde, damit Lücken sichtbar sind.
 - Dateien über 1 MiB werden nicht gelesen; sie zählen als sehr groß.
+- Der Verlauf kann eine Änderung der SWAO-Bewertungsregeln zwischen Builds (zum Beispiel die Verweis-Links oben) nicht von einer Codeänderung unterscheiden. Läufe von vor der Erfassung von `source.exclude` im Run-Manifest gelten im Vergleich mit einem Lauf ohne Ausschlüsse als "wie dieser Lauf".
 - Eine gespeicherte `assessment.pass_profile` ohne `quality` lässt den Pass aus; die Publikation listet ihn dann unter "Nicht ausgeführte Durchläufe".
 
 Design: Design 117 (`docs/design/117-code-health-pass-and-endpoint-scanner.md`).

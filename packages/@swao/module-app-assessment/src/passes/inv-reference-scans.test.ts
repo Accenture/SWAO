@@ -31,6 +31,7 @@ import {
   leadingVersion,
   versionInRange,
   runInvReferenceScans,
+  applySelectableVendorSdks,
   type LegacyHit,
   type VendorSdkHit,
   type DbCompatibilityResult,
@@ -353,5 +354,47 @@ describe('runInvPass integration', () => {
   it('Pass 01 on a plain app adds no reference signals', async () => {
     const result = await runInvPass(ctx(emptyRoot));
     expect(result.signals.map((s) => s.id).filter((id) => ['INV-07', 'INV-08', 'INV-09'].includes(id))).toEqual([]);
+  });
+});
+
+describe('#4568 selectable provider rule (INV-09, applySelectableVendorSdks)', () => {
+  const bedrock: VendorSdkHit = {
+    id: 'aws-sdk-js-v3', name: 'AWS SDK for JavaScript', vendor: 'AWS', lock_in_level: 'extreme',
+    sovereign_impact: 'blocks_migration',
+    evidence: ['packages/llm/package.json (npm: @aws-sdk/client-bedrock-runtime ^3.1)'],
+    packages: ['@aws-sdk/client-bedrock-runtime'],
+  };
+  const lookup = (pkg: string) => (pkg === '@aws-sdk/client-bedrock-runtime' ? { service_id: 'aws-bedrock', category: 'ai_inference' }
+    : pkg === '@aws-sdk/client-textract' ? { service_id: 'aws-textract', category: 'ai_inference' }
+    : pkg === '@aws-sdk/client-lambda' ? { service_id: 'aws-lambda', category: 'serverless_compute' } : undefined);
+  const alt = { service_id: 'ollama-self-hosted', name: 'Local inference runtime', category: 'ai_inference', detected_via: 'source_scan' as const, evidence: ['src/llm/local.ts:3'] };
+
+  it('a hit whose packages are all clients of one category with an alternative: not a blocker, original rating kept', () => {
+    const [h] = applySelectableVendorSdks([bedrock], [alt], lookup);
+    expect(h!.sovereign_impact).toBe('blocks_migration');
+    expect(h!.blocks_migration).toBe(false);
+    expect(h!.selectable_provider).toMatchObject({ severity_original: 'high', blocks_migration_original: true, service_ids: ['aws-bedrock'], alternative: { service_id: 'ollama-self-hosted', evidence: ['src/llm/local.ts:3'] } });
+  });
+
+  it('two packages of the same category are still selectable', () => {
+    const [h] = applySelectableVendorSdks([{ ...bedrock, packages: ['@aws-sdk/client-bedrock-runtime', '@aws-sdk/client-textract'] }], [alt], lookup);
+    expect(h!.blocks_migration).toBe(false);
+  });
+
+  it('no alternative, a package of another category, an unmapped package or a jar hit: rating unchanged', () => {
+    expect(applySelectableVendorSdks([bedrock], [], lookup)[0]).toMatchObject({ blocks_migration: true });
+    expect(applySelectableVendorSdks([bedrock], [{ ...alt, category: 'observability' }], lookup)[0]!.selectable_provider).toBeUndefined();
+    const mixed: VendorSdkHit = { ...bedrock, packages: ['@aws-sdk/client-bedrock-runtime', '@aws-sdk/client-lambda'] };
+    expect(applySelectableVendorSdks([mixed], [alt], lookup)[0]).toMatchObject({ blocks_migration: true });
+    const unmapped: VendorSdkHit = { ...bedrock, packages: ['@aws-sdk/client-bedrock-runtime', '@aws-sdk/client-s3'] };
+    expect(applySelectableVendorSdks([unmapped], [alt], lookup)[0]!.selectable_provider).toBeUndefined();
+    const jar: VendorSdkHit = { ...bedrock, packages: undefined, evidence: ['lib/aws-java-sdk.jar'] };
+    expect(applySelectableVendorSdks([jar], [alt], lookup)[0]).toMatchObject({ blocks_migration: true });
+  });
+
+  it('a partial SDK is not changed (already medium, no blocker) and gets an explicit blocks_migration false', () => {
+    const [h] = applySelectableVendorSdks([{ ...bedrock, sovereign_impact: 'partial' }], [alt], lookup);
+    expect(h).toMatchObject({ blocks_migration: false });
+    expect(h!.selectable_provider).toBeUndefined();
   });
 });

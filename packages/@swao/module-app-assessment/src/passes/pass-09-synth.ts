@@ -265,14 +265,135 @@ export function loadPriorSignals(workspacePath: string, passesDirOverride?: stri
   return signals;
 }
 
+// #4563: an EGR host seen only as a name or only in test code (pass-07-egr.ts
+// detected_via mentioned / test_code). The Signal carries no detected_via
+// field, so the derivation sentence pass 07 writes is the marker; pass 07
+// already rates these informational, this is a guard.
+const WEAK_EGRESS_EVIDENCE = /Detected via: (mentioned|test_code)\./;
+
+/**
+ * #4563 items 1 and 2: true when a prior signal is weighed evidence, i.e. it
+ * carries a rating. Informational listings (missing severity counts as
+ * informational, as in the prompt's severity table), positive signals with a
+ * neutral outcome and EGR hosts detected only as a mention or in test code are
+ * not evidence of use: they stay out of the synthesis evidence and out of the
+ * coverage denominator.
+ */
+export function isWeighedEvidence(s: Signal): boolean {
+  const sev = s.severity ?? 'informational';
+  if (sev === 'informational') return false;
+  if (sev === 'positive' && s.outcome === 'neutral') return false;
+  if (s.id.startsWith('EGR-') && WEAK_EGRESS_EVIDENCE.test(s.derivation ?? '')) return false;
+  return true;
+}
+
+/** #4563: short label of a signal that is not evidence of use (no derivation text, so no service name). */
+function notEvidenceTag(s: Signal): string {
+  const m = WEAK_EGRESS_EVIDENCE.exec(s.derivation ?? '');
+  if (s.id.startsWith('EGR-') && m) return m[1] === 'mentioned' ? 'host name mentioned only, no call' : 'host in test code only';
+  return (s.severity ?? 'informational') === 'positive' ? 'neutral listing' : 'informational listing';
+}
+
 // data_gaps_blocking and data_gaps_nonblocking are deferred to a later sprint
 // (they require wsp-plan.yaml parsing). M4 uses only low-confidence ratio.
-function computeCoverageScore(priorSignals: Signal[]): number {
-  const total = priorSignals.length;
+// #4563 item 2: share of WEIGHED signals (isWeighedEvidence) not rated low
+// confidence; informational listings no longer lower the score.
+export function computeCoverageScore(priorSignals: Signal[]): number {
+  const weighed = priorSignals.filter(isWeighedEvidence);
+  const total = weighed.length;
   if (total === 0) return 0.5;
-  const lowConf = priorSignals.filter(s => s.confidence === 'low').length;
+  const lowConf = weighed.filter(s => s.confidence === 'low').length;
   const score = 1.0 - (lowConf / total);
   return Math.round(Math.max(0.0, Math.min(1.0, score)) * 100) / 100;
+}
+
+/** #4563 item 5: the migration blockers SWAO derives from the pass assessments. */
+export interface DerivedMigrationBlockers {
+  count: number;
+  /** One entry per blocker: the signal ref (pass 07), `INV-09:<sdk id>` (pass 01) or `CRYPTO:weak_primitives` (pass 08). */
+  refs: string[];
+}
+
+type AssessmentRecord = Record<string, unknown>;
+
+function recordsOf(v: unknown): AssessmentRecord[] {
+  return Array.isArray(v) ? v.filter((x): x is AssessmentRecord => x !== null && typeof x === 'object' && !Array.isArray(x)) : [];
+}
+
+/**
+ * #4563 item 5: count the migration blockers from the deterministic pass
+ * outputs, keyed by pass file stem ('01-inv', '07-egr', '08-crypto'):
+ * - pass 07: egress destinations and sovereign services with blocks_migration
+ *   true (a selectable provider is already false, #4568), deduplicated by
+ *   signal_ref because a merged service appears in both lists;
+ * - pass 01: vendor_sdks entries with blocks_migration true (#4568: false for
+ *   a selectable provider); a run folder written before #4568 has no such
+ *   field, then sovereign_impact blocks_migration counts;
+ * - pass 08: assessment.blocks_migration true (weak primitives in production).
+ * Pass 23 LZR blockers are not counted: they describe the landing zone, not
+ * the application, and already adjust the 7R label (applyLzrAdjustment), in
+ * line with the #3430 rule for target-capability gaps.
+ */
+export function countMigrationBlockers(assessments: Record<string, AssessmentRecord | undefined>): DerivedMigrationBlockers {
+  const refs: string[] = [];
+  const seen = new Set<string>();
+  const add = (ref: string): void => {
+    if (seen.has(ref)) return;
+    seen.add(ref);
+    refs.push(ref);
+  };
+  const egr = assessments['07-egr'];
+  if (egr) {
+    for (const row of [...recordsOf(egr['egress_destinations']), ...recordsOf(egr['sovereign_services'])]) {
+      if (row['blocks_migration'] !== true) continue;
+      const ref = row['signal_ref'];
+      add(typeof ref === 'string' && ref !== '' ? ref : `EGR:${String(row['domain'] ?? row['service_id'] ?? refs.length)}`);
+    }
+  }
+  const inv = assessments['01-inv'];
+  if (inv) {
+    for (const sdk of recordsOf(inv['vendor_sdks'])) {
+      const blocks = typeof sdk['blocks_migration'] === 'boolean' ? sdk['blocks_migration'] : sdk['sovereign_impact'] === 'blocks_migration';
+      if (blocks) add(`INV-09:${String(sdk['id'] ?? sdk['name'] ?? '')}`);
+    }
+  }
+  if (assessments['08-crypto']?.['blocks_migration'] === true) add('CRYPTO:weak_primitives');
+  return { count: refs.length, refs };
+}
+
+const BLOCKER_PASS_FILES = ['01-inv', '07-egr', '08-crypto'] as const;
+
+/** #4563 item 5: read the assessments countMigrationBlockers needs; a missing or unreadable file contributes nothing. */
+export function loadBlockerAssessments(passesDir: string): Record<string, AssessmentRecord | undefined> {
+  const out: Record<string, AssessmentRecord | undefined> = {};
+  for (const stem of BLOCKER_PASS_FILES) {
+    for (const ext of ['.yaml', '.yml']) {
+      const file = join(passesDir, stem + ext);
+      if (!existsSync(file)) continue;
+      try {
+        const parsed = load(readFileSync(file, 'utf-8')) as { assessment?: unknown } | null;
+        const a = parsed?.assessment;
+        if (a !== null && typeof a === 'object' && !Array.isArray(a)) out[stem] = a as AssessmentRecord;
+      } catch {
+        // unreadable: contributes no blocker
+      }
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * #4563 item 5: the blocker fields of the synthesis assessment. The derived
+ * count overrides the LLM's number; the LLM's value is kept as
+ * migration_blockers_llm when it differs, for traceability.
+ */
+export function migrationBlockerFields(derived: DerivedMigrationBlockers, llmValue?: unknown): Record<string, unknown> {
+  return {
+    migration_blockers: derived.count,
+    migration_blocker_refs: derived.refs,
+    ...(llmValue !== undefined && llmValue !== derived.count ? { migration_blockers_llm: llmValue } : {}),
+  };
 }
 
 // #3430: exported for the target-capability prompt section test.
@@ -284,16 +405,22 @@ export function buildSynthPrompt(
   appId: string,
   lz: SynthLzPromptContext = { targets: [] },
   scores?: MigrationScores,
+  blockers?: DerivedMigrationBlockers,
 ): string {
+  // #4563 item 1: informational listings and mention-only / test-only egress
+  // hosts are not evidence of use. They leave the severity table and the EGR
+  // section and are named (ID and tag only) in a section of their own.
+  const weighed = priorSignals.filter(isWeighedEvidence);
+  const notEvidence = priorSignals.filter(s => !isWeighedEvidence(s));
   const bySeverity: Record<string, string[]> = {};
-  for (const s of priorSignals) {
+  for (const s of weighed) {
     const sev = s.severity ?? 'informational';
     if (!bySeverity[sev]) bySeverity[sev] = [];
     bySeverity[sev].push(s.id);
   }
 
   const byPrefix: Record<string, number> = {};
-  for (const s of priorSignals) {
+  for (const s of weighed) {
     const prefix = s.id.split('-')[0];
     byPrefix[prefix] = (byPrefix[prefix] ?? 0) + 1;
   }
@@ -302,6 +429,7 @@ export function buildSynthPrompt(
     'SYNTHESIS_PASS',
     `App: ${appId}`,
     `Total prior signals: ${priorSignals.length}`,
+    ...(notEvidence.length > 0 ? [`Weighed signals: ${weighed.length} (${notEvidence.length} not evidence of use, listed separately below)`] : []),
     `By prefix: ${JSON.stringify(byPrefix)}`,
     `By severity: ${JSON.stringify(bySeverity)}`,
     '',
@@ -322,7 +450,9 @@ export function buildSynthPrompt(
     '  characters) on the computed portability score, e.g. which lock-in or gap matters most.',
     'confidence is your confidence in the overall 7R verdict; one of: high, medium, low.',
     '  Reflect uncertainty when prior signals are sparse or contradictory.',
-    'migration_blockers is an integer count.',
+    blockers
+      ? 'migration_blockers is an integer count. SWAO derives it from the pass outputs (see MIGRATION BLOCKERS below) and replaces your value: return that count and explain those blockers in migration_rationale; do not recount.'
+      : 'migration_blockers is an integer count.',
     '',
     SIGNAL_SCHEMA_HINT,
   ];
@@ -342,6 +472,14 @@ export function buildSynthPrompt(
     } else {
       lines.push('portability_score: not computed (no input data)');
     }
+  }
+
+  // #4563 item 5: the deterministic blocker count and its sources.
+  if (blockers) {
+    lines.push('', '--- MIGRATION BLOCKERS (derived by SWAO, not to be recounted) ---');
+    lines.push(blockers.count > 0
+      ? `migration_blockers: ${blockers.count} (${blockers.refs.join(', ')})`
+      : 'migration_blockers: 0 (no signal is marked blocks_migration)');
   }
 
   // #4481 (Design 012 section 5a): only the landing zones selected for the run
@@ -367,9 +505,22 @@ export function buildSynthPrompt(
       lines.push(`${s.id}: ${s.derivation.slice(0, 120)}`);
     }
     lines.push('', '--- EGR SIGNALS ---');
-    for (const s of priorSignals.filter(x => x.id.startsWith('EGR-'))) {
+    for (const s of weighed.filter(x => x.id.startsWith('EGR-'))) {
       lines.push(`${s.id}: ${s.derivation.slice(0, 120)}`);
     }
+  }
+
+  // #4563 item 1: added only when such signals exist, so other prompts stay byte-identical.
+  if (notEvidence.length > 0) {
+    lines.push(
+      '',
+      '--- NOT EVIDENCE OF USE (informational listings, mentions, test code only) ---',
+      'These signals are listings, not findings: they carry no rating and show no use of a service.',
+      'Do not use them as SYNTH signals, as the key constraint, in migration_blockers, in the 7R verdict or in recommended_next_steps.',
+    );
+    const shown = notEvidence.slice(0, 40);
+    lines.push(shown.map(s => `${s.id} (${notEvidenceTag(s)})`).join('; '));
+    if (notEvidence.length > shown.length) lines.push(`... and ${notEvidence.length - shown.length} more`);
   }
 
   // #3430 (decision on the #3429 follow-up): CTX signals tagged
@@ -550,7 +701,9 @@ export async function runSynthPass(ctx: PassContext): Promise<PassResult> {
 
   if (!llm) {
     // LLM-optional alignment (#0550): no provider configured -> graceful skip.
-    return llmSkipResult({ id: 9, name: 'synthesis', signalPrefix: 'SYNTH', iter, assessedAt, assessment: scoreFields });
+    // #4563 item 5: the blocker count does not need the LLM, so a skipped synthesis still carries it.
+    const skipBlockers = countMigrationBlockers(loadBlockerAssessments(ctx.passesDir ?? resolvePassesDir(workspacePath)));
+    return llmSkipResult({ id: 9, name: 'synthesis', signalPrefix: 'SYNTH', iter, assessedAt, assessment: { ...scoreFields, ...migrationBlockerFields(skipBlockers) } });
   }
 
   // #4481 (Design 012 section 5a): the landing zones selected for the run, and
@@ -566,7 +719,10 @@ export async function runSynthPass(ctx: PassContext): Promise<PassResult> {
   // Read the LZR verdict from 23-lzr.yaml of THIS run (Pass 23 runs before SYNTH, #3152).
   const lzrVerdictInfo = readLzrVerdict(workspacePath, ctx.passesDir);
 
-  const prompt = buildSynthPrompt(priorSignals, appId, { targets: lzTargets, ...(lzMarketScan ? { marketScan: lzMarketScan } : {}) }, migrationScores);
+  // #4563 item 5: blocker count from the deterministic pass outputs, not from the LLM.
+  const derivedBlockers = countMigrationBlockers(loadBlockerAssessments(ctx.passesDir ?? resolvePassesDir(workspacePath)));
+
+  const prompt = buildSynthPrompt(priorSignals, appId, { targets: lzTargets, ...(lzMarketScan ? { marketScan: lzMarketScan } : {}) }, migrationScores, derivedBlockers);
   const raw = await llm.complete(prompt);
 
   // #3158: an unusable answer degrades this pass (SYNTH-00, not_applicable)
@@ -575,7 +731,7 @@ export async function runSynthPass(ctx: PassContext): Promise<PassResult> {
     console.warn(`[warn] SYNTH pass: ${detail}; pass degraded.\n${raw.slice(0, 200)}`);
     return llmInvalidResponseResult({
       id: 9, name: 'synthesis', signalPrefix: 'SYNTH', iter, assessedAt, detail,
-      assessment: { prior_signals_analysed: priorSignals.length, coverage_score: computeCoverageScore(priorSignals), ...lzContext, ...scoreFields },
+      assessment: { prior_signals_analysed: priorSignals.length, coverage_score: computeCoverageScore(priorSignals), ...lzContext, ...scoreFields, ...migrationBlockerFields(derivedBlockers) },
     });
   };
 
@@ -658,6 +814,8 @@ export async function runSynthPass(ctx: PassContext): Promise<PassResult> {
       ...lzContext,
       ...(portabilityComment ? { portability_comment: portabilityComment } : {}),
       ...scoreFields,
+      // #4563 item 5: after the LLM fields, so the derived count wins.
+      ...migrationBlockerFields(derivedBlockers, parsed.assessment['migration_blockers']),
     },
   };
 }

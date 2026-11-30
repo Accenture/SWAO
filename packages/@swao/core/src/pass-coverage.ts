@@ -60,8 +60,12 @@ export const PassNotRunEntrySchema = z.object({
 });
 export type PassNotRunEntry = z.infer<typeof PassNotRunEntrySchema>;
 
-/** Why a pass that ran is not fully evaluated (#3436). */
-export const PassDegradedReasonSchema = z.enum(['llm_unavailable']);
+/**
+ * Why a pass that ran is not fully evaluated (#3436). `llm_incomplete_answer`
+ * (#4562): the provider answered but left controls out, also after a retry;
+ * `llm_unavailable` wins when any batch hit a real provider error.
+ */
+export const PassDegradedReasonSchema = z.enum(['llm_unavailable', 'llm_incomplete_answer']);
 export type PassDegradedReason = z.infer<typeof PassDegradedReasonSchema>;
 
 export const PassDegradedRegimeSchema = z.object({

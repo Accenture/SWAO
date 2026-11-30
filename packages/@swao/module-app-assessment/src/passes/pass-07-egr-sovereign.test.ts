@@ -169,12 +169,13 @@ describe('runEgrPass with the sovereign service catalogue', () => {
 
     // #3296: Firebase Firestore/RTDB have EU locations (verified partial), not a blocker
     expect(sig('firebase').severity).toBe('medium');
-    expect(sig('firebase').derivation).toContain('blocks_migration: false');
+    expect(sig('firebase').derivation).toContain('catalogue verdict: does not block migration.'); // #4563 item 6
     expect(sig('firebase').confidence).toBe('high');
     // first-party Anthropic API: verified unavailable (no EU inference geography)
     const anthropic = sig('anthropic-api');
     expect(anthropic.severity).toBe('critical');
-    expect(anthropic.derivation).toContain('blocks_migration: true');
+    expect(anthropic.derivation).toContain('catalogue verdict: blocks migration.'); // #4563 item 6
+    expect(anthropic.derivation).not.toContain('blocks_migration: true');
     expect(anthropic.confidence).toBe('medium');
     expect(anthropic.evidence[0]).toContain('api.anthropic.com');
     // Stripe: unverified unavailable, capped at medium and not a blocker

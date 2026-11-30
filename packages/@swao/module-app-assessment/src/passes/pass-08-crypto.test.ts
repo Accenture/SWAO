@@ -296,28 +296,34 @@ describe('pass-08-crypto -- #3411 all catalogue hits with production/test split'
     expect(hits.locations.some((l) => l.file === 'zz/main/Prod.java')).toBe(true);
   });
 
-  it('test-code-only hits (default include mode): severity kept, low confidence, still blocking', async () => {
+  it('test-code-only hits (default include mode): informational, low confidence, not blocking (#4558)', async () => {
     writeJava('src/test/java/LegacyTest.java', [DESEDE_LINE]);
     const result = await runCryptoPass(makeCtx());
     const sig = tripleDesSignal(result)!;
-    expect(sig.severity).toBe('high');
+    expect(sig.severity).toBe('informational');
     expect(sig.confidence).toBe('low');
     expect(sig.derivation).toContain('1 occurrence (0 production, 1 test)');
     expect(sig.derivation).toContain('Seen in test code only');
-    expect(result.assessment['blocks_migration']).toBe(true);
+    expect(result.assessment['blocks_migration']).toBe(false);
+    expect(result.assessment['overall_posture']).toBe('weak_primitives_in_test_code_only');
   });
 
-  it('test-code-only hits under assessment.test_code: tag: no migration block, and the #3403 marker lowers the signal once', async () => {
+  it('test-code-only hits under assessment.test_code: tag: same rule as include, the #3403 marker cannot lower below informational (#4558)', async () => {
     writeJava('src/test/java/LegacyTest.java', [DESEDE_LINE]);
     const result = await runCryptoPass(makeCtx({ testCode: 'tag' }));
     const sig = tripleDesSignal(result)!;
-    expect(sig.severity).toBe('high');
+    expect(sig.severity).toBe('informational');
     expect(result.assessment['blocks_migration']).toBe(false);
-    expect(result.assessment['overall_posture']).toBe('weak_primitives_in_test_code_only');
-    // The pass does not lower test-only findings itself, so the central marker
-    // applies exactly one step (High -> Medium), never two.
     const marked = applyTestCodeMarker([sig], 'tag', isTestPath);
-    expect(marked.signals[0]).toMatchObject({ test_code: true, severity: 'medium', severity_original: 'high' });
+    expect(marked.signals[0]!.severity).toBe('informational');
+  });
+
+  it('a production hit next to test hits stays high and blocking (#4558)', async () => {
+    writeJava('src/test/java/LegacyTest.java', [DESEDE_LINE]);
+    writeJava('src/main/java/Legacy.java', [DESEDE_LINE]);
+    const result = await runCryptoPass(makeCtx());
+    expect(tripleDesSignal(result)!.severity).toBe('high');
+    expect(result.assessment['blocks_migration']).toBe(true);
   });
 });
 
@@ -527,5 +533,52 @@ describe('pass-08-crypto -- #3413 fallback and catalogue strong hits', () => {
     const result = await runCryptoPass(makeCtx());
     const positives = result.signals.filter((s) => s.severity === 'positive' && /argon2/i.test(s.derivation));
     expect(positives).toHaveLength(1);
+  });
+});
+
+// #4546: findings of SWAO assessing its own source
+describe('pass-08-crypto -- comments and protocol-mandated SHA-1 (#4546)', () => {
+  it('a primitive named only in a comment is no finding', async () => {
+    mkdirSync(join(src, 'lib'), { recursive: true });
+    writeFileSync(join(src, 'lib', 'matcher.ts'), [
+      '// itself is a word character, so `crypto.createCipheriv(\'rc4\'` (ends in `\'`)',
+      '// and `"DESede` (starts with `"`) are unaffected.',
+      '/* MD5 and DES are listed in the catalogue */',
+      'export const ok = 1;',
+    ].join('\n'), 'utf-8');
+    const result = await runCryptoPass(makeCtx());
+    const weak = result.signals.filter((s) => /RC4|DES|MD5/.test(s.derivation ?? '') && s.severity !== 'informational');
+    expect(weak).toEqual([]);
+  });
+
+  it('the JWS x5t certificate thumbprint is Informational, not a weak primitive', async () => {
+    mkdirSync(join(src, 'live'), { recursive: true });
+    writeFileSync(join(src, 'live', 'azure-client.ts'), [
+      "import { createHash } from 'node:crypto';",
+      'export function header(raw: Buffer) {',
+      "  const h: Record<string, string> = {};",
+      "  h['x5t'] = createHash('sha1').update(raw).digest('base64url');",
+      '  return h;',
+      '}',
+    ].join('\n'), 'utf-8');
+    const result = await runCryptoPass(makeCtx());
+    const sig = sha1Signal(result)!;
+    expect(sig.severity).toBe('informational');
+    expect(sig.derivation).toContain('certificate-thumbprint');
+  });
+
+  it('createHmac(sha1) in TOTP code is the RFC 6238 exception (Informational)', async () => {
+    mkdirSync(join(src, 'crawl'), { recursive: true });
+    writeFileSync(join(src, 'crawl', 'driver.ts'), [
+      "import { createHmac } from 'node:crypto';",
+      '// TOTP code for the configured crawl login (RFC 6238)',
+      'export function code(key: Buffer, counter: Buffer): Buffer {',
+      "  return createHmac('sha1', key).update(counter).digest();",
+      '}',
+    ].join('\n'), 'utf-8');
+    const result = await runCryptoPass(makeCtx());
+    const sig = sha1Signal(result)!;
+    expect(sig.severity).toBe('informational');
+    expect(sig.derivation).toContain('totp-rfc6238');
   });
 });

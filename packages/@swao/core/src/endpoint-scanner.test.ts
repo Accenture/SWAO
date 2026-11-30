@@ -254,3 +254,57 @@ describe('isEndpointScanCandidate', () => {
     expect(isEndpointScanCandidate({ name, ext })).toBe(expected);
   });
 });
+
+describe('#4560 scanEndpoints: citation and documentation links are references, not endpoints', () => {
+  const reportable = (text: string) => scanEndpoints(text).filter((h) => h.reportable).map((h) => h.host);
+  const classes = (text: string) => scanEndpoints(text).map((h) => h.classification);
+
+  it('a url under sources: or references: (YAML list of maps) is a reference', () => {
+    const yaml = [
+      'services:',
+      '  - id: anthropic-api',
+      '    sources:',
+      '      - url: https://docs.vendor.io/data-residency',
+      '        title: "Data residency"',
+      '    references:',
+      '    - https://www.bsi.bund.de/c5',
+      '    base_url: https://api.vendor.io/v1',
+    ].join('\n');
+    expect(classes(yaml)).toEqual(['reference', 'reference', 'public']);
+    expect(reportable(yaml)).toEqual(['api.vendor.io']);
+  });
+
+  it('reference keys on their own line (homepage, documentation, $schema) and contributor links are references', () => {
+    const yaml = [
+      'homepage: https://project.vendor.io',
+      'documentation: https://docs.vendor.io',
+      'contributor:',
+      '  name: Team',
+      '  email: "https://github.com/acme/repo/discussions"',
+      '  url: "https://github.com/acme/repo"',
+    ].join('\n');
+    expect(reportable(yaml)).toEqual([]);
+  });
+
+  it('pretty-printed JSON: a references array is a reference, an endpoint key is not', () => {
+    const json = [
+      '{',
+      '  "references": [',
+      '    "https://owasp.org/www-project-top-ten"',
+      '  ],',
+      '  "endpoint": "https://api.partner.io/v2"',
+      '}',
+    ].join('\n');
+    expect(reportable(json)).toEqual(['api.partner.io']);
+  });
+
+  it('a bare top-level url: and a url: in code stay endpoints', () => {
+    expect(reportable('url: https://api.partner.io/v1\n')).toEqual(['api.partner.io']);
+    expect(reportable("const client = { url: 'https://api.partner.io/v1' };\n")).toEqual(['api.partner.io']);
+  });
+
+  it('leaving the references block ends the reference context', () => {
+    const yaml = ['references:', '  - https://www.iso.org/27001', 'database:', '  url: https://db.partner.io:5432'].join('\n');
+    expect(reportable(yaml)).toEqual(['db.partner.io']);
+  });
+});

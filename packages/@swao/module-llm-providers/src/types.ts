@@ -73,6 +73,8 @@ export interface LlmCompletion {
   /** Post-redaction prompt + response of this call; never pre-redaction
    *  content (#1709 / CLAUDE.md section 5.7). */
   trace?: LlmTrace;
+  /** #4554: true when the answer came from the LLM cache or a fixture cassette (no provider call). */
+  cached?: boolean;
 }
 
 export interface LlmProvider {

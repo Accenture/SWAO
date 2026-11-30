@@ -273,3 +273,33 @@ describe('listInputFiles', () => {
     expect(files.map((f) => f.rel)).toEqual(['a/.notes.md', 'b.md']);
   });
 });
+
+// #4541: a security tool assessing itself: rule tables and fixture apps out of the assessment
+describe('source.exclude and fixture folders (#4541)', () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'swao-4541-'));
+    for (const p of ['src/app.ts', 'pass-catalogs/egress.yaml', 'src/passes/pass-07-egr.ts', 'src/__fixtures__/sample.ts', 'src/testfixtures/x.ts']) {
+      mkdirSync(dirname(join(root, p)), { recursive: true });
+      writeFileSync(join(root, p), 'x', 'utf-8');
+    }
+  });
+  afterEach(() => { endSourceScopeRun(); rmSync(root, { recursive: true, force: true }); });
+
+  it('drops excluded files from every pass but keeps them for the secret scan', () => {
+    beginSourceScopeRun({ excludePatterns: ['pass-catalogs/**', 'src/passes/pass-*.ts'] });
+    const code = listSourceFiles(root, { purpose: 'code' }).map((f) => f.rel).sort();
+    expect(code).not.toContain('pass-catalogs/egress.yaml');
+    expect(code).not.toContain('src/passes/pass-07-egr.ts');
+    expect(code).toContain('src/app.ts');
+    const secrets = listSourceFiles(root, { purpose: 'secrets' }).map((f) => f.rel);
+    expect(secrets).toContain('pass-catalogs/egress.yaml');
+  });
+
+  it('classifies __fixtures__ and testfixtures folders as test code', () => {
+    const files = listSourceFiles(root, { purpose: 'code' });
+    expect(files.find((f) => f.rel === 'src/__fixtures__/sample.ts')!.isTest).toBe(true);
+    expect(files.find((f) => f.rel === 'src/testfixtures/x.ts')!.isTest).toBe(true);
+    expect(files.find((f) => f.rel === 'src/app.ts')!.isTest).toBe(false);
+  });
+});

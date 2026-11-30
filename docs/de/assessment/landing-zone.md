@@ -179,6 +179,45 @@ Eintrag ohne Doppelpunkt zurück:
 Das einzelne Paar `provider` + `region` bleibt unterstützt;
 `provider` allein benennt nur den Anbieter für Pass 23 (LZR).
 
+### Primäre Landing Zone
+
+Sie entscheiden, welches Ziel die primäre Landing Zone der Anwendung ist; SWAO legt sie nie
+selbst fest. Ergänzen Sie `primary` mit einem der Ziele derselben Datei, oder markieren Sie ein
+Ziel im TUI-Schritt nach der Regionsauswahl als primär. Der Schritt erscheint in der
+Anwendungsbewertung und in der Landing-Zone-Katalogbewertung, auch nach einer manuell
+eingegebenen Region, wenn kein Regionskatalog geladen ist; den aktuellen Stand beizubehalten
+schreibt nichts:
+
+```yaml
+assessment:
+  landing_zone:
+    targets: [stackit:eu01, otc:eu-de, azure:germanywestcentral]
+    primary: stackit:eu01
+```
+
+Die primäre Landing Zone muss eines der `targets` derselben Datei sein; sonst nennt die Prüfung
+der `.swao.yml` die gültigen Ziele. Mit einer primären Landing Zone lautet die Überschrift des
+Berichts zum Beispiel `LZR stackit/eu01: Needs Verification (primär)`, der Abschnitt Landing
+Zone Readiness führt sie zuerst auf, und ein Lauf der Landing-Zone-Katalogbewertung hält ihr
+Urteil für das Portfolio fest. Ohne primäre Landing Zone zeigt die Überschrift das von SWAO
+empfohlene Ziel mit dem Zusatz „empfohlen, keine primäre Landing Zone ausgewählt“; das schlechteste
+Urteil aller Ziele wird nie als Urteil der Anwendung gezeigt. Lücken eines Ziels erscheinen als
+Bereitschaftsblocker dieser Landing Zone; sie zählen nicht als Migrationsblocker der Anwendung. Die Publikation der
+Landing-Zone-Katalogbewertung folgt derselben Regel: Titelseite und Urteilsabschnitte nennen die
+primäre Landing Zone oder, ohne sie, das am besten passende Ziel mit dem Zusatz „empfohlen, keine
+primäre Landing Zone ausgewählt“, und führen dieses Ziel zuerst auf. Teilen mehrere bewertete Ziele das beste
+Urteil, gewinnt das Ziel mit den wenigsten Bereitschaftsblockern; sind sie danach noch gleich,
+werden alle genannt, ohne willkürliche Auswahl, zum Beispiel
+`Landing zone fit: READY (otc/eu-de, stackit/eu01; keine primäre Landing Zone ausgewählt)` (#4568).
+
+Die Publikation der Landing-Zone-Katalogbewertung schlägt keine 7R-Migrationsstrategie vor: Eine
+7R legt nur die Anwendungsbewertung fest. Die Titelseite zeigt die Landing-Zone-Eignung des
+Ziels der Überschrift, zum Beispiel `Landing-Zone-Eignung: READY (stackit/eu01; primär)`, und die
+Bereitschaftsblocker dieses Ziels, zum Beispiel `0 Landing-Zone-Bereitschaftsblocker (stackit/eu01)`.
+Die übrigen Ziele bleiben in der Vergleichstabelle. Hat die Anwendung eine Anwendungsbewertung,
+zeigt die Titelseite zusätzlich deren 7R mit Quelle und Datum, zum Beispiel
+`7R: Replatform (aus der Anwendungsbewertung, 2026-11-27)`; ohne sie erscheint keine 7R.
+
 ### Geografien
 
 Ein Ziel darf statt einer Regions-ID eine Geografie nennen, zum Beispiel `azure:Europe`.

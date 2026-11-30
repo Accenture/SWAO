@@ -41,10 +41,19 @@
  *   its size; that provider's estimate then takes the other provider's price.
  * Equal sourced prices are not an assumption: Azure D/E v3 and AWS m5/r5 list
  * prices are in fact equal in the bundled regions (retrieved 2026-10-17).
+ *
+ * #4548: the sovereign targets otc (eu-de, OTC price API) and stackit (eu01,
+ * STACKIT PIM API) get their own optional keys `otc` and `stackit`, priced
+ * only from their own rows: no parity fallback from another provider, so a
+ * size without a price is null. A table without a source for a sovereign
+ * target lists it in `no_price_source` ("<provider>/<region>"). The azure and
+ * aws keys, `monthly_estimate` (lower of azure and aws) and the EUR figure
+ * for est_cloud_cost_eur_mo are unchanged, so the BI export and the renderer
+ * read the same values as before.
  */
 
 import { z } from 'zod';
-import { findVmPrice, type VmPriceOs, type VmPriceTable } from '@swao/core';
+import { findVmPrice, VM_PRICE_TARGETS, type VmPriceOs, type VmPriceProvider, type VmPriceTable } from '@swao/core';
 import { ECB_REFERENCE, PRICE_BASIS, VM_SKUS, type VmSku } from './vm-sku-table.js';
 import { loadPriceTable, type LoadedPriceTable } from './price-table.js';
 
@@ -63,6 +72,15 @@ export const NO_PRICE_TABLE_NOTE =
   'No VM price available; run `swao lz catalogue update` to fetch prices from the provider price APIs';
 
 const WINDOWS_OS = /\bwindows\b/i;
+
+/** #4548: sovereign targets priced next to azure and aws (own keys, no parity fallback). */
+export const SOVEREIGN_PRICE_PROVIDERS = ['otc', 'stackit'] as const satisfies readonly VmPriceProvider[];
+export type SovereignPriceProvider = (typeof SOVEREIGN_PRICE_PROVIDERS)[number];
+
+/** #4548: "<provider>/<region>" of a sovereign target, as listed in no_price_source. */
+export function sovereignTarget(provider: SovereignPriceProvider): string {
+  return `${provider}/${VM_PRICE_TARGETS[provider].region}`;
+}
 
 /** True when the server runs Windows (INFRA-CAT os_class or the intake OS text). */
 export function isWindowsServer(osClass: string | null | undefined, os: string | null | undefined): boolean {
@@ -127,8 +145,8 @@ export interface SizedSku {
   custom_size_needed: boolean;
   /** #3288: OS of the price used for this provider. */
   price_os: VmPriceOs;
-  /** #3288: set when this provider had no price for the size and took the other provider's price. */
-  price_from_provider?: VmSku['provider'];
+  /** #3288: set when this provider had no price for the size and took the other provider's price (azure and aws only). */
+  price_from_provider?: 'azure' | 'aws';
 }
 
 export interface CostBlock {
@@ -147,6 +165,12 @@ export interface CostBlock {
   windows_priced_as_linux?: boolean;
   /** #3288: true only when one provider had no price for its size and took the other provider's price. */
   provider_parity_assumed?: boolean;
+  /** #4548: Open Telekom Cloud eu-de estimate; null when the table has no OTC price for the size. Absent on skipped estimates and when the table has no OTC source. */
+  otc?: SizedSku | null;
+  /** #4548: STACKIT eu01 estimate; null when the table has no STACKIT price for the size. Absent on skipped estimates and when the table has no STACKIT source. */
+  stackit?: SizedSku | null;
+  /** #4548: sovereign targets the price table has no source for ("no price source for stackit/eu01"), as "<provider>/<region>". */
+  no_price_source?: string[];
 }
 
 const BURSTABLE = /^(B\d|t3\.)/;
@@ -191,11 +215,16 @@ function monthly(pricePerHour: number, currency: string, hours: number, opts: Co
 function basisText(opts: CostOptions, windows: boolean): string {
   const loaded = opts.prices;
   if (!loaded) return `No VM price table, ${PRICE_BASIS.hours_per_month} h/month`;
-  const src = (p: VmSku['provider'], label: string) => {
+  const src = (p: VmPriceProvider, label: string) => {
     const s = loaded.table.meta.sources.find((x) => x.provider === p);
     return s ? `${label} ${s.region} (${s.api}, retrieved ${s.retrieved})` : `${label} (no price source)`;
   };
-  return `${windows ? 'Windows (licence included)' : 'Linux'} pay-as-you-go list prices, ${src('azure', 'Azure')} / ${src('aws', 'AWS')}, ${loaded.table.meta.hours_per_month} h/month, ${loaded.origin} price table`;
+  // #4548: sovereign sources are named only when the table has them, so the
+  // basis of an Azure and AWS only table reads as before.
+  const sovereign = ([['otc', 'OTC'], ['stackit', 'STACKIT']] as const)
+    .filter(([p]) => loaded.table.meta.sources.some((x) => x.provider === p))
+    .map(([p, label]) => ` / ${src(p, label)}`).join('');
+  return `${windows ? 'Windows (licence included)' : 'Linux'} pay-as-you-go list prices, ${src('azure', 'Azure')} / ${src('aws', 'AWS')}${sovereign}, ${loaded.table.meta.hours_per_month} h/month, ${loaded.origin} price table`;
 }
 
 export function estimateCost(
@@ -237,7 +266,7 @@ export function estimateCost(
     };
   }
   // #3288: a provider without a price for its size takes the other provider's price.
-  const sized = (s: typeof az, price: Priced, other: VmSku['provider']): SizedSku => ({
+  const sized = (s: typeof az, price: Priced, other: 'azure' | 'aws'): SizedSku => ({
     sku: s.sku.sku, vcpu: s.sku.vcpu, memory_gb: s.sku.memory_gb,
     monthly: monthly(price.price, price.currency, hours, opts),
     custom_size_needed: s.custom,
@@ -256,6 +285,22 @@ export function estimateCost(
     ...(windowsAsLinux ? [WINDOWS_LINUX_PRICED_NOTE] : []),
     ...(parity ? [PROVIDER_PARITY_NOTE] : []),
   ];
+  // #4548: sovereign targets, each from its own price rows only.
+  const sovereign: Partial<Record<SovereignPriceProvider, SizedSku | null>> = {};
+  const noSource: string[] = [];
+  for (const p of SOVEREIGN_PRICE_PROVIDERS) {
+    if (!table?.meta.sources.some((x) => x.provider === p)) {
+      noSource.push(sovereignTarget(p));
+      continue;
+    }
+    const s = pick(p);
+    sovereign[p] = s.priced ? {
+      sku: s.sku.sku, vcpu: s.sku.vcpu, memory_gb: s.sku.memory_gb,
+      monthly: monthly(s.priced.price, s.priced.currency, hours, opts),
+      custom_size_needed: s.custom,
+      price_os: s.priced.os,
+    } : null;
+  }
   return {
     cost: {
       ...base,
@@ -266,6 +311,8 @@ export function estimateCost(
       monthly_estimate: cheapest,
       ...(windowsAsLinux ? { windows_priced_as_linux: true } : {}),
       ...(parity ? { provider_parity_assumed: true } : {}),
+      ...sovereign,
+      ...(noSource.length > 0 ? { no_price_source: noSource } : {}),
     },
     eurMonthly,
   };

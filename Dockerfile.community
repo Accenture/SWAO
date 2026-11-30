@@ -21,12 +21,21 @@
 FROM debian:bookworm-slim
 WORKDIR /workspace
 ENV SWAO_BINARY_TIER=community
+# #4544: licence state, licence file and credential vault in one directory. Mount a
+# persistent volume here, or every container start is a first run with a new licence
+# fingerprint. Set SWAO_VAULT_ID when the host name changes per container (#4545).
+ENV SWAO_CONFIG_DIR=/swao-home
+VOLUME ["/swao-home"]
 
 # Runtime prerequisites:
 #   git            -- `swao assess` shells out to `git clone` for source ingestion
 #   openssh-client -- the SSH-key clone path alongside HTTPS+PAT
 #   ca-certificates -- Debian slim ships it; explicit for clarity
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# #4571: upgrade the base packages first, so the image never ships the patch level
+# the bookworm-slim tag had when it was published (v1.7.1: PAM CVE-2025-6020 and
+# zstd CVE-2026-124851, HIGH, found by Trivy in the unpatched base).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
       git openssh-client ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 

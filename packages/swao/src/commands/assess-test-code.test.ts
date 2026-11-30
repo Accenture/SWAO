@@ -89,7 +89,8 @@ describe('testCodeFilesAssessed (#3403)', () => {
 describe('assess.ts wiring (#3403)', () => {
   it('resolves the setting and starts the source-scope run with it', () => {
     expect(assessSrc).toContain('const testCodeSetting = readRunTestCodeSetting(assessmentCfg, workspaceRoot, swaoYmlPath);');
-    expect(assessSrc).toMatch(/beginSourceScopeRun\(\{\s*testCode: scopeTestCodeMode\(testCodeSetting\.mode\),\s*extraTestPatterns: testCodeSetting\.extraPatterns,\s*keepPatterns: testCodeSetting\.keepPatterns,\s*\}\);/);
+    // #4541: source.exclude follows the test-code settings in the same call
+    expect(assessSrc).toMatch(/beginSourceScopeRun\(\{\s*testCode: scopeTestCodeMode\(testCodeSetting\.mode\),\s*extraTestPatterns: testCodeSetting\.extraPatterns,\s*keepPatterns: testCodeSetting\.keepPatterns,\s*\/\/ #4541: source\.exclude of the app file\s*excludePatterns: /);
     expect(assessSrc).not.toMatch(/beginSourceScopeRun\(\);/);
   });
 

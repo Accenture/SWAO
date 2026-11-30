@@ -50,6 +50,18 @@ const readYaml = (p: string): Rec | null => {
 };
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
 
+/**
+ * #4564 (owner decision 2026-11-28): the verdict of `wsp/latest-lz-primary.yaml`
+ * counts only when the record names the primary landing zone the user selected
+ * (`selected_by: user`). Older records were written by SWAO for the first READY
+ * or NEEDS_VERIFICATION target; they are not the app's primary and are ignored.
+ */
+export function userLzPrimaryVerdict(doc: Record<string, unknown> | null | undefined): string | null {
+  if (!doc || doc['selected_by'] !== 'user') return null;
+  const lz = doc['landing_zone'];
+  return lz && typeof lz === 'object' && !Array.isArray(lz) ? str((lz as Record<string, unknown>)['verdict']) : null;
+}
+
 /** True when an app `.swao.yml` declares (or defaults to) the application assessment type. */
 export function isApplicationAppConfig(doc: Rec | null): boolean {
   if (!doc) return false;
@@ -156,7 +168,7 @@ export interface ApplicationEvidence {
   topFindings: Array<{ id: string; severity: string; title: string }>;
   /** Control outcomes from `wsp-plan.yaml` compliance.regimes; null when the plan has none. */
   compliance: { pass: number; partial: number; gap: number } | null;
-  /** `wsp/latest-lz-primary.yaml` landing_zone.verdict. */
+  /** `wsp/latest-lz-primary.yaml` landing_zone.verdict of the user-selected primary (#4564), else null. */
   lzVerdict: string | null;
   /** #3405: Pass 26 `assessment.code_health.kpis`; null when the run has no (valid) Pass 26 result. */
   codeHealth: CodeHealthKpis | null;
@@ -170,7 +182,7 @@ export function gatherApplicationEvidence(workspacePath: string, appId: string):
     coverageScore: null, cloudNativeScore: null, confidence: null, runtimeEol: null,
     dependencyCveLookup: false, vulnerablePackages: null, findings: null,
     findingsBySeverity: null, topFindings: [], compliance: null, codeHealth: null,
-    lzVerdict: str(readYaml(join(appDir, 'wsp', 'latest-lz-primary.yaml'))?.['landing_zone']?.['verdict']),
+    lzVerdict: userLzPrimaryVerdict(readYaml(join(appDir, 'wsp', 'latest-lz-primary.yaml'))), // #4564
   };
   const resolved = resolveApplicationRun(workspacePath, appId);
   if (!resolved) return { evidence, run: null };

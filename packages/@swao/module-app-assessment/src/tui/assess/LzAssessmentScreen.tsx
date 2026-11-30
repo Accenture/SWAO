@@ -22,7 +22,7 @@ import { spawn } from 'child_process';
 import { appendFileSync, existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { load as loadYaml } from 'js-yaml';
-import { CredentialStore, LicenseGuard, findWorkspace, logApp, resolveLzTargets, lzTargetLabel, patchSwaoYmlText, stripCommentedLzTargetsTemplate } from '@swao/core';
+import { CredentialStore, LicenseGuard, findWorkspace, logApp, resolveLzTargets, lzTargetLabel, patchSwaoYmlText, stripCommentedLzTargetsTemplate, readLzPrimaryKey, lzPrimaryInTargets, parseLzTarget, type LzTargetSpec } from '@swao/core'; // #4564: primary helpers
 import { selfSpawnCommand, providerLabel as centralProviderLabel, parseLzRunMarker, parsePostStepLine, type LzRunMarker, type PostStepLine } from '@swao/core';
 import { openWithDefaultApp, treeKillPid } from '@swao/core';
 import { ConfirmPanel, CONFIRM_PANEL_KEYS, KEY_HINTS, PICKER_VISIBLE_COUNT, isAllowed, terminalFrameWidth, tone, useFlowNavigation, useOptionGuidance, type GuidanceEntry, type KeyHint, type LicenseStateView, type LicenseTier, type SelectOption } from '@swao/tui-kit';
@@ -60,6 +60,7 @@ import { lzTargetPrefill, lzPhaseAfterCredentials, lzTargetsForChoice, type LzTa
 import { deriveLzGapType, lzBlockedGapLabel, type LzGapType } from './lz-gap-type.js';
 import { setupLzTargetsFor, setupLzTargetsLine, setupTargetsNotOffered, providersWithoutRegion, providersWithoutRegionNotice } from './setup-lz-targets.js';
 import { APP_SAVE_YES, appDefaultEdits, appRunChoiceArgs, runAppLlmConfig, appSaveHint, appSaveOptions, saveAppDefault } from './app-run-defaults.js';
+import { readAppLzPrimaryState, lzPrimaryOptions, lzPrimaryEdits, saveAppLzPrimary, LZ_PRIMARY_KEEP, LZ_PRIMARY_CLEAR } from './lz-primary-step.js'; // #4564
 
 const _tuiDebugPath = process.env['SWAO_TUI_DEBUG']
   ? join(process.cwd(), 'wsp', 'logs', 'tui-debug.log')
@@ -93,9 +94,13 @@ export function persistLzCatTargets(workspace: string | null, appId: string, tar
   // the live key is written, so uncommenting it can never give a second key.
   try {
     const raw = readFileSync(ymlPath, 'utf-8');
+    // #4564: a primary landing zone no longer among the targets goes with them (schema rule).
+    const storedPrimary = readLzPrimaryKey(((loadYaml(raw) ?? {}) as Record<string, unknown>)['assessment'] as Record<string, unknown> | undefined);
+    const dropPrimary = storedPrimary !== undefined && !lzPrimaryInTargets(storedPrimary, unique.map(parseLzTarget).filter((t): t is LzTargetSpec => !!t));
     const r = patchSwaoYmlText(stripCommentedLzTargetsTemplate(raw), [
       { path: ['assessment', 'landing_zone', 'targets'], value: unique },
       { path: ['assessment', 'lz_cat_targets'], value: undefined },
+      ...(dropPrimary ? [{ path: ['assessment', 'landing_zone', 'primary'], value: undefined }] : []),
     ], { adoptCommentedTemplates: true });
     if (r.ok && r.text !== raw) writeFileSync(ymlPath, r.text, 'utf-8');
   } catch { /* best-effort, as before: a refused patch leaves the file unchanged */ }
@@ -219,6 +224,8 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
   // #4284: the LLM provider chosen for this run (--llm-provider); written only on save-as-default.
   const [runLlmProvider, setRunLlmProvider] = useState<string | null>(null);
   const [lzProvidersWithoutRegion, setLzProvidersWithoutRegion] = useState<string[]>([]); // #4285
+  // #4564: a refused write of the primary landing zone (the run continues only after a successful write or a keep).
+  const [lzPrimaryError, setLzPrimaryError] = useState<string | null>(null);
   const [appSaveError, setAppSaveError] = useState<string | null>(null);
   const [app, setApp] = useState('');
   // #4198: which target list the pickers preselect (setup first; last run on request).
@@ -311,7 +318,7 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
   // are preselected first; the last run's targets are a second choice offered
   // on the 'input-lz-target-source' phase when they differ. Without setup
   // targets the last run's targets are preselected (#3378 Part B). The screen
-  // does not write the app .swao.yml.
+  // does not write the app .swao.yml, except an explicit primary choice (#4564, input-lz-primary).
   // #4285 (#4289): the set-up targets resolved as the CLI does (azure:germany ->
   // azure:germanywestcentral), so a geography target matches a region option.
   const setupLz = setupLzTargetsFor(workspace, app, scaffold.resolveSetupLzTargets, () => readConfiguredLzTargets(workspace, app));
@@ -342,6 +349,14 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
     setPreflightConnector({ ...active, model: appLlm.model ?? wsLlmConfig.model });
     setPreflightApiKey(resolvedApiKey);
     setPhase('preflight-llm');
+  };
+
+  // #4564 (owner decision 2026-11-28, CLI and TUI parity with the Application Assessment):
+  // after the regions the user may mark one selected target as the primary landing zone;
+  // without a workspace there is no app .swao.yml to write, so the run starts directly.
+  const toPrimaryStep = (): void => {
+    if (workspace) { setLzPrimaryError(null); setPhase('input-lz-primary'); return; }
+    beginRun();
   };
 
   const handleSelectApp = (id: string) => {
@@ -955,9 +970,50 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
           subtitle={`App ${app}`}
           rows={[{ label: 'Targets', value: appLzCatTargets.join(', ') }]}
           risk={providersWithoutRegionNotice(lzProvidersWithoutRegion)}
-          onConfirm={beginRun}
+          onConfirm={toPrimaryStep}
           active={!nav.dialogOpen}
         />
+      </FlowFrame>
+    );
+  }
+
+  // #4564 (owner decision 2026-11-28): the user marks one selected target as the primary
+  // landing zone. The first entry keeps the stored state (nothing written, ADR-0067); a mark
+  // or a clear writes assessment.landing_zone.primary to the app .swao.yml before the run, so
+  // the CLI of this run reads it (lz-primary-step.ts, shared with the Application Assessment).
+  if (phase === 'input-lz-primary') {
+    const state = readAppLzPrimaryState(workspace, app);
+    return (
+      <FlowFrame
+        {...frame}
+        title="Primary landing zone"
+        subtitle={`App ${app}`}
+        keys={K_PICKER}
+        guidance={{ title: 'Primary landing zone', what: 'Optional: mark one selected target as the primary landing zone of this app. The cover and the verdict sections of the publication show its verdict; without a primary they show the best fitted target and say that no primary is selected. Confirming without a change keeps the current state and writes nothing.', ...pickGuidance }}
+      >
+        <Text>Targets: <Text {...tone('accent')}>{appLzCatTargets.join(', ')}</Text></Text>
+        <Text {...tone('muted')}>Primary now: {state.primary ?? 'none selected'} (assessment.landing_zone.primary in apps/{app}/.swao.yml)</Text>
+        {lzPrimaryError && <Text {...tone('error')}>{lzPrimaryError}</Text>}
+        <Box marginTop={1}>
+          <SelectInput
+            label="Primary landing zone"
+            visibleCount={PICKER_VISIBLE_COUNT}
+            options={lzPrimaryOptions(appLzCatTargets, state, setupLz.resolved)}
+            initialIndex={0}
+            showKeyHints={false}
+            onCursorChange={onPickCursor}
+            onSelect={(v) => {
+              if (v !== LZ_PRIMARY_KEEP && workspace) {
+                const err = saveAppLzPrimary(workspace, app, lzPrimaryEdits(v, appLzCatTargets, state, setupLz.resolved));
+                if (err) { setLzPrimaryError(err); return; }
+                try { logApp(app, 'info', 'assess.lz.primary.saved', `Primary landing zone ${v === LZ_PRIMARY_CLEAR ? 'cleared' : `set to ${v}`}`, { context: { app_id: app, primary: v === LZ_PRIMARY_CLEAR ? null : v } }); } catch { /* best-effort */ }
+              }
+              setLzPrimaryError(null);
+              beginRun();
+            }}
+            active
+          />
+        </Box>
       </FlowFrame>
     );
   }
@@ -1055,7 +1111,7 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
                 onCursorChange={onPickCursor}
                 onConfirm={(selected) => {
                   if (selected.length === 0) return;
-                  // #3378 Part B (ADR-0067): no .swao.yml write; the run record is the memory.
+                  // #3378 Part B (ADR-0067): no .swao.yml write for the targets; the run record is the memory (#4564: only an explicit primary choice writes).
                   setAppLzCatTargets(selected);
                   // #2716: emit assess.lz.region.selected for Design 098 observability.
                   try { logApp(app, 'info', 'assess.lz.region.selected', 'LZ target region(s) selected', { context: { app_id: app, targets: selected, count: selected.length } }); } catch { /* best-effort */ }
@@ -1067,7 +1123,7 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
                     setPhase('input-lz-gap');
                     return;
                   }
-                  beginRun();
+                  toPrimaryStep(); // #4564
                 }}
               />
             ) : (
@@ -1097,9 +1153,9 @@ export function LzAssessmentScreen({ onBack, version, scaffold, onLzChallenge }:
             const target = appLzCatProviders.length > 0
               ? `${appLzCatProviders[0]}:${v}`
               : v;
-            // #3378 Part B (ADR-0067): no .swao.yml write; the run record is the memory.
+            // #3378 Part B (ADR-0067): no .swao.yml write for the targets; the run record is the memory (#4564: only an explicit primary choice writes).
             setAppLzCatTargets([target]);
-            beginRun();
+            toPrimaryStep(); // #4564: the manual entry path offers the primary too
           }}
           active
         />
