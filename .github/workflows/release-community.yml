@@ -77,7 +77,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.VERSION }}
-        run: gh release create "$VERSION" --repo Accenture/SWAO --draft --title "$VERSION" --notes "Draft: the release notes are added before publication." || true
+        # #4573: a block scalar, so the colon in the notes text is not read as a YAML mapping
+        # (the plain scalar made the whole workflow invalid; GitHub started no run for v1.7.1).
+        run: |
+          gh release create "$VERSION" --repo Accenture/SWAO --draft --title "$VERSION" --notes "Draft: the release notes are added before publication." || true
 
       - name: Upload assets to public release
         env:

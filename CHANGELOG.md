@@ -140,6 +140,9 @@ signals).
 
 ### Fixed
 
+- Public release workflow: the step that creates the public draft release is valid YAML again
+  (a colon in the notes text had made the whole workflow file invalid, so no release run started);
+  the release gate now parses the file.
 - BI export: CSV cells carry no line breaks; a line break inside a cell becomes one space
   (NDJSON and XLSX keep them). The Power BI templates read the CSV files without honouring a quoted
   line break, so multi-line BSI control descriptions split into rows with an empty `control_id` and
