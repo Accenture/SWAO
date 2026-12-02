@@ -12,11 +12,15 @@ packages:
 # Sprint-037 #0347 Part B overrides (previously in packages/swao/pnpm-workspace.yaml).
 # uuid >= 11: transitive from exceljs; bumps past CVE flagged by Dependabot #18/#19.
 overrides:
+  # GHSA-ghv9-86vm-4v8m (critical, command injection on Windows when spawning batch files; cross-spawn < 7.1.0,
+  # via @modelcontextprotocol/sdk in module-mcp and via eslint), sprint 160
+  cross-spawn: '>=7.1.2 <8.0.0'
   fast-uri: '>=4.2.3 <5.0.0'
   form-data: '>=4.0.6'
   # GHSA-46wx-v44x-9hh2, GHSA-4m76-xfj5-7975, GHSA-3gg2-335m-rxc6, GHSA-h7mg-cq63-vhpq, GHSA-4h7h-rv7c-7m2v (hono < 4.13.16)
   hono: '>=4.13.16'
-  ws: '>=8.21.0'
+  # GHSA-37g9-w4hg-h9qr (ws < 8.23.0, HIGH, memory exhaustion via unbounded pong responses; via ink), v1.7.2
+  ws: '>=8.23.0 <9.0.0'
   vite: '>=8.1.6 <9.0.0'
   vitest: '>=4.1.12 <5.0.0'
   '@vitest/mocker': '>=4.1.12 <5.0.0'
@@ -59,7 +63,10 @@ overrides:
   # and typescript-eslint (development only). The premium exceljs > archiver path (glob 7, minimatch
   # 3 and 5, also bundled in Community) cannot take an 8-major jump; accepted in auditConfig.ignoreGhsas below (#3560).
   '@fastify/static>glob': '>=14.0.2 <15.0.0'
-  '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1 <12.0.0'
+  '@typescript-eslint/typescript-estree>minimatch': '>=11.0.7 <12.0.0'
+  # GHSA-cf2h-pxjq-68xw (minimatch 11.0.0 to 11.0.6, HIGH, quadratic compile time; reaches the runtime via
+  # @fastify/static > glob > minimatch), v1.7.2. Scoped to the 11.x line so minimatch 3 and 5 keep their major.
+  'minimatch@>=11.0.0 <11.0.7': '>=11.0.7 <12.0.0'
 
 onlyBuiltDependencies:
   - esbuild

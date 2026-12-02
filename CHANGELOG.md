@@ -9,6 +9,21 @@ and SWAO adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-01
+
+Security hotfix of v1.7.1: a critical advisory in a dependency of the MCP server and two high advisories found
+during release preparation are closed. No other change.
+
+### Security
+
+- Dependencies: `cross-spawn` 7.1.2 or later (override in `pnpm-workspace.yaml` and
+  `packages/swao/package.json`), closing GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning
+  batch files). It reached the MCP server through `@modelcontextprotocol/sdk` and the lint toolchain.
+- Dependencies (found during release preparation): `minimatch` 11.0.7 or later on the 11.x line, closing
+  GHSA-cf2h-pxjq-68xw (high: quadratic compile time for long wildcard patterns; reached the runtime through
+  `@fastify/static`), and `ws` 8.23.0 or later, closing GHSA-37g9-w4hg-h9qr (high: memory exhaustion through
+  unbounded automatic pong responses; reached the terminal UI through `ink`).
+
 ## [1.7.1] - 2026-11-30
 
 SWAO assessed its own published source code with the full community frameworks. Several findings
@@ -47,7 +62,7 @@ signals).
   the publication shows the KPIs of the last up to 8 runs of the app and says whether each run measured
   the same file set ("same as this run", "differs: not comparable", "not recorded"). The BI export
   gains `fact_code_health_run` (one row per run, bundle schema 1.6.0). The bundled Power BI templates
-  load the table from their next template update; until then it is in the CSV bundle only.
+  load the table.
 - Landing zones:
   - `swao lz list` shows the stored session expiry and the time left per scope; `--check-expiry`
     (default window 15 minutes) and `--min-valid <duration>` exit 3 when a session is expired,
