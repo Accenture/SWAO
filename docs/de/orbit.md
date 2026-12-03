@@ -16,7 +16,16 @@ SWAO-Referenz-Workspace. Sie zeigt eine mögliche Entwicklung für 2027, um Feed
 nicht Teil der veröffentlichten SWAO-Editionen und keine Produktzusage oder Roadmap.
 :::
 
+<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;margin:16px 0">
+<iframe src="https://www.youtube-nocookie.com/embed/Z9x_pA57cpU" title="SWAO Orbit Walkthrough" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+</div>
+
+*SWAO Orbit Walkthrough (Deutsch). Auch auf [YouTube](https://www.youtube.com/watch?v=Z9x_pA57cpU).*
+
 ## Simulation öffnen
+
+[![SWAO Orbit Hauptansicht: die Multi-Cloud-Landschaft mit Public-Cloud-Plattformen, privatem Rechenzentrum, Hosting-Anbietern und dem Applikationsportfolio in fünf Migrationswellen](/home/swao-orbit-dashboard.png)](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/swao-orbit.html)
+*Klicken Sie auf das Bild, um die Simulation zu öffnen: die Orbit-Multi-Cloud-Landschaft, die Einstiegsansicht der geführten Tour.*
 
 [SWAO Orbit öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/swao-orbit.html)
 

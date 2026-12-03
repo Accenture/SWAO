@@ -15,7 +15,16 @@ reference workspace. It shows a possible development for 2027 to collect feedbac
 the released SWAO editions and not a product commitment or roadmap.
 :::
 
+<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;margin:16px 0">
+<iframe src="https://www.youtube-nocookie.com/embed/Z9x_pA57cpU" title="SWAO Orbit walkthrough" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+</div>
+
+*SWAO Orbit walkthrough (English). Also on [YouTube](https://www.youtube.com/watch?v=Z9x_pA57cpU).*
+
 ## Open the simulation
+
+[![SWAO Orbit main view: the multi-cloud estate with public cloud platforms, private data centre, hosting providers and the application portfolio in five migration waves](/home/swao-orbit-dashboard.png)](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/swao-orbit.html)
+*Click the image to open the simulation: the Orbit multi-cloud estate, the entry view of the guided tour.*
 
 [Open SWAO Orbit](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/swao-orbit.html)
 
