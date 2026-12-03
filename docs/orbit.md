@@ -3,6 +3,20 @@ title: SWAO Orbit (simulation)
 description: SWAO Orbit shows enterprise architecture generated from SWAO assessment results. An interactive simulation to collect feedback for 2027.
 ---
 
+<script setup>
+import { ref } from 'vue'
+// Browsers block autoplay with sound; the button gives the user gesture that unmutes at 50 % volume.
+const player = ref(null)
+const muted = ref(true)
+function soundOn() {
+  const w = player.value && player.value.contentWindow
+  if (!w) return
+  const send = (func, args = []) => w.postMessage(JSON.stringify({ event: 'command', func, args }), 'https://www.youtube-nocookie.com')
+  send('unMute'); send('setVolume', [50]); send('playVideo')
+  muted.value = false
+}
+</script>
+
 # SWAO Orbit (simulation)
 
 SWAO Orbit shows how SWAO could present its assessment results as navigable enterprise architecture:
@@ -16,7 +30,8 @@ the released SWAO editions and not a product commitment or roadmap.
 :::
 
 <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;margin:16px 0">
-<iframe src="https://www.youtube-nocookie.com/embed/Z9x_pA57cpU?start=13&autoplay=1&mute=1&rel=0" title="SWAO Orbit walkthrough" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<iframe ref="player" src="https://www.youtube-nocookie.com/embed/Z9x_pA57cpU?start=13&autoplay=1&mute=1&rel=0&enablejsapi=1" title="SWAO Orbit walkthrough" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<button v-if="muted" @click="soundOn" style="position:absolute;left:16px;bottom:56px;padding:10px 18px;border-radius:999px;border:2px solid #c77dff;background:rgba(26,11,58,.85);color:#fff;font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 0 16px rgba(161,0,255,.6)">&#128264; Sound on (50%)</button>
 </div>
 
 *SWAO Orbit walkthrough (English). Also on [YouTube](https://www.youtube.com/watch?v=Z9x_pA57cpU).*
