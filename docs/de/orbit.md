@@ -17,7 +17,7 @@ nicht Teil der veröffentlichten SWAO-Editionen und keine Produktzusage oder Roa
 :::
 
 <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:8px;margin:16px 0">
-<iframe src="https://www.youtube-nocookie.com/embed/Z9x_pA57cpU" title="SWAO Orbit Walkthrough" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+<iframe src="https://www.youtube-nocookie.com/embed/Z9x_pA57cpU?start=13&autoplay=1&mute=1&rel=0" title="SWAO Orbit Walkthrough" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 </div>
 
 *SWAO Orbit Walkthrough (Deutsch). Auch auf [YouTube](https://www.youtube.com/watch?v=Z9x_pA57cpU).*
