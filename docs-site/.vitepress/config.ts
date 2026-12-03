@@ -140,6 +140,7 @@ const sidebar: Entry[] = [
           { en: 'MCP connector', de: 'MCP-Konnektor', link: '/samples/#mcp-connector' },
         ],
       },
+      { en: 'SWAO Orbit (simulation)', de: 'SWAO Orbit (Simulation)', link: '/orbit' },
     ],
   },
   {

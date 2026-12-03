@@ -36,6 +36,14 @@ Drei HTML-Veröffentlichungen für die Demo-Anwendung Sovereign Health, dargeste
 | Landing-Zone-Bewertung | Fit/Gap-Analyse, die EU-souveräne Cloud-Anbieter und Hyperscaler für die Anwendung Sovereign Health vergleicht. Zeigt, welche Anbieter die Anforderungen an Datenresidenz und Compliance erfüllen. | [Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24T11-36-12-sovereign-health-lz.html) |
 | LLM-Bewertung | Souveränitäts-Benchmark über mehrere LLMs. Bewertet Sprachmodelle anhand von Datenresidenz, DSGVO und BSI C5, mit Urteilen pro Modell und belegter Begründung. | [Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24-08-32-09-llm-assessment.html) |
 
+::: tip Vorschau: SWAO Orbit (Simulation)
+Was wäre, wenn die Veröffentlichung die Architektur zeichnet? **SWAO Orbit** zeigt Cloud-, Daten- und
+Compliance-Architektur, generiert aus denselben Assessment-Ergebnissen, von der Multi-Cloud-Landschaft bis
+zur Codezeile, als eine in sich geschlossene HTML-Datei mit geführter Tour. Es ist eine Simulation, um
+Feedback für 2027 zu sammeln, und nicht Teil einer veröffentlichten Edition.
+[SWAO Orbit öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/swao-orbit.html) | [Über Orbit und Feedback](/de/orbit)
+:::
+
 ## CLI
 
 ```bash

@@ -14,6 +14,7 @@ workspace, showing all three assessment types and the Engagement Hub.
 | `latest-llm.html` | LLM Assessment | Entry point -- redirects to the timestamped file below |
 | `2026-08-24-08-32-09-llm-assessment.html` | LLM Assessment | LLM provider benchmark results |
 | `engagement-hub.html` | Portfolio / Engagement Hub | Multi-app portfolio summary (HTML Portal, Enterprise) |
+| `swao-orbit.html` | SWAO Orbit (simulation) | Enterprise architecture generated from assessment results; a hand-built simulation for feedback, not a released feature. Generated in the private repository from `docs/simulations/swao-orbit/` (`node tools/bundle-standalone.cjs`) |
 
 ## How to view
 

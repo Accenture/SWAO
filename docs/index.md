@@ -40,6 +40,12 @@ features:
 
 </div>
 
+<div class="swao-release-banner">
+
+**Preview: SWAO Orbit.** Cloud, data and compliance architecture generated from your assessment results, as a clickable simulation with a guided tour. [Try it and tell us what you think](/orbit).
+
+</div>
+
 ## What you get
 
 <div class="swao-outputs">

@@ -26,6 +26,8 @@ const FILES = [
   { src: 'tui-keys.md', dst: 'tui-keys.md' },
   { src: 'malware-scanning.md', dst: 'malware-scanning.md' },
   { src: 'assessment-dimension-catalogue.md', dst: 'assessment-dimension-catalogue.md' },
+  { src: 'orbit.md', dst: 'orbit.md' },
+  { src: 'de/orbit.md', dst: 'de/orbit.md' },
   // README.md -> index.md: VitePress routes directory root from index.md
   { src: 'samples/README.md', dst: 'samples/index.md' },
   { src: 'de/index.md', dst: 'de/index.md' },
