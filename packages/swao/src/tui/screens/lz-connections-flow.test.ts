@@ -25,6 +25,7 @@ import {
   lzAppLinkGuidance,
   visibleActions,
   buildRefreshArgs,
+  sameSignInCompanions,
   awsSessionKeyScopes,
   expiredSessionAt,
   lzAppLinkRows,
@@ -171,5 +172,37 @@ describe('#4399 parseConnectionProbe: verdict line and identity line', () => {
       '  identity: groups: read-only admin, admin',
       '  coverage: 56 readable',
     ].join('\n'))).toEqual([{ scopeId: 'platform', identity: 'groups: read-only admin, admin', readOnly: 'refused', detail: ['coverage: 56 readable'] }]);
+  });
+});
+
+describe('#4618: one AWS SSO sign-in for the expired scopes of the same start URL', () => {
+  const P = (name: string, startUrl: string, ssoRegion = 'eu-west-1'): { name: string; startUrl: string; ssoRegion: string; accountId: string; roleName: string } =>
+    ({ name, startUrl, ssoRegion, accountId: '111122223333', roleName: 'ReadOnly' });
+  const scopes = [
+    { lzId: 'aws-test', scopeId: 'platform', expired: true },
+    { lzId: 'aws-test', scopeId: 'log-archive', expired: true },
+    { lzId: 'aws-test', scopeId: 'audit', expired: true },
+    { lzId: 'aws-test', scopeId: 'fresh', expired: false },
+    { lzId: 'aws-test', scopeId: 'two', expired: true },
+    { lzId: 'aws-other', scopeId: 'platform', expired: true },
+  ];
+  const profiles: Record<string, ReturnType<typeof P>[]> = {
+    'log-archive': [P('logs', 'https://a.example/start/')],
+    audit: [P('audit', 'https://b.example/start')],
+    fresh: [P('fresh', 'https://a.example/start')],
+    two: [P('x', 'https://a.example/start'), P('y', 'https://a.example/start')],
+  };
+  it('takes the expired scopes of the same landing zone whose one fitting profile has the same start URL and region', () => {
+    const got = sameSignInCompanions({ lzId: 'aws-test', scopeId: 'platform' }, scopes, P('plat', 'https://a.example/start'), (_lz, sc) => {
+      if (sc === 'boom') throw new Error('x');
+      return profiles[sc] ?? [];
+    });
+    expect(got).toEqual(['log-archive']);
+    expect(sameSignInCompanions({ lzId: 'aws-test', scopeId: 'platform' }, scopes, P('plat', 'https://a.example/start', 'eu-central-1'), (_lz, sc) => profiles[sc] ?? [])).toEqual([]);
+    expect(sameSignInCompanions({ lzId: 'aws-test', scopeId: 'platform' }, [{ lzId: 'aws-test', scopeId: 'boom', expired: true }], P('plat', 'https://a.example/start'), () => { throw new Error('unreadable'); })).toEqual([]);
+  });
+  it('the argv names the companions after the scope; the profile stays with the first scope', () => {
+    expect(buildRefreshArgs('aws-test', 'platform', 'plat', ['log-archive'])).toEqual(['lz', 'credentials', 'refresh', 'aws-test', 'platform', 'log-archive', '--profile', 'plat']);
+    expect(buildRefreshArgs('aws-test', 'platform', 'plat')).toEqual(['lz', 'credentials', 'refresh', 'aws-test', 'platform', '--profile', 'plat']);
   });
 });

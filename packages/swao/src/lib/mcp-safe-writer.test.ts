@@ -32,13 +32,30 @@ function fsError(code: string): NodeJS.ErrnoException {
 }
 
 /** A rename that fails with `code` for the first `failures` calls, then renames for real. */
+// #4582 class (preflight 2026-12-09): the simulated failures are the test's subject; the real rename after them
+// can still meet a short lock from a scanner or indexer on the fresh temp file, and the tests pass `sleep: () => {}`,
+// so the writer's own retries would run out at once. The real call waits that foreign lock out (up to about 1 s)
+// and counts as one call, so the assertions on the call count stay exact.
+function realRenameIgnoringForeignLock(src: string, dest: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      NODE_WRITER_FS.rename(src, dest);
+      return;
+    } catch (e) {
+      const c = (e as NodeJS.ErrnoException).code;
+      if (attempt >= 20 || (c !== 'EPERM' && c !== 'EACCES' && c !== 'EBUSY')) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
 function flakyRename(code: string, failures: number): { rename: WriterFs['rename']; calls: () => number } {
   let n = 0;
   return {
     rename: (src, dest) => {
       n++;
       if (n <= failures) throw fsError(code);
-      NODE_WRITER_FS.rename(src, dest);
+      realRenameIgnoringForeignLock(src, dest);
     },
     calls: () => n,
   };

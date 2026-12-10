@@ -39,9 +39,21 @@ import { fileURLToPath } from 'url';
 import type { McpHostDeps } from '../lib/mcp-chat-contract.js';
 import { normaliseNoLlmFlag } from '../bootstrap.js';
 import { buildConsultantProgram } from './consultant-program.js';
+import { installCrashHandlers } from '../lib/crash-handlers.js';
+
+// #3354: the same crash handlers as the Enterprise entry (src/index.ts, #1475,
+// #4021): an unhandled rejection or uncaught exception writes swao-crash.log
+// and ends the process with exit 1 instead of the bare Node default; a later
+// listener (TUI crash handler, MCP HTTP process guard) keeps its own handling.
+installCrashHandlers();
 
 // #1560: cap effective tier to Consultant for the Consultant binary.
-if (!process.env['SWAO_BINARY_TIER']) process.env['SWAO_BINARY_TIER'] = 'consultant';
+// #4598: both values are set unconditionally, like the Enterprise entry
+// (src/index.ts), so an inherited SWAO_BINARY_TIER or NODE_ENV from a parent
+// shell or process never changes the tier cap or the runtime mode of this
+// entry. Child spawns inherit both values.
+process.env['SWAO_BINARY_TIER'] = 'consultant';
+process.env['NODE_ENV'] = 'production';
 
 const cliSpawnDescriptor: McpHostDeps = (process as { pkg?: unknown }).pkg
   ? { swaoCliPath: process.execPath, cliIsScript: false }

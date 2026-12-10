@@ -36,6 +36,12 @@
 //      controls (`layer: governance`) of the selected frameworks are decided
 //      from those documents and written as lz-organisational.json; document
 //      paths only enter the local evidence map.
+//   6. #4643 (section 8.5): the posture of every evaluated scope becomes
+//      signals under the evidence_basis prefixes (lz-live-signals.yaml), and
+//      the host's Pass 11 (evaluateCompliance) decides every control of every
+//      selected framework from them (lz-live-compliance.yaml, the PassResult
+//      shape of an app run's 11-comp.yaml); the baseline keeps its rule
+//      verdicts, organisational verdicts are merged in.
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -59,6 +65,10 @@ import { resolveProviderCatalogue } from '../catalogue/loader.js';
 import { evaluateLzOrganisationalControls, lzOrganisationalControls, toLzOrganisationalResult } from '../evaluate/lz-organisational-eval.js';
 import type { LzOrganisationalDocument, LzOrganisationalEvaluation, LzOrganisationalFrameworkInput } from '../evaluate/lz-organisational-eval.js';
 import type { LzLiveEvalFramework } from '../evaluate/lz-live-eval.js';
+import { lzLivePostureSignals, LZ_LIVE_SIGNALS_FILE, LZ_LIVE_SIGNALS_SCHEMA } from '../evaluate/lz-live-posture-signals.js';
+import { lzLiveBaselineDecisions, lzLiveComplianceCounts, mergeLzOrganisationalVerdicts, LZ_LIVE_COMPLIANCE_FILE } from '../evaluate/lz-live-compliance.js';
+import type { LzLiveComplianceEvaluator } from '../evaluate/lz-live-compliance.js';
+import type { LzOrganisationalResult } from '@swao/core';
 import { LZ_SOVEREIGNTY_PINS } from '../catalogue/sovereignty-pins.js';
 
 export const LZ_LIVE_MANIFEST_FILE = 'manifest.json';
@@ -87,6 +97,13 @@ export interface LzLiveAssessOptions extends ScopeCtxOptions, ReadOnlyFlags {
    * are evaluated (for example `swao lz scan`).
    */
   ingestOrganisationalDocuments?: (lzDir: string) => Promise<readonly LzOrganisationalDocument[] | null>;
+  /**
+   * #4643 (Design 120 section 8.5): Pass 11 over the posture signals, injected
+   * by the host (which owns module-framework and the LLM provider). Without it
+   * the run writes its posture signals but no compliance result (for example
+   * `swao lz scan`).
+   */
+  evaluateCompliance?: LzLiveComplianceEvaluator;
 }
 
 export type LzLiveScopeRunStatus = 'complete' | 'refused' | 'failed';
@@ -358,15 +375,51 @@ export async function runLzLiveAssessment(opts: LzLiveAssessOptions): Promise<Lz
   }
   // #4050: the organisational result carries input names and references, never a document path.
   let organisationalFile: Record<string, unknown> | undefined;
+  let organisationalResult: LzOrganisationalResult | undefined;
   if (organisational) {
     const result = toLzOrganisationalResult(organisational, { lzId: lz.id, runId, generatedAt: startedAt.toISOString(), refOf: documentRef });
     writeFileSync(join(runDir, LZ_ORGANISATIONAL_RESULT_FILE), JSON.stringify(result, null, 2) + '\n');
+    organisationalResult = result;
     organisationalFile = {
       file: LZ_ORGANISATIONAL_RESULT_FILE,
       folder: result.folder,
       documents: result.documents,
       frameworks: result.frameworks.map((f) => ({ id: f.id, ...f.counts, out_of_scope: f.out_of_scope })),
     };
+  }
+  // #4643 (Design 120 section 8.5): posture signals and the Pass 11 evaluation of every selected framework.
+  let complianceFile: Record<string, unknown> | undefined;
+  if (scans.length > 0) {
+    const scopeBaselines = baselineResults.filter((b) => scans.some((sc) => sc.meta.scope_id === b.scope_id));
+    const posture = lzLivePostureSignals({
+      scans, baselineResults: scopeBaselines,
+      ...(selectedBaseline ? { baselineFramework: selectedBaseline.id } : {}),
+      checks: opts.checks, regions: regionFacts,
+    });
+    if (posture.dropped > 0) progress(`posture signals: ${posture.dropped} fact(s) beyond 99 per prefix not used`);
+    writeFileSync(join(runDir, LZ_LIVE_SIGNALS_FILE), yamlDump({ schema: LZ_LIVE_SIGNALS_SCHEMA, lz_id: lz.id, run_id: runId, signals: posture.signals, not_evidenced: posture.not_evidenced }, { noRefs: true, lineWidth: 160 }));
+    progress(`posture signals: ${posture.signals.length} signal(s), ${posture.not_evidenced.length} fact(s) not evidenced (unverified)`);
+    complianceFile = { signals_file: LZ_LIVE_SIGNALS_FILE, signals: posture.signals.length };
+    if (opts.evaluateCompliance) {
+      const frameworkContext = readWorkspaceFrameworkContext(opts.workspaceRoot);
+      try {
+        const out = await opts.evaluateCompliance({
+          workspaceRoot: opts.workspaceRoot, lzDir: join(opts.workspaceRoot, 'landing-zones', lz.id), lzId: lz.id, runId,
+          assessedAt: startedAt.toISOString(), frameworks: selection.frameworks.map((f) => f.id), signals: posture.signals,
+          ...(frameworkContext ? { frameworkContext } : {}),
+          ...(selectedBaseline ? { baselineDecisions: lzLiveBaselineDecisions({ framework: selectedBaseline.id, baseline: selectedBaseline.baseline, sha256: selectedBaseline.sha256, runId, results: scopeBaselines }) } : {}),
+          progress,
+        });
+        const merged = mergeLzOrganisationalVerdicts(out.result, organisationalResult);
+        const result = { ...merged.result, assessment: { ...merged.result.assessment, lz_id: lz.id, run_id: runId, organisational_merged: merged.merged } };
+        writeFileSync(join(runDir, LZ_LIVE_COMPLIANCE_FILE), yamlDump(result, { noRefs: true, lineWidth: 160 }));
+        const counts = lzLiveComplianceCounts(result);
+        for (const c of counts) progress(`compliance ${c.id}: ${c.satisfied} satisfied, ${c.partial} partial, ${c.gap} gap, ${c.unknown} unknown, ${c.na} n/a`);
+        complianceFile = { file: LZ_LIVE_COMPLIANCE_FILE, ...complianceFile, frameworks: counts, organisational_merged: merged.merged, ...(out.llm ? { llm: out.llm } : {}) };
+      } catch (err) {
+        progress(`compliance evaluation not run (${(err instanceof Error ? err.message : String(err)).slice(0, 200)})`);
+      }
+    }
   }
   const finishedAt = (opts.now ?? (() => new Date()))();
   const frameworks: LzLiveManifestFramework[] = selection.manifest;
@@ -392,6 +445,8 @@ export async function runLzLiveAssessment(opts: LzLiveAssessOptions): Promise<Lz
       results: baselineFiles,
     } } : {}),
     ...(organisationalFile ? { organisational: organisationalFile } : {}),
+    // #4643 (Design 120 section 8.5): posture signals, compliance result and the LLM usage of Pass 11.
+    ...(complianceFile ? { compliance: complianceFile } : {}),
     // #3596: true when any scope of this run was served by a mock CSP.
     simulated: manifestScopes.some((m) => m['simulated'] !== undefined),
     scopes: manifestScopes,

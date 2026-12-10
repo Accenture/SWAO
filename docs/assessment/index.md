@@ -209,7 +209,7 @@ Run `swao assess --help` for the full option list, or see the
 
 ## In the terminal interface (TUI)
 
-Run `swao` without arguments and choose **3 Run Assessment**. The type menu lists the
+Run `swao menu` and choose **3 Run Assessment**. The type menu lists the
 four surfaces in this order:
 
 ```

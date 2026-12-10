@@ -48,6 +48,11 @@ pnpm lint
 
 # Full test suite
 pnpm test
+
+# Build and run SWAO from source (also the fallback where a managed Windows
+# notebook holds the unsigned binary, see docs/runbooks/windows-binary-allowlisting.md)
+pnpm run build
+node dist/index.js menu
 ```
 
 Provider contract tests (requires a running provider):

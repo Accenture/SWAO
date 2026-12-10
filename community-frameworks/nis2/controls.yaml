@@ -45,6 +45,7 @@ controls:
       for repeated or wilful infringements of Art. 21 measures (NIS2 Art. 20(1)).
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -67,6 +68,7 @@ controls:
       control assessment practices, and incident reporting obligations (NIS2 Art. 20(2)).
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -86,6 +88,7 @@ controls:
       changes to the entity's cybersecurity risk posture.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -106,6 +109,7 @@ controls:
       two weeks.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -126,6 +130,7 @@ controls:
       framework shall be proportionate to the risk and size of the entity, reviewed
       at least annually, and approved by the management body.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -145,6 +150,7 @@ controls:
       be documented, reviewed at least annually or after significant changes, and
       used to prioritise security investments and controls.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -163,6 +169,7 @@ controls:
       Policies shall be proportionate to the entity's size, risk exposure, and sector
       classification as essential or important.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -182,6 +189,7 @@ controls:
       Technical and organisational measures shall address each of the ten minimum
       measures specified in NIS2 Art. 21(2).
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -198,6 +206,7 @@ controls:
       and after any major cybersecurity incident, major change to network or information
       systems, or significant change in the threat landscape affecting the entity's sector.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -217,6 +226,7 @@ controls:
       proportionality of cybersecurity measures.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -262,6 +272,7 @@ controls:
       number of affected users, duration of disruption, geographic spread, economic
       loss, reputational damage, and risk to public safety or other entities.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -281,6 +292,7 @@ controls:
       of unlawful or malicious acts and whether it may have cross-border impact.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -300,6 +312,7 @@ controls:
       indicators of compromise where available, and the status of containment.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -319,6 +332,7 @@ controls:
       cross-border impact where applicable.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -337,6 +351,7 @@ controls:
       actions. Findings shall be reported to the management body and corrective measures
       tracked to completion.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -359,6 +374,7 @@ controls:
       crisis management roles, fallback procedures, and communication protocols aligned
       with the entity's criticality classification (EE/IE).
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -378,6 +394,7 @@ controls:
       shall prevent single-region failure from causing total service loss.
     severity_default: high
     evidence_basis:
+      - signal_prefix: TF
       - context_input: ops_runbooks
       - context_input: solution_arch
     maps_to:
@@ -397,6 +414,7 @@ controls:
       three years for regulatory inspection.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -415,6 +433,7 @@ controls:
       crisis scenarios. Secure emergency communication channels (encrypted voice/text)
       shall be available and tested annually.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -435,6 +454,7 @@ controls:
       shall be tested at least annually.
     severity_default: high
     evidence_basis:
+      - signal_prefix: STATE
       - context_input: ops_runbooks
     maps_to:
       - ISO_27001_A.8.13
@@ -457,6 +477,7 @@ controls:
       shall address supplier risk assessment, contractual security requirements, and
       monitoring of supplier security posture over the duration of the relationship.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -476,6 +497,7 @@ controls:
       supplier's security practices, vulnerabilities in their products, and any
       relevant sector authority guidance on supply chain risk.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -495,6 +517,7 @@ controls:
       rights, security update obligations, and data handling restrictions.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -531,6 +554,7 @@ controls:
       for multiple critical functions), risk mitigation measures shall be documented
       and presented to the management body annually.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -614,6 +638,7 @@ controls:
       defined timescales and reported to the management body.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -655,6 +680,7 @@ controls:
       The policy shall reference national cryptographic authority guidance (e.g.,
       BSI TR-02102) and be reviewed annually or when algorithm guidance is updated.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -713,6 +739,7 @@ controls:
       receive training covering their specific oversight and approval responsibilities
       under NIS2 Art. 20. Training records shall be maintained.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -733,6 +760,7 @@ controls:
       personnel in high-sensitivity roles.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -825,6 +853,7 @@ controls:
       and text communication tools. Use of unencrypted public messaging platforms for
       sensitive operational discussions is prohibited.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -840,6 +869,7 @@ controls:
       primary network and information systems (to remain functional during incidents)
       and tested at least annually.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -897,6 +927,7 @@ controls:
       services. The VDP shall define the scope, reporting channel, response timelines,
       and safe harbour statement for good-faith researchers.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -913,6 +944,7 @@ controls:
       and incident detection processes. For essential entities, participation in ISAC
       information sharing is strongly recommended.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:

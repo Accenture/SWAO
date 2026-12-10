@@ -117,8 +117,20 @@ describe('score formulas (Design 117 section 5)', () => {
   it('app KPIs', () => {
     const k = appKpis({ nloc: 10_000, decisionPoints: 2000, duplicatedLines: 500, ips: 5, urls: 20, markers: 30, hotspotNloc: 2000 })!;
     // density 20 -> 100 - (20-15)*4 = 80; maintainability 100 - 20 - min(20, 3*2) = 74;
-    // duplication 100 - 5*2 = 90; hygiene 100 - 10*(20+10)/10 = 70; overall (80+74+90+70)/4 = 78.5 -> 79
-    expect(k).toEqual({ complexity: 80, maintainability: 74, duplication: 90, configuration_hygiene: 70, overall: 79 });
+    // duplication 100 - 5*2 = 90; hygiene 100 / (1 + 3/10) = 76.9 -> 77 (#4560); overall (80+74+90+77)/4 = 80.25 -> 80
+    expect(k).toEqual({ complexity: 80, maintainability: 74, duplication: 90, configuration_hygiene: 77, overall: 80 });
+  });
+
+  it('#4560: configuration hygiene is a smooth curve, 50 at 10 weighted endpoints per KLOC, never 0', () => {
+    const hyg = (urls: number, ips = 0) => appKpis({ nloc: 10_000, decisionPoints: 0, duplicatedLines: 0, ips, urls, markers: 0, hotspotNloc: 0 })!.configuration_hygiene;
+    expect(hyg(0)).toBe(100);
+    expect(hyg(10)).toBe(91); // density 1
+    expect(hyg(100)).toBe(50); // density 10: the old formula gave 0
+    expect(hyg(50, 25)).toBe(50); // an IP weighs two URLs
+    expect(hyg(1000)).toBe(9); // density 100
+    expect(hyg(10_000)).toBeGreaterThan(0); // density 1,000
+    // no cliff: each step of one weighted endpoint per KLOC moves the score by at most 10 points
+    for (let u = 0; u < 300; u += 10) expect(hyg(u) - hyg(u + 10)).toBeLessThanOrEqual(10);
   });
 
   it('no production code -> null KPIs', () => {

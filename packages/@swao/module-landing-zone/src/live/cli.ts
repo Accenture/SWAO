@@ -22,8 +22,9 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dump as yamlDump } from 'js-yaml';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import type { Command } from 'commander';
-import { CredentialStore, LicenseGuard, providerLabel, LZ_EVIDENCE_MAP_FILE, LZ_LIVE_STALENESS_DAYS, LZ_SCOPE_PURPOSES, LzEvidenceRefError, LzLiveScanSchema, findWorkspace, formatLzProbeIdentityLine, formatLzProbeScopeLine, lzExpiredSessionLine, lzTokenRefreshHint } from '@swao/core';
+import { CredentialStore, LicenseGuard, logPortfolio, providerLabel, LZ_EVIDENCE_MAP_FILE, LZ_LIVE_STALENESS_DAYS, LZ_SCOPE_PURPOSES, LzEvidenceRefError, LzLiveScanSchema, findWorkspace, formatLzProbeIdentityLine, formatLzProbeScopeLine, lzExpiredSessionLine, lzTokenRefreshHint } from '@swao/core';
 import type { LzLiveScan, LzScopePurpose, LzServiceCatalogue } from '@swao/core';
 import { readLandingZones, runLzConnect, runLzProbe } from './session.js';
 import { describeLandingZones, expiringScopes, formatLandingZones, formatRemaining, parseDuration, runLzRemove } from './connections.js';
@@ -46,7 +47,7 @@ import { formatLzLivePortfolio, runLzLivePortfolio } from './portfolio.js';
 import { isLzCatalogueLookupDir, resolveProviderCatalogue } from '../catalogue/loader.js';
 import { LZ_SOVEREIGNTY_PINS } from '../catalogue/sovereignty-pins.js';
 import { parseCredentialsFrom } from './credential-reuse.js';
-import { isAwsSignInUrl, openAwsSignInUrl, refreshAwsSsoScope, storeScopeAwsProfile } from './aws/aws-sso-scope.js';
+import { AWS_SSO_REFRESH_DUE_WINDOW_MS, dueAwsSessionScopes, formatAwsSsoRefreshSummary, isAwsSignInUrl, openAwsSignInUrl, refreshAwsSsoScopes, sessionKeysScope, storeScopeAwsProfile } from './aws/aws-sso-scope.js';
 import type { AwsSsoScopeOptions } from './aws/aws-sso-scope.js';
 
 export interface LzLiveCliDeps extends ScopeCtxOptions {
@@ -215,6 +216,11 @@ export interface CredentialsRefreshCliOptions {
   awsProfile?: string;
   /** #4496: commander's --no-browser (false): print the URL only. */
   browser?: boolean;
+  /**
+   * #4618: of the named scopes refresh only the due ones (no stored keys, or
+   * the session expired or expires within 15 min). Implied without a scope.
+   */
+  expiredOnly?: boolean;
 }
 
 /**
@@ -222,45 +228,116 @@ export interface CredentialsRefreshCliOptions {
  * #4496: `openUrl` opens the sign-in URL; without it nothing is opened (the
  * command registration passes the browser opener, tests do not).
  */
-export type CredentialsRefreshSeams = Partial<Pick<AwsSsoScopeOptions, 'home' | 'oidcBaseUrl' | 'portalBaseUrl' | 'sleep' | 'now'>> & { openUrl?: (url: string) => boolean };
+export type CredentialsRefreshSeams = Partial<Pick<AwsSsoScopeOptions, 'home' | 'oidcBaseUrl' | 'portalBaseUrl' | 'sleep' | 'now'>> & {
+  openUrl?: (url: string) => boolean;
+  /**
+   * #4496: asks a yes/no question on the terminal (Enter means Yes). The
+   * command registration passes it only when stdin and stdout are a terminal,
+   * so a script, a pipe or the TUI child never waits for an answer.
+   */
+  askYesNo?: (question: string) => Promise<boolean>;
+};
+
+/** #4496: the outcome of the browser open of the AWS sign-in URL, logged as `lz.credentials.signin_url.opened`. */
+export type SignInUrlOpenOutcome = 'opened' | 'browser_not_started' | 'host_not_allowed' | 'skipped_no_browser';
+
+/** #4496: a yes/no question on the terminal; Enter, y or yes means Yes. */
+export function askYesNoOnTerminal(question: string): Promise<boolean> {
+  return new Promise((resolveAnswer) => {
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(`${question} [Y/n] `, (answer) => {
+      rl.close();
+      resolveAnswer(isYesAnswer(answer));
+    });
+  });
+}
+
+/** #4496: Enter (empty), y or yes (any case) is Yes. */
+export function isYesAnswer(answer: string): boolean {
+  const a = answer.trim().toLowerCase();
+  return a === '' || a === 'y' || a === 'yes';
+}
+
+/** #4496: the CLI question after a refresh with a profile the scope does not name yet (the TUI asks the same in Landing Zone Connections). */
+export function awsProfileStoreQuestion(profile: string, lzId: string, scopeId: string): string {
+  return `Use ${profile} for ${lzId} / ${scopeId} from now on? (stored as aws_profile in .swao.yml)`;
+}
 
 /** #4496: the prefix of the code line; the URL line holds the URL only (the TUI shows both on full-width lines of their own). */
 export const AWS_SSO_CODE_LINE_PREFIX = 'code: ';
 
 /**
- * #4459 (Design 120 section 6.2): `swao lz credentials refresh <lz-id> <scope-id>`.
+ * #4459 (Design 120 section 6.2): `swao lz credentials refresh <lz-id> [scope-ids...]`.
  * Signs in to AWS IAM Identity Center with the device authorisation flow and
- * stores the new short-term keys of an AWS session-keys scope. Prints the
+ * stores the new short-term keys of AWS session-keys scopes. Prints the
  * verification URL and the user code only; never a token or key. The calls
  * are sign-in calls; nothing is written to the tenant.
+ * #4618: several scopes share one device sign-in per SSO start URL and SSO
+ * region. Without a scope the due AWS session-keys scopes of the landing zone
+ * are refreshed (no stored keys, or the session expired or expires within
+ * 15 min, `dueAwsSessionScopes`); `--expired-only` applies the same rule to
+ * the named scopes. `--profile` / `--aws-profile` name the profile of the
+ * first named scope and need a scope. One result line per scope and one
+ * summary line (`formatAwsSsoRefreshSummary`). Exit 0 when every scope was
+ * refreshed or none was due; 2 when a scope was not refreshed.
  */
-export async function lzCredentialsRefreshAction(lzId: string, scopeId: string, o: CredentialsRefreshCliOptions, deps: LzLiveCliDeps, seams: CredentialsRefreshSeams = {}): Promise<number> {
+export async function lzCredentialsRefreshAction(lzId: string, scopeIds: string | readonly string[] | undefined, o: CredentialsRefreshCliOptions, deps: LzLiveCliDeps, seams: CredentialsRefreshSeams = {}): Promise<number> {
   try {
     requireLzLiveFeature(deps.guard, 'connect');
     let waitingShown = false;
-    const { openUrl, ...flowSeams } = seams;
+    const { openUrl, askYesNo, ...flowSeams } = seams;
     const workspaceRoot = workspaceOf(deps);
+    const named = scopeIds === undefined ? [] : typeof scopeIds === 'string' ? [scopeIds] : [...scopeIds];
     const profileName = o.awsProfile !== undefined && o.awsProfile !== '' ? o.awsProfile : o.profile;
-    const r = await refreshAwsSsoScope({
+    if (named.length === 0 && profileName !== undefined) {
+      deps.err('[lz live] --profile and --aws-profile name the AWS profile of one scope; name the scope too (swao lz credentials refresh <lz-id> <scope-id> --profile <aws-profile>)');
+      return 1;
+    }
+    let scopes = named;
+    if (named.length === 0 || o.expiredOnly === true) {
+      scopes = await dueAwsSessionScopes({ workspaceRoot, lzId, store: deps.store, ...(named.length > 0 ? { among: named } : {}) });
+      const window = `${Math.round(AWS_SSO_REFRESH_DUE_WINDOW_MS / 60000)} min`;
+      if (scopes.length === 0) {
+        deps.out(`no AWS session-keys scope of ${lzId}${named.length > 0 ? ` among ${named.join(', ')}` : ''} is expired or expires within ${window}; nothing to refresh`);
+        return 0;
+      }
+      deps.out(`AWS session-keys scopes of ${lzId} to refresh (no stored keys, expired or expiring within ${window}): ${scopes.join(', ')}`);
+    }
+    const first = named[0];
+    const outcome = await refreshAwsSsoScopes({
       ...flowSeams,
       workspaceRoot,
       lzId,
-      scopeId,
+      scopes: scopes.map((scopeId) => ({ scopeId, ...(profileName !== undefined && scopeId === first ? { profileName } : {}) })),
       store: deps.store,
-      ...(profileName !== undefined ? { profileName } : {}),
       env: deps.env ?? process.env,
       ...(deps.fetchImpl ? { transport: deps.fetchImpl } : {}),
-      onPrompt: (p) => {
+      onPrompt: (p, groupScopes) => {
+        waitingShown = false;
         // #4496: the URL and the code each on a line of their own, nothing else on it, so the URL copies as one piece.
+        // #4618: one sign-in serves every scope of the same SSO start URL; the line names them.
         const url = p.verificationUriComplete ?? p.verificationUri;
-        deps.out(`AWS SSO sign-in for ${lzId} / ${scopeId}: open this URL in a browser and confirm the code (the code expires in ${Math.round(p.expiresInS / 60)} min):`);
+        const shared = groupScopes.length > 1 ? ` (one sign-in for ${groupScopes.length} scopes of the same SSO start URL)` : '';
+        deps.out(`AWS SSO sign-in for ${lzId} / ${groupScopes.join(', ')}${shared}: open this URL in a browser and confirm the code (the code expires in ${Math.round(p.expiresInS / 60)} min):`);
         deps.out(url);
         deps.out(`${AWS_SSO_CODE_LINE_PREFIX}${p.userCode}`);
-        if (o.browser !== false && openUrl) {
+        let openOutcome: SignInUrlOpenOutcome | undefined;
+        if (o.browser === false) openOutcome = 'skipped_no_browser';
+        else if (openUrl) {
           // #4555: tell an unknown sign-in host apart from a browser that could not start
-          deps.out(openUrl(url) ? '  opened in the default browser; if no window appears, open the URL above'
-            : isAwsSignInUrl(url) ? '  no browser could be started; open the URL above'
+          openOutcome = openUrl(url) ? 'opened' : isAwsSignInUrl(url) ? 'browser_not_started' : 'host_not_allowed';
+          deps.out(openOutcome === 'opened' ? '  opened in the default browser; if no window appears, open the URL above'
+            : openOutcome === 'browser_not_started' ? '  no browser could be started; open the URL above'
             : '  not opened automatically: the sign-in host is not on the AWS allow list; open the URL above');
+        }
+        // #4496: record the browser open so an owner test can tell whether SWAO opened the URL.
+        // The host only: the URL carries the user code. #4618: once per sign-in, with every scope it serves.
+        if (openOutcome !== undefined) {
+          let host = '';
+          try { host = new URL(url).hostname; } catch { /* not a URL: host stays empty */ }
+          logPortfolio(openOutcome === 'opened' || openOutcome === 'skipped_no_browser' ? 'info' : 'warn', 'lz.credentials.signin_url.opened',
+            `AWS sign-in URL for ${lzId}/${groupScopes.join(',')}: ${openOutcome.replace(/_/g, ' ')}`,
+            { context: { lz_id: lzId, scope_id: groupScopes[0], ...(groupScopes.length > 1 ? { scope_ids: [...groupScopes] } : {}), outcome: openOutcome, ok: openOutcome === 'opened', host } });
         }
       },
       onWaiting: () => {
@@ -269,15 +346,30 @@ export async function lzCredentialsRefreshAction(lzId: string, scopeId: string, 
         deps.out('  waiting for the sign-in in the browser ...');
       },
     });
-    deps.out(`stored 4 credential field(s) for ${lzId} / ${scopeId} from the AWS profile ${r.profile}: ${r.storedKeys.join(', ')}`);
-    deps.out(`  the session expires at ${r.expiresAt}; run this command again after that`);
-    // #4496: --aws-profile stores the profile for the next refresh (minimal-patch writer).
-    if (o.awsProfile !== undefined && o.awsProfile !== '') {
-      deps.out(storeScopeAwsProfile(workspaceRoot, lzId, scopeId, r.profile)
-        ? `  aws_profile ${r.profile} stored for ${lzId} / ${scopeId} in .swao.yml`
-        : `  aws_profile of ${lzId} / ${scopeId} is ${r.profile} already`);
+    for (const r of outcome.results) {
+      if (!r.ok) {
+        deps.err(`[lz live] AWS SSO refresh of ${lzId} / ${r.scopeId}: ${r.reason}`);
+        continue;
+      }
+      deps.out(`stored 4 credential field(s) for ${lzId} / ${r.scopeId} from the AWS profile ${r.profile}: ${r.storedKeys.join(', ')}`);
+      deps.out(`  the session expires at ${r.expiresAt}; run this command again after that`);
+      // #4496: --aws-profile stores the profile for the next refresh (minimal-patch writer); it names the first scope's profile.
+      if (r.scopeId === first && o.awsProfile !== undefined && o.awsProfile !== '') {
+        deps.out(storeScopeAwsProfile(workspaceRoot, lzId, r.scopeId, r.profile)
+          ? `  aws_profile ${r.profile} stored for ${lzId} / ${r.scopeId} in .swao.yml`
+          : `  aws_profile of ${lzId} / ${r.scopeId} is ${r.profile} already`);
+      } else if (askYesNo && sessionKeysScope(workspaceRoot, lzId, r.scopeId).awsProfile !== r.profile) {
+        // #4496: interactive CLI parity of the TUI question: a profile the scope does not name yet.
+        if (await askYesNo(awsProfileStoreQuestion(r.profile, lzId, r.scopeId))) {
+          storeScopeAwsProfile(workspaceRoot, lzId, r.scopeId, r.profile);
+          deps.out(`  aws_profile ${r.profile} stored for ${lzId} / ${r.scopeId} in .swao.yml`);
+        } else {
+          deps.out(`  aws_profile of ${lzId} / ${r.scopeId} not changed; pass --aws-profile ${r.profile} to store it later`);
+        }
+      }
     }
-    return 0;
+    deps.out(formatAwsSsoRefreshSummary(lzId, outcome));
+    return outcome.results.every((r) => r.ok) ? 0 : 2;
   } catch (err) {
     return fail(err, deps);
   }
@@ -664,13 +756,17 @@ export function registerLzLive(lz: Command): void {
     .command('credentials')
     .description('Landing zone credentials in the SWAO vault (Design 120 section 6.2).');
   credentials
-    .command('refresh <lz-id> <scope-id>')
-    .description('Refresh the AWS SSO session of an AWS session-keys scope: sign in in the browser (device code), then the new short-term keys and their expiry are stored in the vault. Shows only the URL and the code; SWAO stays read-only towards the cloud.')
-    .option('--profile <aws-profile>', 'SSO profile of the AWS config file (default: aws_profile of the scope in .swao.yml, else the profile of the scope target account)')
-    .option('--aws-profile <aws-profile>', 'sign in with this SSO profile and store it as aws_profile of the scope after a successful refresh')
+    .command('refresh <lz-id> [scope-ids...]')
+    .description('Refresh the AWS SSO session of AWS session-keys scopes: sign in in the browser (device code), then the new short-term keys and their expiry are stored in the vault, one sign-in per SSO start URL for all scopes (#4618). Without a scope: every session-keys scope of the landing zone without stored keys or whose session expired or expires within 15 min. Shows only the URL and the code; SWAO stays read-only towards the cloud.')
+    .option('--profile <aws-profile>', 'SSO profile of the AWS config file for the first named scope (default: aws_profile of the scope in .swao.yml, else the profile of the scope target account)')
+    .option('--aws-profile <aws-profile>', 'sign in with this SSO profile for the first named scope and store it as its aws_profile after a successful refresh')
+    .option('--expired-only', 'of the named scopes refresh only those without stored keys or whose session expired or expires within 15 min (the default without a scope)')
     .option('--no-browser', 'print the sign-in URL only; do not open the default browser')
-    .action(async (lzId: string, scopeId: string, o: CredentialsRefreshCliOptions) => {
-      process.exitCode = await lzCredentialsRefreshAction(lzId, scopeId, o, defaultDeps(), { openUrl: (url) => openAwsSignInUrl(url) });
+    .action(async (lzId: string, scopeIds: string[], o: CredentialsRefreshCliOptions) => {
+      process.exitCode = await lzCredentialsRefreshAction(lzId, scopeIds, o, defaultDeps(), {
+        openUrl: (url) => openAwsSignInUrl(url),
+        ...(process.stdin.isTTY && process.stdout.isTTY ? { askYesNo: askYesNoOnTerminal } : {}),
+      });
     });
 
   lz
@@ -764,7 +860,7 @@ export interface LzLiveAssessCliOptions extends ReadOnlyFlags {
 export async function lzLiveAssessAction(
   lzId: string,
   o: LzLiveAssessCliOptions,
-  deps: LzLiveCliDeps & { checks: readonly LzLiveCheckDefinition[]; swaoVersion?: string; ingestOrganisationalDocuments?: LzLiveAssessOptions['ingestOrganisationalDocuments'] },
+  deps: LzLiveCliDeps & { checks: readonly LzLiveCheckDefinition[]; swaoVersion?: string; ingestOrganisationalDocuments?: LzLiveAssessOptions['ingestOrganisationalDocuments']; evaluateCompliance?: LzLiveAssessOptions['evaluateCompliance'] },
 ): Promise<number> {
   try {
     requireLzLiveFeature(deps.guard, 'assess');
@@ -807,13 +903,15 @@ export async function lzLiveAssessAction(
 export async function runLzLiveAssessCli(
   lzId: string,
   o: LzLiveAssessCliOptions,
-  host: { checks: readonly LzLiveCheckDefinition[]; swaoVersion?: string; cwd?: string; ingestOrganisationalDocuments?: LzLiveAssessOptions['ingestOrganisationalDocuments'] },
+  host: { checks: readonly LzLiveCheckDefinition[]; swaoVersion?: string; cwd?: string; ingestOrganisationalDocuments?: LzLiveAssessOptions['ingestOrganisationalDocuments']; evaluateCompliance?: LzLiveAssessOptions['evaluateCompliance'] },
 ): Promise<number> {
   registerBuiltInLiveLzDrivers();
   return lzLiveAssessAction(lzId, o, {
     ...defaultDeps(), ...(host.cwd ? { cwd: host.cwd } : {}), checks: host.checks, swaoVersion: host.swaoVersion,
     // #4050: the host routes landing-zones/<lz-id>/ingestion/ through Pass 00.
     ...(host.ingestOrganisationalDocuments ? { ingestOrganisationalDocuments: host.ingestOrganisationalDocuments } : {}),
+    // #4643: the host's Pass 11 over the posture signals (Design 120 section 8.5).
+    ...(host.evaluateCompliance ? { evaluateCompliance: host.evaluateCompliance } : {}),
   });
 }
 

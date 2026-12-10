@@ -52,6 +52,7 @@ controls:
       is reviewed at least annually, updated following material changes to the
       business or threat landscape, and communicated to all relevant stakeholders.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_GOV_01-strategy-governance-framework.md" }
     references:
@@ -84,6 +85,7 @@ controls:
       Escalation paths for cybersecurity decisions and incident reporting to the
       board must be formally documented and tested at Level 3 (Defined).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_GOV_02-management-structure-ownership.md" }
     references:
@@ -117,6 +119,7 @@ controls:
       significant incidents, regulatory changes, or material changes to the
       organisation's environment. Exceptions must be formally tracked and approved.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_GOV_03-policies-procedures.md" }
     references:
@@ -149,6 +152,7 @@ controls:
       clauses in employment contracts, and offboarding procedures -- must be
       implemented and documented at Level 3 (Defined).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_GOV_04-roles-responsibilities.md" }
     references:
@@ -182,6 +186,7 @@ controls:
       communicated to all relevant stakeholders, and reviewed at least annually
       or following significant incidents.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_GOV_05-risk-appetite-tolerance.md" }
     references:
@@ -214,6 +219,7 @@ controls:
       (Defined), audit methodologies are standardised, findings are tracked to
       closure, and repeated findings trigger root-cause analysis and escalation.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_GOV_06-compliance-internal-audit.md" }
     references:
@@ -253,6 +259,7 @@ controls:
       3 (Defined), the process follows a documented organisation-wide methodology
       and risk results feed directly into investment and remediation decisions.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RISK_01-risk-management-process.md" }
     references:
@@ -287,6 +294,7 @@ controls:
       methodology is applied consistently, results are documented, and residual
       risk is formally accepted or escalated to senior management.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RISK_02-third-party-risk-assessment.md" }
     references:
@@ -323,6 +331,7 @@ controls:
       compliance status and material gaps are reported to senior management on a
       regular basis.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RISK_03-regulatory-compliance-monitoring.md" }
     references:
@@ -356,6 +365,7 @@ controls:
       reliable, and reporting timelines are consistently met. The board formally
       acknowledges receipt and approves material risk decisions.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RISK_04-cyber-risk-reporting.md" }
     references:
@@ -398,6 +408,7 @@ controls:
       process follows a documented organisation-wide standard with regular automated
       reconciliation.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_OPS_01-asset-management-classification.md" }
     references:
@@ -468,6 +479,7 @@ controls:
       each classification tier. Data flows involving regulated data must be
       documented and kept current.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_OPS_03-data-classification-protection.md" }
     references:
@@ -504,6 +516,7 @@ controls:
       is reviewed following significant changes.
     severity_default: high
     evidence_basis:
+      - { signal_prefix: EGR }
       - { context_input: "evidence/SAMA_CSF_OPS_04-network-security-architecture.md" }
     references:
       - "https://www.sama.gov.sa/en-US/RulesInstructions/BankingRules/Pages/CyberSecurityFramework.aspx"
@@ -574,6 +587,7 @@ controls:
       compliance against SLAs is measured and reported.
     severity_default: high
     evidence_basis:
+      - { signal_prefix: SBOM }
       - { context_input: "evidence/SAMA_CSF_OPS_06-vulnerability-patch-management.md" }
     references:
       - "https://www.sama.gov.sa/en-US/RulesInstructions/BankingRules/Pages/CyberSecurityFramework.aspx"
@@ -682,6 +696,7 @@ controls:
       annually. At Level 3 (Defined), physical security standards are documented
       and consistently applied across all locations.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_OPS_09-physical-environmental-security.md" }
     references:
@@ -717,6 +732,7 @@ controls:
       SSDLC standards and change management procedures are documented and consistently
       applied.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_OPS_10-application-security-change-management.md" }
     references:
@@ -752,6 +768,7 @@ controls:
       email security standards are documented, consistently applied across the
       organisation, and compliance is measured and reported.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_OPS_11-email-endpoint-security.md" }
     references:
@@ -786,6 +803,7 @@ controls:
       curriculum, completion rates are tracked, and programme effectiveness is
       measured (e.g., via simulated phishing campaigns) and reported to management.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_OPS_12-awareness-training-programme.md" }
     references:
@@ -827,6 +845,7 @@ controls:
       arrangements -- must be observed. At Level 3 (Defined), the third-party
       governance process is standardised and applied consistently.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_3P_01-third-party-outsourcing-governance.md" }
     references:
@@ -864,6 +883,7 @@ controls:
       services. This requirement applies to public and hybrid cloud; private internal
       cloud is out of scope for section 3.4.3.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_3P_02-cloud-adoption-policy-due-diligence.md" }
     references:
@@ -903,6 +923,7 @@ controls:
       irreversible deletion on termination.
     severity_default: critical
     evidence_basis:
+      - { signal_prefix: LZ }
       - { context_input: "evidence/SAMA_CSF_3P_03-cloud-data-residency-notification.md" }
     references:
       - "https://www.sama.gov.sa/en-US/RulesInstructions/BankingRules/Pages/CyberSecurityFramework.aspx"
@@ -937,6 +958,7 @@ controls:
       Level 3 (Defined), supply chain security requirements are documented, applied
       consistently, and reviewed at least annually.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_3P_04-supply-chain-provider-security.md" }
     references:
@@ -980,6 +1002,7 @@ controls:
       and plans are tested at defined intervals through tabletop exercises,
       simulations, or full failover tests.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RES_01-business-continuity-management.md" }
     references:
@@ -1018,6 +1041,7 @@ controls:
       DR follows a standardised methodology and test results are reported to senior
       management.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RES_02-disaster-recovery-planning.md" }
     references:
@@ -1054,6 +1078,7 @@ controls:
       is documented, tested at least annually through tabletop exercises or simulations,
       and roles are assigned to named individuals with deputies.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RES_03-crisis-management-communication.md" }
     references:
@@ -1091,6 +1116,7 @@ controls:
       review process is standardised and improvement actions are tracked to closure
       with defined deadlines.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/SAMA_CSF_RES_04-incident-recovery-lessons-learned.md" }
     references:

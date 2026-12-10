@@ -20,6 +20,8 @@ What the figures rest on:
 - **Landing zone headline.** The LZR badge on the cover names the landing zone its verdict belongs to (for example `LZR stackit/eu01: Needs Verification`): the target of the migration synthesis, else the best fitted target; equal verdicts go to the fewest readiness blockers, and targets still equal are all named (#4568). Its tooltip lists the verdict of every fitted target, so a poor fit on one provider no longer hides a good fit on another.
 - **Coverage and migration blockers.** The coverage score counts only rated evidence, and the migration blocker count is derived from the findings of the inventory, egress and crypto passes, without selectable providers ([Pass 09](/passes/09-synth)). Mentions, test-only hits and informational listings are not evidence of use.
 - **Compliance banner.** When controls are left without a verdict, the banner says why: the provider could not be reached (`llm_unavailable`), or it answered but left controls out (`llm_incomplete_answer`, re-run with `--no-cache`). See [Pass 11](/passes/11-comp).
+- **Evidence jumps.** A click on an evidence pill or a cross reference, a typed `#evidence-...` address and a shared link to a gallery row all mark the target row in the Evidence Gallery, also on a later table page, and open its detail. The detail lists the references one by one and highlights those that name a file line or a match note; no source excerpt is embedded. **Enlarge view** shows the detail as a wide panel over the page; Esc closes it.
+- **Signal table.** The evidence pills of a signal appear in the row expand, so the Derivation column gets the width. The Evidence column stays in the CSV export and in the column menu. The Tags column appears only when a signal of the table carries a tag.
 - **Code health trend.** The Code Health section shows the last runs of the app and whether each measured the same file set ([Pass 26](/passes/26-quality)).
 - **Selectable providers.** A US service next to a sovereign alternative of the same category in production code stays visible as a finding, at most medium, with the alternative and the rating it would have had ([Workspace Setup](/workspace-setup#selectable-providers)).
 
@@ -28,13 +30,15 @@ What the figures rest on:
 
 ## Sample publications
 
-Three HTML publications for the Sovereign Health demo application, rendered from the public repository:
+HTML publications made with SWAO 1.7.0, rendered from the public repository. More detail in the [sample gallery](/samples/#html-publications).
 
 | Type | Description | Link |
 |---|---|---|
-| Application Assessment | Full GDPR and BSI C5 compliance report for a fictitious patient-management application. Signal findings, risk register and 7R migration strategy, all sourced from static and LLM analysis. | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-23T17-29-27-sovereign-health.html) |
-| Landing Zone Assessment | Fit/gap analysis comparing EU sovereign and hyperscaler cloud providers for the Sovereign Health application. Shows which providers meet data-residency and compliance requirements. | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24T11-36-12-sovereign-health-lz.html) |
-| LLM Assessment | Multi-LLM sovereignty benchmarking report. Evaluates language models against data-residency, GDPR and BSI C5 requirements, with per-model verdicts and sourced rationale. | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24-08-32-09-llm-assessment.html) |
+| Application Assessment | Full assessment of Sovereign Health, a fictitious patient-management application, against GDPR, DORA, KRITIS-DE and BSI Grundschutz++: signal findings, compliance matrix, risk register, landing zone readiness, code health and 7R migration strategy. About 18 MB. | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-05-11-sovereign-health.html) |
+| Landing Zone Catalog Assessment | Fit/gap report of the Sovereign Health service footprint against the catalogues of four regions (AWS, Azure, T Cloud Public, STACKIT), with a verdict per region. | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-27-53-sovereign-health-lz.html) |
+| Landing Zone Live Assessment | Read-only view of an AWS test landing zone: regions, services, estate, guardrails, quotas, pseudonymised tenant hierarchy and findings. T Cloud Public, STACKIT and the multi-cloud portfolio view are in the [sample gallery](/samples/#pub-04). | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T09-00-38-aws-test-lz-live.html) |
+| LLM Assessment | Three models compared on the Sovereign Health assessment and ranked on quality, reliability, performance, cost and security. | [Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-32-05-llm-assessment.html) |
+| Service Portfolio Assessment | Sample follows: it will be produced from a neutral demo intake. | - |
 
 ::: tip Preview: SWAO Orbit (simulation)
 What if the publication drew the architecture? **SWAO Orbit** shows cloud, data and compliance

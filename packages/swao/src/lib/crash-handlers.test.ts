@@ -63,7 +63,13 @@ describe('crash handlers (#4021)', () => {
   // without the trigger. `license status` is no use here: it exits
   // synchronously before any queued callback runs. The crash log in the
   // (temporary) cwd proves the SWAO handler, not the Node default, answered.
-  it.skipIf(!existsSync(cli))('the compiled CLI ends with exit 1 and writes swao-crash.log', () => {
+  // #3354: the same on every tier entry (Enterprise index.js, Community, Consultant).
+  const entries: [string, string][] = [
+    ['enterprise', cli],
+    ['community', join(here, '..', '..', 'dist', 'tiers', 'community.js')],
+    ['consultant', join(here, '..', '..', 'dist', 'tiers', 'consultant.js')],
+  ];
+  for (const [tier, entry] of entries) it.skipIf(!existsSync(entry))(`the compiled ${tier} entry ends with exit 1 and writes swao-crash.log`, () => {
     const cwd = mkdtempSync(join(tmpdir(), 'swao-4021-'));
     tmp.push(cwd);
     const preload = join(cwd, 'reject.mjs');
@@ -77,12 +83,16 @@ describe('crash handlers (#4021)', () => {
       '',
     ].join('\n'));
     const env = { ...process.env, HOME: cwd, USERPROFILE: cwd, APPDATA: cwd, LOCALAPPDATA: cwd, XDG_CONFIG_HOME: cwd };
-    const baseline = spawnSync(process.execPath, [cli, 'lz', 'catalogue', 'list'], { cwd, env, encoding: 'utf-8', timeout: 60_000 });
+    const baseline = spawnSync(process.execPath, [entry, 'lz', 'catalogue', 'list'], { cwd, env, encoding: 'utf-8', timeout: 60_000 });
     expect(baseline.status, baseline.stderr).toBe(0);
-    const r = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, cli, 'lz', 'catalogue', 'list'], { cwd, env, encoding: 'utf-8', timeout: 60_000 });
+    const r = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, entry, 'lz', 'catalogue', 'list'], { cwd, env, encoding: 'utf-8', timeout: 60_000 });
     expect(r.status, r.stderr).toBe(1);
     expect(r.stderr).toContain('unhandledRejection');
     expect(r.stderr).toContain('swao-4021-trigger');
+    // #3354: the crash-log path is printed.
+    const pathLine = r.stderr.split(/\r?\n/).find((l) => l.startsWith('[error] crash log: '));
+    expect(pathLine, r.stderr).toBeDefined();
+    expect(pathLine!.endsWith('swao-crash.log')).toBe(true);
     const log = readFileSync(join(cwd, 'swao-crash.log'), 'utf-8');
     expect(log).toContain('unhandledRejection');
     expect(log).toContain('swao-4021-trigger');

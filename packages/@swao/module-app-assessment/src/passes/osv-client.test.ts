@@ -19,8 +19,10 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
+import AdmZip from 'adm-zip';
+import { mkdirSync } from 'fs';
 import {
-  compareVersions, lookupOsv, osvAffects, OSV_BATCH_SIZE, OSV_DETAIL_CAP, OSV_QUERY_CAP, selectOsvFetch,
+  compareVersions, loadOsvDatabase, lookupOsv, osvAffects, OSV_BATCH_SIZE, OSV_DETAIL_CAP, OSV_QUERY_CAP, selectOsvFetch,
   type OsvQuery, type OsvVulnRecord,
 } from './osv-client.js';
 
@@ -193,5 +195,23 @@ describe('selectOsvFetch (#3369 proxy)', () => {
   it('uses the global fetch without a proxy variable', () => {
     expect(selectOsvFetch({}).kind).toBe('global');
     expect(selectOsvFetch({ HTTPS_PROXY: '  ' }).kind).toBe('global');
+  });
+});
+
+describe('#3459 offline database: only the queried ecosystems are loaded', () => {
+  it('opens <Ecosystem>/all.zip only for an ecosystem that was queried', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'swao-osvdb-eco-'));
+    dirs.push(dir);
+    const zipWith = (rel: string, record: unknown): void => {
+      mkdirSync(join(dir, rel, '..'), { recursive: true });
+      const z = new AdmZip();
+      z.addFile('r.json', Buffer.from(JSON.stringify(record), 'utf-8'));
+      z.writeZip(join(dir, rel));
+    };
+    zipWith('Maven/all.zip', LOG4SHELL);
+    zipWith('npm/all.zip', { id: 'NPM-1', affected: [{ package: { ecosystem: 'npm', name: 'left-pad' } }] });
+    const r = loadOsvDatabase(dir, new Set(['maven|org.apache.logging.log4j:log4j-core']));
+    expect(r.files).toEqual(['all.zip']);
+    expect(r.records.map((x) => x.id)).toEqual([LOG4SHELL.id]);
   });
 });

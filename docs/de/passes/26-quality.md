@@ -66,7 +66,7 @@ Arbeitslisten-Wert = 0,30 Komplexität + 0,25 Größe + 0,20 Duplikation + 0,15 
 | Komplexität | 100 - 4 x (Entscheidungspunkte je 100 NLOC - 15) |
 | Wartbarkeit | 100 - Anteil der NLOC in Hotspot-Dateien in % (Wert 50 oder mehr, oder über 1.000 NLOC) - min(20, 2 x Marker je 1.000 NLOC) |
 | Duplikation | 100 - 2 x Anteil duplizierter Zeilen in % |
-| Konfigurationshygiene | 100 - 10 x (URLs + 2 x IP-Adressen) je 1.000 NLOC |
+| Konfigurationshygiene | 100 / (1 + d / 10), mit d = (URLs + 2 x IP-Adressen) je 1.000 NLOC: 100 ohne fest codierte Endpunkte, 50 bei d = 10, nie 0 (#4560) |
 | Gesamt | Mittelwert der vier |
 
 ### Was als fest codierter Endpunkt zählt

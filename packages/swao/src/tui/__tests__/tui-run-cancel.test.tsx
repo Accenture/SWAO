@@ -43,9 +43,14 @@ type Rendered = ReturnType<typeof render>;
 async function press(r: Rendered, ...keys: string[]): Promise<void> {
   for (const k of keys) { r.stdin.write(k); await tick(); }
 }
-async function until(check: () => boolean, ms = 10_000): Promise<void> {
+// The full parallel suite slowed the cancel path past 10 s once (night
+// 2026-12-02/03); the wait now uses most of the 30 s test budget and fails with
+// a clear message instead of returning silently and failing later on an
+// undefined mock call.
+async function until(check: () => boolean, ms = 20_000): Promise<void> {
   const end = Date.now() + ms;
   while (!check() && Date.now() < end) await tick(25);
+  if (!check()) throw new Error(`until: condition not met within ${ms} ms`);
 }
 
 const LICENCE = { tier: 'enterprise' as const, assessmentCount: 12, firstRun: '2026-01-01', exp: '2099-03-31' };

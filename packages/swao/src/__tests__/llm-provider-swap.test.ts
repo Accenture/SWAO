@@ -90,10 +90,14 @@ describe('LLM provider-swap runbook artefacts (#0126)', () => {
     expect(content).toMatch(/Ollama.*Anthropic/s);
   });
 
-  it('runbook documents the providers_used WSP field', () => {
+  // #4585: the provider provenance is the `llm` block of run-manifest.json
+  // (@swao/core src/run-manifest.ts); no code writes a providers-used file.
+  it('runbook documents the provider provenance in the run manifest', () => {
     const content = readFileSync(
       join(REPO_ROOT, 'docs', 'runbooks', 'llm-provider-swap.md'), 'utf-8');
-    expect(content).toContain('providers-used');
+    expect(content).toContain('run-manifest.json');
+    expect(content).toContain('llm.provider');
+    expect(content).not.toContain('providers-used');
   });
 
   it('scripts/validate-llm-swap.sh exists', () => {

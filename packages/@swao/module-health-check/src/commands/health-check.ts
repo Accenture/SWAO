@@ -30,7 +30,7 @@ import type { LicenseState } from '@swao/core';
 // only the result types, which live in @swao/core as the single source of
 // truth.
 import type { VcsAuthProbeResult, ImportsProbeResult, ProbeContribution, DetectedCodeHealthTool } from '@swao/core';
-import { buildMcpProbe, formatStaleEntry, VERSION_CHECK_TIMEOUT_MS } from '../probes/claude-desktop.js';
+import { buildMcpProbeAsync, formatStaleEntry, VERSION_CHECK_TIMEOUT_MS } from '../probes/claude-desktop.js';
 import type { McpProbeResult } from '../probes/claude-desktop.js';
 import { buildCommunityFrameworksProbe } from '../probes/compliance-catalogues-probe.js';
 import type { CommunityFrameworksProbeResult } from '../probes/compliance-catalogues-probe.js';
@@ -1407,7 +1407,7 @@ async function gatherProbesMetered(workspacePath: string, host: HealthCheckHostD
 
   t0 = Date.now();
   probeStart('probe: mcp', { context: { probe: 'mcp' } });
-  const mcpProbe: McpProbeResult = buildMcpProbe();
+  const mcpProbe: McpProbeResult = await buildMcpProbeAsync(); // #4614: never blocks on a hung binary
   // #4392: the HTTP endpoint; a failing probe never fails the health check.
   if (host.mcpHttpProbe) {
     try { mcpProbe.http = await host.mcpHttpProbe(); } catch { /* informational only */ }

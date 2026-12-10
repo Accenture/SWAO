@@ -66,7 +66,7 @@ Worklist score = 0.30 complexity + 0.25 size + 0.20 duplication + 0.15 endpoints
 | Complexity | 100 - 4 x (decision points per 100 NLOC - 15) |
 | Maintainability | 100 - % of NLOC in hotspot files (score 50 or more, or above 1,000 NLOC) - min(20, 2 x markers per 1,000 NLOC) |
 | Duplication | 100 - 2 x % duplicated lines |
-| Configuration hygiene | 100 - 10 x (URLs + 2 x IPs) per 1,000 NLOC |
+| Configuration hygiene | 100 / (1 + d / 10), where d = (URLs + 2 x IPs) per 1,000 NLOC: 100 without hard-coded endpoints, 50 at d = 10, never 0 (#4560) |
 | Overall | mean of the four |
 
 ### What counts as a hard-coded endpoint

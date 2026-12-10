@@ -27,10 +27,13 @@
 // tsconfig.json `exclude`.
 
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { _stateMigration } from '@swao/core/license-state-migration';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterAll } from 'vitest';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, afterEach, expect } from 'vitest';
 
 // #4278: every test process (and every CLI child it spawns, which inherits the
 // environment) gets a fresh, empty home. Without it the tests read and wrote
@@ -50,6 +53,53 @@ process.env['SWAO_MCP_HTTP_PROBE'] = '0';
 process.env['SWAO_LLM_DISCOVERY'] = 'off';
 // #4500: nor a test call of a chosen model (Setup LLM step, checkConnectorModel).
 process.env['SWAO_LLM_MODEL_CHECK'] = 'off';
+
+// #4616: no test outside the seven binary tests may start a SWAO binary (the
+// notebook's endpoint protection holds it for ever, #4609). The guard
+// (exe-spawn-guard.cjs) throws before the process is created and records the
+// caller; the hooks below fail the test, also when production code caught the
+// spawn error. SWAO_EXE_SPAWN_GUARD_CHILDREN=1 (binary-test workflow
+// diagnosis) also loads the guard into every node child through NODE_OPTIONS;
+// children report through a log file.
+interface ExeSpawnViolation { fn: string; target: string; testFile: string | null; pid: number; stack: string }
+interface ExeSpawnGuard {
+  install(opts: { currentTestFile: () => string | undefined; logFile?: string }): void;
+  takeViolations(): ExeSpawnViolation[];
+  isAllowedTestFile(testPath: string | undefined): boolean;
+  nodeOptionsWithGuard(existing: string | undefined): string;
+}
+const guardPath = join(dirname(fileURLToPath(import.meta.url)), 'exe-spawn-guard.cjs');
+const exeSpawnGuard = createRequire(import.meta.url)(guardPath) as ExeSpawnGuard;
+const currentTestFile = (): string | undefined =>
+  expect.getState().testPath ?? (globalThis as { __vitest_worker__?: { filepath?: string } }).__vitest_worker__?.filepath;
+const childGuardLog = process.env['SWAO_EXE_SPAWN_GUARD_CHILDREN'] === '1'
+  ? join(mkdtempSync(join(tmpdir(), 'swao-exe-guard-')), 'violations.ndjson')
+  : undefined;
+exeSpawnGuard.install({ currentTestFile, ...(childGuardLog !== undefined ? { logFile: childGuardLog } : {}) });
+if (childGuardLog !== undefined && !exeSpawnGuard.isAllowedTestFile(currentTestFile())) {
+  process.env['NODE_OPTIONS'] = exeSpawnGuard.nodeOptionsWithGuard(process.env['NODE_OPTIONS']);
+  process.env['SWAO_EXE_SPAWN_GUARD_AUTO'] = '1';
+  process.env['SWAO_EXE_SPAWN_GUARD_LOG'] = childGuardLog;
+}
+let childGuardOffset = 0;
+function failOnExeSpawn(): void {
+  const found = exeSpawnGuard.takeViolations();
+  if (childGuardLog !== undefined && existsSync(childGuardLog)) {
+    const text = readFileSync(childGuardLog, 'utf-8');
+    for (const line of text.slice(childGuardOffset).split(String.fromCharCode(10)).filter(Boolean)) {
+      // Only the children's entries: this process reports its own through takeViolations(), so a
+      // test that provokes and clears an in-process violation is not counted twice (#4616).
+      try { const v = JSON.parse(line) as ExeSpawnViolation; if (v.pid !== process.pid) found.push(v); } catch { /* partial line */ }
+    }
+    childGuardOffset = text.length;
+  }
+  if (found.length > 0) {
+    const detail = found.map((v) => `${v.fn} ${v.target} (pid ${v.pid})${String.fromCharCode(10)}${v.stack}`).join(String.fromCharCode(10));
+    throw new Error(`#4616: this test tried to start a SWAO binary (blocked before the start):${String.fromCharCode(10)}${detail}`);
+  }
+}
+afterEach(failOnExeSpawn);
+afterAll(failOnExeSpawn); // kept above the sandbox cleanup: test-sandbox-cleanup-hook.gate reads the last afterAll
 
 if (!process.env['SWAO_TEST_KEEP_HOME']) {
   const sandboxHome = mkdtempSync(join(tmpdir(), 'swao-test-home-'));
@@ -73,10 +123,17 @@ if (!process.env['SWAO_TEST_KEEP_HOME']) {
   // #4375: remove the profile when the test file is done: the ms-playwright
   // junction is unlinked first (the link, never the real browser cache), then
   // the folder. Only a direct child of the temp folder named swao-test-home-*.
+  // #4582: the helper comes from the `@swao/core/sandbox-cleanup` subpath
+  // (node built-ins only), not the `@swao/core` barrel: a cold import of the
+  // whole core per test file passed the 10 s hook timeout under a full parallel
+  // run. The hook has its own timeout and never fails the file; a profile
+  // left behind is harmless (temp folder).
   afterAll(async () => {
-    const { removeSandboxProfile } = await import('@swao/core');
-    removeSandboxProfile(sandboxHome);
-  });
+    try {
+      const { removeSandboxProfile } = await import('@swao/core/sandbox-cleanup');
+      removeSandboxProfile(sandboxHome);
+    } catch { /* cleanup only; never fail the test file */ }
+  }, 30_000);
 }
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -91,3 +148,6 @@ const privSeed = privRaw.subarray(-32);
 process.env['SWAO_LICENSE_SECRET']                = privSeed.toString('base64url');
 process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST']   = pubBytes.toString('hex');
 process.env['NODE_ENV']                           = 'test';
+
+// #4633: fixtures write pre-v2 state files with their own fingerprint; keep them.
+_stateMigration.legacyFingerprint = false;

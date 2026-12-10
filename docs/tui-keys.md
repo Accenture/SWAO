@@ -39,13 +39,14 @@ Esc never skips a step. An optional step has "Skip this step" as the last entry 
 | Multi-select in a flow | `↑↓ select   Space toggle   Enter next   ← back   Esc abort` |
 | Text input in a flow | `Enter next   Shift+Tab back   Esc abort` |
 | Confirmation | `Enter confirm   ← back   Esc abort` |
+| Review before an assessment run (Application, LZ Catalog) | `Enter start the run   ← back   Esc abort` |
 | Running process | `Esc cancel` |
 | Last step or finish screen | `↑↓ select   Enter finish   Esc abort` |
 | Abort question | `Enter abort   Esc stay` |
 
 ## Tips
 
-- Arrow keys, number keys, Space and Enter keep working while the guidance box is open; the box follows the highlighted entry.
+- Arrow keys, number keys, Space and Enter keep working while the guidance box is open; the box follows the highlighted entry. One exception: on the Review step of the Application Assessment, Enter waits while the guidance box is open, because starting the run calls the LLM, which the provider charges; close the box (Ctrl+G or Esc), then press Enter.
 - A long list scrolls with ↑ and ↓ and pages with PgUp and PgDn. Where the terminal passes the mouse wheel on as arrow keys (Windows Terminal does), the wheel moves the selection the same way.
 - Pasted text goes into the input as one piece; in the chat a pasted line break does not send the message.
 

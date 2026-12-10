@@ -110,6 +110,11 @@ export type { LzLiveManifestFramework, LzLiveFrameworkSelection } from './evalua
 export { computeLzLiveDiff } from './evaluate/lz-live-diff.js';
 // #4050 (Design 120 section 8.4): document-only evaluation of organisational controls.
 export { evaluateLzOrganisationalControls, lzOrganisationalControls, lzOrganisationalExpectedInputs, toLzOrganisationalResult } from './evaluate/lz-organisational-eval.js';
+// #4643 (Design 120 section 8.5): posture signals and the Pass 11 result of an LZ live run.
+export { lzLivePostureSignals, LZ_LIVE_POSTURE_DEFAULTS, LZ_LIVE_POSTURE_CLIENT_KINDS, LZ_LIVE_POSTURE_UNOBSERVABLE_KINDS, LZ_LIVE_SIGNALS_FILE, LZ_LIVE_SIGNALS_SCHEMA } from './evaluate/lz-live-posture-signals.js';
+export type { LzLivePostureSignals, LzLivePostureSignalsInput, LzLiveNotEvidenced } from './evaluate/lz-live-posture-signals.js';
+export { lzLiveBaselineDecisions, lzLiveComplianceCounts, mergeLzOrganisationalVerdicts, LZ_LIVE_COMPLIANCE_FILE } from './evaluate/lz-live-compliance.js';
+export type { LzLiveComplianceEvaluator, LzLiveComplianceInput, LzLiveComplianceOutput, LzLiveComplianceLlmUsage } from './evaluate/lz-live-compliance.js';
 export type { LzOrganisationalDocument, LzOrganisationalCatalogControl, LzOrganisationalFrameworkInput, LzOrganisationalEvalInput, LzOrganisationalEvaluatedControl, LzOrganisationalEvaluation } from './evaluate/lz-organisational-eval.js';
 // #3871 (Design 123 section 8): Client LZ Policy Baseline evaluation.
 export {
@@ -291,7 +296,7 @@ export { parseCoverageList, CoverageRowSchema, COVERAGE_HEADING } from './live/c
 export type { CoverageRow, CoverageFeed } from './live/coverage-list.js';
 export { awsOperationOf } from './live/aws/aws-client.js';
 // #3931: capability tags of a deployed resource by its live resource type (estate side of service_deny / service_allow_list)
-export { liveResourceCapabilityTags, LIVE_RESOURCE_CAPABILITY_MAPS } from './live/resource-capabilities.js';
+export { liveResourceCapabilityTags, liveResourceCapabilities, LIVE_RESOURCE_CAPABILITY_MAPS, LIVE_RESOURCE_ENGINE_CAPABILITIES } from './live/resource-capabilities.js';
 export { awsResourceType } from './live/aws/aws-arn.js';
 // #3581: live LZ catalogue artefact (Design 120 section 10.1)
 export { buildLzLiveCatalogue, LZ_LIVE_CATALOGUE_FILE, LZ_LIVE_CATALOGUE_STATUSES } from './live/live-catalogue.js';
@@ -328,8 +333,9 @@ export const manifest: SwaoModuleManifest = {
 export { evaluateAppBaselineRules } from './evaluate/app-baseline-rules.js';
 export type { AppBaselineRulesInput, AppBaselineCatalogueTarget } from './evaluate/app-baseline-rules.js';
 // #4459: AWS SSO refresh of a session-keys scope (device sign-in), shared by CLI and TUI.
-export { refreshAwsSsoScope, awsSsoProfilesForScope, listAwsSsoProfiles, storeScopeAwsProfile, isAwsSignInUrl, openAwsSignInUrl, AWS_SSO_REFRESH_AUTH, AWS_SSO_REFRESH_FIELDS } from './live/aws/aws-sso-scope.js';
-export type { AwsSsoScopeOptions, AwsSsoScopeOutcome } from './live/aws/aws-sso-scope.js';
-export { readAwsSsoProfiles, pickAwsSsoProfile, runAwsSsoDeviceFlow, AwsSsoRefreshError } from './live/aws/aws-sso-refresh.js';
-export type { AwsSsoProfile, AwsSsoPrompt } from './live/aws/aws-sso-refresh.js';
+// #4618: several scopes with one device sign-in per SSO start URL and region.
+export { refreshAwsSsoScope, refreshAwsSsoScopes, dueAwsSessionScopes, formatAwsSsoRefreshSummary, parseAwsSsoRefreshSummary, AWS_SSO_REFRESH_SUMMARY_PREFIX, AWS_SSO_REFRESH_DUE_WINDOW_MS, awsSsoProfilesForScope, listAwsSsoProfiles, storeScopeAwsProfile, isAwsSignInUrl, openAwsSignInUrl, AWS_SSO_REFRESH_AUTH, AWS_SSO_REFRESH_FIELDS } from './live/aws/aws-sso-scope.js';
+export type { AwsSsoScopeOptions, AwsSsoScopeOutcome, AwsSsoScopeRequest, AwsSsoScopesOptions, AwsSsoScopesOutcome, AwsSsoScopeResult } from './live/aws/aws-sso-scope.js';
+export { readAwsSsoProfiles, pickAwsSsoProfile, runAwsSsoDeviceFlow, signInAwsSso, awsSsoSignInKey, AwsSsoRefreshError } from './live/aws/aws-sso-refresh.js';
+export type { AwsSsoProfile, AwsSsoPrompt, AwsSsoSession } from './live/aws/aws-sso-refresh.js';
 export { lzCredentialsRefreshAction, AWS_SSO_CODE_LINE_PREFIX } from './live/cli.js';

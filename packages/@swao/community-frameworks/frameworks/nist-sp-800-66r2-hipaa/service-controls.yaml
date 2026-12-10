@@ -23,7 +23,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: identity_management
-    controls: [HIPAA-ADM-06, HIPAA-ADM-10, HIPAA-TEC-07]
+    controls: [HIPAA-ADM-10, HIPAA-TEC-07]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -73,7 +73,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: api_gateway
-    controls: [HIPAA-TEC-08, HIPAA-ADM-06]
+    controls: [HIPAA-TEC-08]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -178,7 +178,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: iot_platform
-    controls: [HIPAA-ADM-06, HIPAA-TEC-08, HIPAA-ADM-10]
+    controls: [HIPAA-TEC-08, HIPAA-ADM-10]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

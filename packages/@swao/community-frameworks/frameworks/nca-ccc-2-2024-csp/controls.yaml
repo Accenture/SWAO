@@ -35,6 +35,7 @@ controls:
       assignments for all stakeholders of cloud services, including the
       Authorizing Official's own roles and responsibilities.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-01-roles-raci.md"
     references:
@@ -62,6 +63,7 @@ controls:
       classification levels in the methodology; and develop and periodically
       monitor a cybersecurity risk register for cloud services.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-02-risk-management.md"
     references:
@@ -88,6 +90,7 @@ controls:
       frameworks, controls, and mandates regarding cybersecurity in the Kingdom
       of Saudi Arabia.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-03-legal-compliance.md"
     references:
@@ -119,6 +122,7 @@ controls:
       periodically; and cybersecurity policies shall be signed and approved as
       a prerequisite for access to the Cloud Technology Stack.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-04-hr-saudisation.md"
     references:
@@ -148,6 +152,7 @@ controls:
       the entity, especially those with security exposure, are fully accounted
       for and returned.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-05-hr-termination.md"
     references:
@@ -174,6 +179,7 @@ controls:
       Cybersecurity requirements for change management within the CSP shall
       be identified, documented, and approved.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-06-change-mgmt-policy.md"
     references:
@@ -199,6 +205,7 @@ controls:
       Cybersecurity requirements for change management within the CSP shall
       be applied.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-07-change-mgmt-impl.md"
     references:
@@ -226,6 +233,7 @@ controls:
       for implementing cybersecurity exceptional changes, such as those required
       during incident restoration.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-08-change-mgmt-controls.md"
     references:
@@ -251,6 +259,7 @@ controls:
       Cybersecurity requirements for change management within the CSP shall
       be applied and reviewed periodically.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-09-change-mgmt-review.md"
     references:
@@ -277,6 +286,7 @@ controls:
       Configuration Management Database (CMDB), and shall identify asset owners
       and involve them in the asset management lifecycle.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-10-asset-inventory.md"
     references:
@@ -353,6 +363,7 @@ controls:
       response (EDR) technologies.
     severity_default: critical
     evidence_basis:
+      - signal_prefix: LZ
       - context_input: "evidence/csp-12-tenant-isolation.md"
     references:
       - "NCA CCC-2:2024 CSP control 2-3-P-1"
@@ -387,6 +398,7 @@ controls:
       enterprise network from one another.
     severity_default: high
     evidence_basis:
+      - signal_prefix: EGR
       - context_input: "evidence/csp-13-network-security.md"
     references:
       - "NCA CCC-2:2024 CSP control 2-4-P-1"
@@ -416,6 +428,7 @@ controls:
       data sanitation and secure disposal procedures for end-user devices,
       particularly those with exposure to the Cloud Technology Stack.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-14-mobile-device-security.md"
     references:
@@ -449,6 +462,7 @@ controls:
       in accordance with legal and regulatory requirements; and provide CSTs with
       secure means to export and transfer data and virtual infrastructure.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-15-cst-data-protection.md"
     references:
@@ -508,6 +522,7 @@ controls:
       shall equally secure Cloud Technology Stack backups and their media.
     severity_default: high
     evidence_basis:
+      - signal_prefix: STATE
       - context_input: "evidence/csp-17-backup-recovery.md"
     references:
       - "NCA CCC-2:2024 CSP control 2-8-P-1"
@@ -537,6 +552,7 @@ controls:
       affect them, including detailing the safeguards in place.
     severity_default: high
     evidence_basis:
+      - signal_prefix: SBOM
       - context_input: "evidence/csp-18-vulnerability-management.md"
     references:
       - "NCA CCC-2:2024 CSP control 2-9-P-1"
@@ -563,6 +579,7 @@ controls:
       tests covering the full Cloud Technology Stack at least once every
       six months.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-19-penetration-testing.md"
     references:
@@ -633,6 +650,7 @@ controls:
       incidents per agreed terms; and measure and monitor cybersecurity incident
       metrics and compliance with contractual and legislative requirements.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-21-incident-management.md"
     references:
@@ -664,6 +682,7 @@ controls:
       infrastructure hardware, particularly storage equipment, in accordance
       with relevant legislation and industry best practices.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-22-physical-security.md"
     references:
@@ -693,6 +712,7 @@ controls:
       incomplete transmission, mis-routing, unauthorised message alteration,
       and unauthorised disclosure.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-23-web-app-security.md"
     references:
@@ -825,6 +845,7 @@ controls:
       Cybersecurity requirements for system development within the CSP shall
       be identified, documented, and approved.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-28-sysdev-policy.md"
     references:
@@ -850,6 +871,7 @@ controls:
       Cybersecurity requirements for system development within the CSP shall
       be applied.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-29-sysdev-impl.md"
     references:
@@ -879,6 +901,7 @@ controls:
       and protection of development environments, testing environments
       (including data used in testing), and integration platforms.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-30-sysdev-controls.md"
     references:
@@ -906,6 +929,7 @@ controls:
       Cybersecurity requirements for system development within the CSP shall
       be applied and reviewed periodically.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-31-sysdev-review.md"
     references:
@@ -931,6 +955,7 @@ controls:
       Cybersecurity requirements for the usage of information and data storage
       media within the CSP shall be identified, documented, and approved.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-32-media-policy.md"
     references:
@@ -957,6 +982,7 @@ controls:
       Cybersecurity requirements for the usage of information and data storage
       media within the CSP shall be applied.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-33-media-impl.md"
     references:
@@ -987,6 +1013,7 @@ controls:
       and physically secure storage of removable media; and restriction and
       control of portable media usage inside the Cloud Technology Stack.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-34-media-controls.md"
     references:
@@ -1014,6 +1041,7 @@ controls:
       Cybersecurity requirements for the usage of information and data storage
       media within the CSP shall be applied and reviewed periodically.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-35-media-review.md"
     references:
@@ -1042,6 +1070,7 @@ controls:
       continuity of cybersecurity systems dedicated to the protection of the
       Cloud Technology Stack.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-36-bcm-resilience.md"
     references:
@@ -1076,6 +1105,7 @@ controls:
       third-party providers into the general cybersecurity risk management and
       governance framework.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/csp-37-supply-chain.md"
     references:

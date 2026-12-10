@@ -37,6 +37,7 @@ import {
   type SovereignAlternative,
 } from './selectable-provider.js';
 import { isPropertiesFile, isSpringConfigFile } from './jvm-source-patterns.js';
+import { withoutAndroidJvmFiles } from './android-paths.js';
 import { collectEgressEndpoints, hostMatchesCatalogueDomain, type EndpointHostRecord } from './egress-endpoints.js';
 import { MAX_EVIDENCE_HITS, type CatalogueHit } from './catalogue-matcher.js';
 
@@ -348,7 +349,8 @@ export function collectSovereignAlternatives(
   const domains = [...new Set(candidates.flatMap((c) => SOVEREIGN_SERVICE_DETECTION[c.id]?.domains ?? []))];
   let domainHits = opts.domainHits;
   if (!domainHits) {
-    const scope = opts.scope ?? (existsSync(sourcePath) ? listSourceFiles(sourcePath, { purpose: 'code', includeHidden: true }) : []);
+    // #3493: the JVM files of an Android (mobile) app are no evidence of the server workload.
+    const scope = opts.scope ?? (existsSync(sourcePath) ? withoutAndroidJvmFiles(listSourceFiles(sourcePath, { purpose: 'code', includeHidden: true })).files : []);
     domainHits = scanSourceFiles(sourcePath, scope, domains);
   }
   const callDomains = new Map([...domainHits].filter(([d, h]) => domains.includes(d) && h.endpoint && h.production).map(([d, h]) => [d, domainHitEvidence(h)]));
@@ -473,7 +475,9 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
   // and the sovereign service host names, #3160)
   const sovereignDomains = Object.values(SOVEREIGN_SERVICE_DETECTION).flatMap((r) => r.domains ?? []);
   // #3422: one source-scope listing feeds the domain scan and the endpoint scan.
-  const scope = existsSync(sourcePath) ? listSourceFiles(sourcePath, { purpose: 'code', includeHidden: true }) : [];
+  // #3493: the JVM files of an Android (mobile) app are not the deployed workload (shared rule of Pass 02).
+  const scoped = withoutAndroidJvmFiles(existsSync(sourcePath) ? listSourceFiles(sourcePath, { purpose: 'code', includeHidden: true }) : []);
+  const scope = scoped.files;
   const catalogueDomains = [...new Set([...Object.keys(EGRESS_CATALOGUE), ...sovereignDomains])];
   const sourceDomains = scanSourceFiles(sourcePath, scope, catalogueDomains);
   for (const [domain, domainHit] of sourceDomains) {
@@ -697,6 +701,7 @@ export async function runEgrPass(ctx: PassContext): Promise<PassResult> {
       sovereign_service_blockers: sovereignServices.filter((s) => s.blocks_migration === true).length,
       sovereign_services_merged_with_egress: sovereignServices.filter((s) => s.merged_with_egress_destination !== undefined).length,
       sovereign_service_check: sovereignServiceCheck,
+      ...(scoped.excluded > 0 ? { android_files_excluded: scoped.excluded } : {}),
       // #3422: present only when the JVM endpoint scan found a reportable host.
       ...(endpointScan.hosts.length > 0
         ? { hardcoded_endpoints: { files_scanned: endpointScan.filesScanned, hosts: endpointScan.hosts.map(endpointHostYaml) } }

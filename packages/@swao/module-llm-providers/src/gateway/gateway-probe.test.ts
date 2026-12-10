@@ -18,6 +18,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildLlmGatewayProbe, classifyPingFailure } from './gateway-probe.js';
+import { authFailureMessage } from '../open-llm-provider.js';
 
 // #4292: per-test overrides of the connector discovery; undefined = the real function.
 const loaderOverride = vi.hoisted(() => ({
@@ -46,6 +47,24 @@ describe('classifyPingFailure (#1410)', () => {
     const msg = classifyPingFailure('HTTP 401 Unauthorized: invalid api key sk-or-v1-SHOULD-NOT-APPEAR', opts);
     expect(msg).toContain('authentication failed');
     expect(msg).toContain('openrouter-api-key');
+  });
+
+  // #4572: the 401 message names the completions URL; a port that contains
+  // 404 (or 503, 402) must not change the classification.
+  it('classifies a 401 by its status, not by digits in the endpoint URL (#4572)', () => {
+    for (const port of [14049, 40417, 25030, 34021]) {
+      const raw = `LLM connectivity failure: all retries exhausted. Last error: ` +
+        authFailureMessage(`http://127.0.0.1:${port}/chat/completions`, { credentialKey: 'local-4114-api-key' });
+      const msg = classifyPingFailure(raw, { credentialKey: 'local-4114-api-key', model: 'test-model' });
+      expect(msg, `port ${port}`).toContain('authentication failed');
+      expect(msg).not.toContain('rejected by the platform');
+    }
+  });
+
+  it('still reads a status code that stands alone or follows HTTP (#4572)', () => {
+    expect(classifyPingFailure('HTTP 404: model not found at https://host.example:4040/v1', opts)).toContain('rejected by the platform');
+    expect(classifyPingFailure('request failed: 503 from https://host.example/v1', opts)).toContain('HTTP 503');
+    expect(classifyPingFailure('error at https://host.example:5030/v1 status=401', opts)).toContain('authentication failed');
   });
 
   it('maps model-not-found onto the model hint with the configured id', () => {

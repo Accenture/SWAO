@@ -45,6 +45,16 @@ describe('LZ Catalog flow (#4255)', () => {
     expect(LZ_CATALOG_PRE_RUN.has('running')).toBe(false);
   });
 
+  it('#4623: a Review step between the regions and the run; back returns to the step that opened it', () => {
+    expect(LZ_CATALOG_STEPS).toEqual(['Application', 'Credentials', 'Providers', 'Frameworks', 'Regions', 'Review', 'Run', 'Done']);
+    expect(LZ_CATALOG_PHASE_STEP['input-lz-review']).toBe(LZ_CATALOG_STEPS.indexOf('Review'));
+    expect(LZ_CATALOG_PHASE_STEP.running).toBe(LZ_CATALOG_STEPS.indexOf('Run'));
+    expect(LZ_CATALOG_PRE_RUN.has('input-lz-review')).toBe(true);
+    expect(lzCatalogBackPhase('input-lz-review', { reviewFrom: 'input-lz-primary' })).toBe('input-lz-primary');
+    expect(lzCatalogBackPhase('input-lz-review', { reviewFrom: 'input-lz-gap' })).toBe('input-lz-gap');
+    expect(lzCatalogBackPhase('input-lz-review')).toBe('input-lz-region');
+  });
+
   it('the credential list starts on Continue and replaces the letter keys; every entry has guidance', () => {
     const options = lzCredentialOptions({ app: 'a', editOnly: false, stored: (k) => k === 'vcs-url-a', connectors });
     expect(options.map((o) => o.value)).toEqual([CRED_CONTINUE, CRED_VCS_URL, CRED_VCS_TOKEN, CRED_LLM, `${CRED_API_PREFIX}gw`, `${CRED_API_PREFIX}env`]);
@@ -82,6 +92,19 @@ describe('Application flow (#4255)', () => {
     expect(isAppPreRunPhase('assess-done')).toBe(false);
     expect(APP_TEXT_PHASES.has('input-vcs-url')).toBe(true);
     expect(APP_TEXT_PHASES.has('input-passes')).toBe(false);
+  });
+
+  it('#4620: the Review step sits between Target LZ and Run; back returns to the step that opened it', () => {
+    expect(APP_STEPS.slice(APP_STEPS.indexOf('Target LZ'))).toEqual(['Target LZ', 'Review', 'Run', 'Done']);
+    expect(APP_PHASE_STEP['input-app-review']).toBe(APP_STEPS.indexOf('Review'));
+    expect(APP_PHASE_STEP.running).toBe(APP_STEPS.indexOf('Run'));
+    expect(APP_PHASE_STEP['preflight-llm']).toBe(APP_STEPS.indexOf('Run'));
+    const ctx = { hasLenses: true, reuseFromHub: false };
+    expect(appBackPhase('input-app-review', { ...ctx, reviewFrom: 'input-app-lz-primary' })).toBe('input-app-lz-primary');
+    expect(appBackPhase('input-app-review', { ...ctx, reviewFrom: 'input-app-lz-region' })).toBe('input-app-lz-region');
+    expect(appBackPhase('input-app-review', ctx)).toBe('input-app-lz-provider');
+    // Esc aborts the flow on the Review step (no run is in progress).
+    expect(isAppPreRunPhase('input-app-review')).toBe(true);
   });
 
   it('the credential list holds the crawl entries (were T, U, P and M)', () => {

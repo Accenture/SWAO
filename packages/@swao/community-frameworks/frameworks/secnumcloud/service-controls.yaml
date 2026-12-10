@@ -33,17 +33,17 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: log_management
-    controls: [SECNUM_LOG_01, SECNUM_LOG_04, SECNUM_LOG_03]
+    controls: [SECNUM_LOG_01, SECNUM_LOG_03]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: monitoring
-    controls: [SECNUM_LOG_04, SECNUM_LOG_01, SECNUM_CFG_03]
+    controls: [SECNUM_LOG_01, SECNUM_CFG_03]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: threat_detection
-    controls: [SECNUM_NET_03, SECNUM_LOG_04]
+    controls: [SECNUM_NET_03]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -63,22 +63,17 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: backup
-    controls: [SECNUM_BCM_03, SECNUM_BCM_01]
+    controls: [SECNUM_BCM_03]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_protection
-    controls: [SECNUM_REV_01, SECNUM_CRY_01, SECNUM_BCM_01]
+    controls: [SECNUM_CRY_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: systems_management
-    controls: [SECNUM_AST_01, SECNUM_CFG_01, SECNUM_CFG_02]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: itsm
-    controls: [SECNUM_INC_01, SECNUM_CFG_02, SECNUM_AST_01]
+    controls: [SECNUM_CFG_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -108,12 +103,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: load_balancer
-    controls: [SECNUM_BCM_01, SECNUM_NET_02, SECNUM_NET_03]
+    controls: [SECNUM_NET_02, SECNUM_NET_03]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: cdn
-    controls: [SECNUM_CRY_02, SECNUM_NET_02, SECNUM_BCM_01]
+    controls: [SECNUM_CRY_02, SECNUM_NET_02]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -183,12 +178,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_warehouse
-    controls: [SECNUM_REV_01, SECNUM_CRY_01, SECNUM_IAM_01]
+    controls: [SECNUM_CRY_01, SECNUM_IAM_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: big_data
-    controls: [SECNUM_REV_01, SECNUM_CRY_01, SECNUM_IAM_01]
+    controls: [SECNUM_CRY_01, SECNUM_IAM_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -213,7 +208,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: search
-    controls: [SECNUM_IAM_01, SECNUM_REV_01]
+    controls: [SECNUM_IAM_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -233,7 +228,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: container_registry
-    controls: [SECNUM_DEV_01, SECNUM_VUL_01, SECNUM_DEV_02]
+    controls: [SECNUM_VUL_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -262,38 +257,33 @@ mappings:
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ci_cd
-    controls: [SECNUM_DEV_01, SECNUM_CFG_02, SECNUM_DEV_02]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vcs
-    controls: [SECNUM_DEV_01, SECNUM_IAM_01, SECNUM_DEV_02]
+    controls: [SECNUM_IAM_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: developer_tools
-    controls: [SECNUM_DEV_01, SECNUM_DEV_02, SECNUM_SCM_03]
+    controls: [SECNUM_SCM_03]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: iac
-    controls: [SECNUM_CFG_03, SECNUM_CFG_02, SECNUM_CFG_01]
+    controls: [SECNUM_CFG_03, SECNUM_CFG_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_migration
-    controls: [SECNUM_CRY_02, SECNUM_REV_01]
+    controls: [SECNUM_CRY_02]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_integration
-    controls: [SECNUM_CRY_02, SECNUM_REV_01]
+    controls: [SECNUM_CRY_02]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: managed_file_transfer
-    controls: [SECNUM_CRY_02, SECNUM_REV_01]
+    controls: [SECNUM_CRY_02]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -303,12 +293,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_analytics
-    controls: [SECNUM_REV_01, SECNUM_IAM_01, SECNUM_REV_02]
+    controls: [SECNUM_IAM_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: bi_analytics
-    controls: [SECNUM_REV_01, SECNUM_IAM_01, SECNUM_REV_02]
+    controls: [SECNUM_IAM_01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

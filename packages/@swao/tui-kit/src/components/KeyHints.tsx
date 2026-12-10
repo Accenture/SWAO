@@ -34,7 +34,9 @@ export type KeyVerb =
   | 'cancel' | 'toggle' | 'filter' | 'page' | 'retry' | 'scroll' | 'close'
   | 'previous' | 'exit' | 'send'
   // #4347: list editors (LLM Setup candidates): A add, D remove, Enter save.
-  | 'add' | 'remove' | 'save';
+  | 'add' | 'remove' | 'save'
+  // #4620: the Application Assessment Review step, Enter start the run.
+  | 'start';
 
 /** The keys a hint may name (section 7.1), in their compact form. */
 export type KeyName =
@@ -55,6 +57,8 @@ export const KEY_VERBS: readonly KeyVerb[] = [
   'send',
   // #4347: list editors.
   'add', 'remove', 'save',
+  // #4620 (owner decision 2026-12-06): the Review step names what Enter does there, "Enter start the run".
+  'start',
 ];
 
 /** Key names in words for the keys section of the expanded guidance box (M-10). */

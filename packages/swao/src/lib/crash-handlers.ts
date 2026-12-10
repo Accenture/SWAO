@@ -17,6 +17,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { EOL } from 'node:os';
 
 export interface CrashHandlerDeps {
   /** Writes one crash record (file and stderr), synchronously. */
@@ -62,7 +63,8 @@ export function crashWriter(logFile: string): CrashHandlerDeps['write'] {
   return (label, detail) => {
     const line = `[${new Date().toISOString()}] ${label}\n${detail}\n---\n`;
     try { appendFileSync(logFile, line, 'utf-8'); } catch { /* fs failure -- silently skip */ }
-    try { process.stderr.write(line); } catch { /* broken pipe -- silently skip */ }
+    // #3354: the operator sees where the crash record went (stderr only, not in the log itself).
+    try { process.stderr.write(`${line}[error] crash log: ${logFile}${EOL}`); } catch { /* broken pipe -- silently skip */ }
   };
 }
 

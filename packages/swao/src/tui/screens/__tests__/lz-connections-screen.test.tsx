@@ -486,6 +486,41 @@ describe('LzConnectionsScreen menu and guidance (#4111, #4299)', () => {
       expect(readFileSync(join(ws, '.swao.yml'), 'utf-8')).toMatch(/aws_profile: ro-b/);
     });
 
+    it('#4618: the other expired scopes of the same SSO start URL are refreshed with the same sign-in; the result names them', async () => {
+      const yml = ['name: demo', 'landing_zones:', '  - id: aws-demo', '    provider: aws', '    scopes:',
+        ...['platform', 'log-archive', 'audit'].flatMap((id) => [`      - id: ${id}`, `        kind: ${id === 'platform' ? 'platform' : 'application'}`, '        auth: session-keys', '        regions: [eu-central-1]']), ''].join('\n');
+      const store = new CredentialStore(dir('swao-lzc-vault-'));
+      for (const id of ['platform', 'log-archive', 'audit']) {
+        for (const f of ['access-key-id', 'secret-access-key', 'session-token']) await store.set(`lz:aws-demo:${id}:${f}`, ['old', id, f].join('-'));
+        await store.set(`lz:aws-demo:${id}:expires-at`, '2020-01-01T00:00:00Z');
+      }
+      const byScope: Record<string, typeof PROFILES> = {
+        platform: [{ name: 'plat', startUrl: 'https://a.example/start', ssoRegion: 'eu-west-1', accountId: '111122223333', roleName: 'ReadOnly' }],
+        'log-archive': [{ name: 'logs', startUrl: 'https://a.example/start/', ssoRegion: 'eu-west-1', accountId: '222233334444', roleName: 'ReadOnly' }],
+        audit: [{ name: 'audit', startUrl: 'https://b.example/start', ssoRegion: 'eu-west-1', accountId: '333344445555', roleName: 'ReadOnly' }],
+      };
+      const calls: Call[] = [];
+      const run: ConnectionsCliRunner = async (args, onLine) => {
+        calls.push({ args });
+        onLine('AWS SSO sign-in for aws-demo / platform, log-archive (one sign-in for 2 scopes of the same SSO start URL): open this URL in a browser and confirm the code (the code expires in 10 min):');
+        onLine('https://device.sso.example/?user_code=WXYZ-1234');
+        onLine('code: WXYZ-1234');
+        onLine('AWS SSO refresh of aws-demo: refreshed platform, log-archive with 1 sign-in');
+        return 0;
+      };
+      const { lastFrame, stdin } = render(<LzConnectionsScreen onBack={vi.fn()} workspace={workspace(yml)} run={run} store={store} drivers={DRIVERS} ssoProfiles={(_lz, scope) => byScope[scope] ?? []} />);
+      await settle(300);
+      stdin.write('5'); await settle();
+      expect(lastFrame()).toContain('Scope to refresh');
+      stdin.write('\r'); await settle(150); // platform; one profile fits: straight to the sign-in
+      expect(calls[0]?.args).toEqual(['lz', 'credentials', 'refresh', 'aws-demo', 'platform', 'log-archive', '--profile', 'plat']);
+      expect((lastFrame() ?? '').replace(/\s+/g, ' ')).toContain('Use plat for this scope from now on?');
+      stdin.write('\r'); await settle(100);
+      const result = (lastFrame() ?? '').replace(/\s+/g, ' ');
+      expect(result).toContain('AWS SSO session of aws-demo / platform, log-archive refreshed with 1 sign-in (profile plat for platform)');
+      expect(result).not.toContain('user_code=');
+    });
+
     it('Esc while the sign-in waits stops the command; nothing is stored', async () => {
       let signalSeen: AbortSignal | undefined;
       const run: ConnectionsCliRunner = (_args, onLine, _stdin, signal) => {

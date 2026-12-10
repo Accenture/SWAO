@@ -21,13 +21,14 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, existsSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { _paths, _stateIo, LicenseGuard, LicenseInvalidError } from './license-guard.js';
+import { _paths, _stateIo, _hwIo, LicenseGuard, LicenseInvalidError } from './license-guard.js';
 import { setWorkspaceRoot } from './log.js';
 
 let dir = '';
 let ws = '';
 const savedPaths = { ..._paths };
 const savedIo = { ..._stateIo };
+const savedHwSpawn = _hwIo.spawn;
 
 const STATE = { first_run: '2020-01-01', assessment_count: 7, fingerprint: 'abcdef0123456789', fp_version: 2 };
 
@@ -50,6 +51,8 @@ beforeEach(() => {
   _paths.licensePath = join(dir, 'licence', 'licence.json');
   _paths.legacyLicencePath = join(dir, 'nonexistent-legacy.json');
   writeFileSync(_paths.statePath, JSON.stringify(STATE, null, 2), 'utf-8');
+  // #4630: no real machine-ID spawn when a test creates a state file (seconds on a managed notebook).
+  _hwIo.spawn = () => ({ pid: 0, output: [], stdout: '', stderr: '', status: 1, signal: null });
   // #3820: no sleep stub here; the tests on the real filesystem keep the real
   // retry back-off, and the tests that inject rename failures stub it themselves.
   // Route the structured log into a scratch workspace, never a real one.
@@ -61,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
   Object.assign(_paths, savedPaths);
   Object.assign(_stateIo, savedIo);
+  _hwIo.spawn = savedHwSpawn;
   setWorkspaceRoot(null);
   vi.restoreAllMocks();
   rmSync(dir, { recursive: true, force: true });

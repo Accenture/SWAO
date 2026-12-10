@@ -6,7 +6,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadRegimeCatalogue } from './compliance-registry.js';
-import { RegimeControlSchema, controlIdAliases, resolveControlIdKey } from './regime-catalogue.js';
+import { RegimeControlSchema, controlIdAliases, resolveControlIdKey, isDocumentOnlyControl, namesDocumentEvidence } from './regime-catalogue.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const FRAMEWORKS = join(here, '..', '..', 'community-frameworks', 'frameworks');
@@ -66,5 +66,36 @@ describe('control-level replaces (#3962)', () => {
     expect(aliases.has('b')).toBe(false);
     expect(aliases.get('old')).toBe('a');
     expect(aliases.size).toBe(1);
+  });
+});
+
+// #4656: a document-only control carries `layer: governance`, in every bundled framework alike.
+describe('governance layer on document-only controls (#4656)', () => {
+  it('a control is document-only when every entry is context_input or manual_questionnaire', () => {
+    expect(isDocumentOnlyControl([{ context_input: 'policy' }])).toBe(true);
+    expect(isDocumentOnlyControl([{ context_input: 'policy' }, { manual_questionnaire: 'q.yaml' }])).toBe(true);
+    expect(isDocumentOnlyControl([{ context_input: 'policy' }, { signal_prefix: 'CTX' }])).toBe(false);
+    expect(isDocumentOnlyControl([{ apm_export: 'owner' }])).toBe(false);
+    expect(isDocumentOnlyControl([{ csp_certification: 'c5' }])).toBe(false);
+    expect(isDocumentOnlyControl([])).toBe(false);
+    expect(isDocumentOnlyControl(undefined)).toBe(false);
+    expect(isDocumentOnlyControl([null])).toBe(false);
+  });
+
+  it('a governance control may combine a document with a signal prefix', () => {
+    expect(namesDocumentEvidence([{ signal_prefix: 'CTX' }, { context_input: 'awareness_programme' }])).toBe(true);
+    expect(namesDocumentEvidence([{ signal_prefix: 'TF' }])).toBe(false);
+    expect(namesDocumentEvidence([])).toBe(false);
+  });
+
+  it.each(folders)('%s: document-only controls are governance, governance controls name a document', (folder) => {
+    const cat = loadRegimeCatalogue(join(FRAMEWORKS, folder, 'controls.yaml'));
+    const bad: string[] = [];
+    for (const c of cat.controls) {
+      if (isDocumentOnlyControl(c.evidence_basis) && c.layer !== 'governance') bad.push(`${c.id}: document-only without layer governance`);
+      if (c.layer === 'governance' && !namesDocumentEvidence(c.evidence_basis)) bad.push(`${c.id}: layer governance without a document kind`);
+      if (c.layer !== undefined && c.layer !== 'governance' && c.layer !== 'runtime') bad.push(`${c.id}: layer ${c.layer}`);
+    }
+    expect(bad).toEqual([]);
   });
 });

@@ -48,6 +48,14 @@ import { INTAKE_TEMPLATE_FILE } from '@swao/module-service-assessment';
 import { INIT_TEMPLATE, keepsAllLinesInOrder } from '../../__tests__/fixtures/init-workspace-yml.js';
 
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+/** #4582: waits until `ok()` holds, failing visibly on a timeout, so a step result never depends on keypress timing. */
+async function until(ok: () => boolean, what: string, timeoutMs = 15_000): Promise<void> {
+  const end = Date.now() + timeoutMs;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`timed out after ${timeoutMs} ms waiting for: ${what}`);
+    await tick(20);
+  }
+}
 const DOWN = '\u001B[B';
 const ESC = '\u001B';
 const CELL_VALUE = 'ROW-VALUE-MUST-NOT-SHOW';
@@ -351,19 +359,25 @@ describe('Intake input step (#4193, section 5.7)', () => {
     dropFile(d, 'big.xlsx');
     const results: Array<SetupStepResult | undefined> = [];
     const r = render(<ServiceIntakeStep {...props(d, results)} parse={fakeParse} />);
-    await tick(80);
-    expect(r.lastFrame()).toContain(`${CURSOR_MARKER}big.xlsx`);
-    r.stdin.write('\r'); await tick();
+    // #4582 (preflight 2026-12-07, full-suite load): the list shows once the workbook summary is read, but Ink
+    // re-registers the key handler in an effect after that frame; wait for the frame, let the effect settle, press
+    // the key, then wait for the result instead of fixed sleeps.
+    await until(() => (r.lastFrame() ?? '').includes(`${CURSOR_MARKER}big.xlsx`), 'the workbook list');
+    await tick(250);
+    r.stdin.write('\r');
+    await until(() => results.length === 1, 'the result of the first Enter');
     r.unmount();
     const r2 = render(<ServiceIntakeStep {...props(d, results)} parse={fakeParse} />);
-    await tick(80);
+    await until(() => (r2.lastFrame() ?? '').includes('Keep the current intake and continue'), 'the re-entry list');
+    await tick(250);
     r2.stdin.write(ESC); await tick();
     expect(results).toHaveLength(1); // Esc belongs to the wizard (#4341)
     expect(r2.lastFrame()).toContain('Keep the current intake and continue');
     expect(r2.lastFrame()).toContain('Read the folder again'); // #4254: replaces the letter key R
     r2.stdin.write(DOWN); await tick();
     r2.stdin.write(DOWN); await tick();
-    r2.stdin.write('\r'); await tick();
+    r2.stdin.write('\r');
+    await until(() => results.length === 2, 'the result of the keep entry');
     expect(results).toEqual([
       { status: 'kept', summary: 'Intake: wsp/inputs/service-intake/big.xlsx (12 rows)' },
       { status: 'kept', summary: 'Intake: wsp/inputs/service-intake/big.xlsx' },

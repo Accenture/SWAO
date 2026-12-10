@@ -218,7 +218,7 @@ Mit `swao assess --help` erhalten Sie alle Optionen; siehe auch die
 
 ## In der Terminaloberfläche (TUI)
 
-Starten Sie `swao` ohne Argumente und wählen Sie **3 Run Assessment**. Das Typmenü zeigt
+Starten Sie `swao menu` und wählen Sie **3 Run Assessment**. Das Typmenü zeigt
 die vier Bewertungsarten in dieser Reihenfolge:
 
 ```

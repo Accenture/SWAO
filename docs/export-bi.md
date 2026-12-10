@@ -6,7 +6,7 @@ Select option 6 from the main menu (or run `swao export`) to generate a structur
 
 | Format | Contents | Use case |
 |---|---|---|
-| CSV (star schema) | 17 fact and dimension tables | Power BI Desktop, Tableau, Excel |
+| CSV (star schema) | 26 fact, dimension and link tables | Power BI Desktop, Tableau, Excel |
 | NDJSON | Newline-delimited JSON mirror of the CSV tables | Data pipelines, dbt, custom tooling |
 | XLSX | Single-workbook rollup | Quick review, stakeholder sharing |
 
@@ -18,10 +18,12 @@ On Consultant and Enterprise, two `.pbit` templates are included in your workspa
 
 | Template | Edition | Pages |
 |---|---|---|
-| `swao-report.pbit` | Consultant and Enterprise | Overview, Compliance, Signals, Risks, Auditor, Run Stats |
-| `swao-portfolio.pbit` | Consultant and Enterprise (portfolio data needs Enterprise) | Portfolio overview, heatmap, compliance, risk and 7R, wave sequencing |
+| `swao-report.pbit` | Consultant and Enterprise | Overview, Compliance, Signals, Risks, Auditor, Run Stats, Code Health Trend |
+| `swao-portfolio.pbit` | Consultant and Enterprise (portfolio data needs Enterprise) | Portfolio overview, heatmap, compliance, risk and 7R, wave sequencing, Code Health Trend |
 
 Open the `.pbit` file in Power BI Desktop, set `SWAOExportPath` to your `star/` folder, and click **Load**.
+
+Both templates load every table the export writes, including the landing zone fit tables (`fact_lz_assessment`, `dim_landing_zone`, `link_lz_gap`) and the code health history (`fact_code_health_run`). They read the numbers of the CSV files with the en-US culture, so a Power BI Desktop with German regional settings loads a score of 0.85 as 0.85, not as 85.
 
 ![Power BI Auditor page with rationale coverage, block-level assessments and the signal-level false-positive audit](./samples/07-powerbi-auditor.png)
 *The Auditor page of `swao-report.pbit` for the Sovereign Health demo application: every signal carries its rationale and assessor.*
@@ -39,7 +41,7 @@ duplication,configuration_hygiene,files,nloc,hardcoded_urls,hardcoded_ips,
 duplication_pct,settings_hash
 ```
 
-The bundled `.pbit` templates load this table from their next template update; until then, add it in Power BI Desktop as a CSV query on `fact_code_health_run.csv`, related to `dim_app` on `app_id`.
+Both `.pbit` templates load this table, related to `dim_app` on `app_id`. Their **Code Health Trend** page draws the overall score and the four KPIs over `run_date`, with an app slicer and the `settings_hash` in the tooltip, so a jump caused by a settings change is not read as a code change.
 
 ## Portfolio export (application and service apps)
 
@@ -48,7 +50,7 @@ The bundled `.pbit` templates load this table from their next template update; u
 - `dim_service_app.assessment_type` is `application` or `service`; join the other portfolio tables on `app_id` to filter by type.
 - The workbook sheets Portfolio Overview, Migration Waves, Migration Candidates and Cost vs Risk end with an `Assessment Type` column; Source Data has `computed.assessment_type` (and `computed.seven_r_label` when an application app is present).
 
-A service-only workspace produces the same tables and sheets as before, apart from the new column. The `.pbit` templates above read the application export (`swao export`) and are unchanged; a Power BI model over the portfolio tables filters on `dim_service_app.assessment_type`.
+A service-only workspace produces the same tables and sheets as before, apart from the new column. The `.pbit` templates above read the application export (`swao export`); a Power BI model over the portfolio tables filters on `dim_service_app.assessment_type`.
 
 ## CLI
 

@@ -33,6 +33,7 @@ export type LzPhase =
   | 'input-lz-region'
   | 'input-lz-gap' // #4285 provider(s) without a region, named before the run
   | 'input-lz-primary' // #4564 mark one selected target as the primary landing zone (keep writes nothing)
+  | 'input-lz-review' // #4623 what the run does; only its Enter starts the run
   | 'preflight-llm'
   | 'running'
   | 'assess-done'
@@ -40,7 +41,7 @@ export type LzPhase =
   | 'done';
 
 /** The step bar of the LZ Catalog flow (section 4.5: names, no numbers). */
-export const LZ_CATALOG_STEPS = ['Application', 'Credentials', 'Providers', 'Frameworks', 'Regions', 'Run', 'Done'] as const;
+export const LZ_CATALOG_STEPS = ['Application', 'Credentials', 'Providers', 'Frameworks', 'Regions', 'Review', 'Run', 'Done'] as const;
 
 /** The step of the bar each phase belongs to. */
 export const LZ_CATALOG_PHASE_STEP: Readonly<Record<LzPhase, number>> = {
@@ -49,21 +50,24 @@ export const LZ_CATALOG_PHASE_STEP: Readonly<Record<LzPhase, number>> = {
   'input-lz-target-source': 2, 'input-lz-provider': 2,
   'input-lz-frameworks': 3,
   'input-lz-region': 4, 'input-lz-gap': 4, 'input-lz-primary': 4,
-  'preflight-llm': 5, running: 5,
-  'assess-done': 6, 'challenge-prompt': 6, done: 6,
+  'input-lz-review': 5, // #4623
+  'preflight-llm': 6, running: 6,
+  'assess-done': 7, 'challenge-prompt': 7, done: 7,
 };
 
 /** The phases before the run (after the app picker): Esc aborts the flow (section 7.4). */
 export const LZ_CATALOG_PRE_RUN: ReadonlySet<LzPhase> = new Set<LzPhase>([
   'input-app-credentials', 'input-app-cred-vcs-url', 'input-app-cred-vcs-token', 'input-app-cred-api-token', 'input-app-llm', 'input-app-llm-save',
-  'input-lz-target-source', 'input-lz-provider', 'input-lz-frameworks', 'input-lz-region', 'input-lz-gap', 'input-lz-primary',
+  'input-lz-target-source', 'input-lz-provider', 'input-lz-frameworks', 'input-lz-region', 'input-lz-gap', 'input-lz-primary', 'input-lz-review',
 ]);
 
 /**
  * Section 7.2: the phase the back key returns to, values kept. The sub-steps
- * of the credentials return to the credential list.
+ * of the credentials return to the credential list. #4623: `reviewFrom` is the
+ * step that opened the Review (the primary step with a workspace, else the
+ * regions or the providers-without-region confirmation).
  */
-export function lzCatalogBackPhase(phase: LzPhase): LzPhase | null {
+export function lzCatalogBackPhase(phase: LzPhase, ctx: { reviewFrom?: LzPhase } = {}): LzPhase | null {
   switch (phase) {
     case 'input-app-credentials': return 'input-app';
     case 'input-app-cred-vcs-url':
@@ -77,6 +81,7 @@ export function lzCatalogBackPhase(phase: LzPhase): LzPhase | null {
     case 'input-lz-region': return 'input-lz-frameworks';
     case 'input-lz-gap': return 'input-lz-region';
     case 'input-lz-primary': return 'input-lz-region'; // #4564
+    case 'input-lz-review': return ctx.reviewFrom ?? 'input-lz-region'; // #4623
     case 'input-app':
     case 'preflight-llm':
     case 'running':

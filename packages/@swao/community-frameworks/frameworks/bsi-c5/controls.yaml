@@ -55,6 +55,7 @@ controls:
       cloud service. The policy must be reviewed at defined intervals and
       following significant changes to the cloud environment.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ois-01-security-policy.md" }
     references:
@@ -75,6 +76,7 @@ controls:
       information security and ensuring accountability is traceable throughout
       the organisation and its subcontractors.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ois-02-roles-responsibilities.md" }
     references:
@@ -96,6 +98,7 @@ controls:
       Risk assessments must be repeated at defined intervals and following
       significant changes.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -114,6 +117,7 @@ controls:
       must be measurable, monitored, and reported to management. Deviations
       from objectives must be tracked and remediation actions assigned.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -133,6 +137,7 @@ controls:
       monitoring, and exit of third parties. Security obligations must be
       reflected in contracts.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -155,6 +160,7 @@ controls:
       security zones, authentication mechanisms, and logging of entry and exit.
       Visitor access must be supervised and recorded.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -174,6 +180,7 @@ controls:
       power interruption. Environmental monitoring systems must be in place
       with alerting and defined response procedures.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -193,6 +200,7 @@ controls:
       securely erased or the media physically destroyed before disposal or
       reuse. Disposal records must be maintained.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -211,6 +219,7 @@ controls:
       telecommunications cabling must be protected from interception and
       physical damage. Cabling documentation must be maintained.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -233,6 +242,7 @@ controls:
       controls. Checks must be repeated at defined intervals for staff in
       highly sensitive roles.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/hrs-01-background-checks.md" }
     references:
@@ -253,6 +263,7 @@ controls:
       reporting procedures, and individual responsibilities. Completion
       must be recorded.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/hrs-02-awareness-training.md" }
     references:
@@ -272,6 +283,7 @@ controls:
       severity of the violation and must not preclude legal action where
       required.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -291,6 +303,7 @@ controls:
       equipment, revocation of access rights, and confidentiality obligations
       that survive termination.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -595,6 +608,7 @@ controls:
       reviewed, approved, and tested before deployment to production. Emergency
       changes must follow an expedited process with retrospective review.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -717,6 +731,7 @@ controls:
       the scenarios most likely to disrupt service delivery and define
       escalation paths and communication procedures.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -735,6 +750,7 @@ controls:
       contractual commitments. Actual recovery capability must be tested at
       regular intervals and results compared against defined objectives.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -773,6 +789,7 @@ controls:
       must be stored in a separate location or separate cloud account.
     severity_default: high
     evidence_basis:
+      - { signal_prefix: STATE }
       - { context_input: ops_runbooks }
     references:
       - "BSI C5:2020 AVL-04"
@@ -793,6 +810,7 @@ controls:
       must demonstrate that their products meet the stated requirements.
       Security clauses must be included in procurement contracts.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/dev-01-procurement-security.md" }
     references:
@@ -813,6 +831,7 @@ controls:
       modelling, security testing, and code review must be integrated into the
       development process.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/dev-02-secure-sdlc.md" }
     references:
@@ -852,6 +871,7 @@ controls:
       good-faith reporters. Critical vulnerabilities must be remediated on a
       risk-based schedule.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -874,6 +894,7 @@ controls:
       and escalation procedures. An incident response team with defined members
       must be named. The plan must be tested at regular intervals.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/inm-01-incident-response-plan.md" }
     references:
@@ -892,6 +913,7 @@ controls:
       response timeframes, and notification obligations. All staff must know
       how to report a suspected incident.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -912,6 +934,7 @@ controls:
       obligations, the escalation path, and the notification template must be
       documented and tested.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/inm-03-bsi-notification.md" }
     references:
@@ -932,6 +955,7 @@ controls:
       improvement actions with owners and target dates. Findings must be tracked
       to closure.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1018,6 +1042,7 @@ controls:
       current. Responsibilities for monitoring compliance with each obligation
       must be assigned. The register must be reviewed at least annually.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1036,6 +1061,7 @@ controls:
       requirements. Audit plans, findings, and action tracking must be
       documented. Audit results must be reported to management.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/com-02-audit-programme.md" }
     references:
@@ -1056,6 +1082,7 @@ controls:
       attestation report. Attestation must be renewed at the intervals required
       by BSI and customer contracts.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1077,6 +1104,7 @@ controls:
       procedures must be documented. The export capability must be tested.
       Proprietary lock-in dependencies must be disclosed to customers.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/pss-01-data-portability.md" }
     references:
@@ -1096,6 +1124,7 @@ controls:
       delete customer data after the retrieval window expires. A certificate
       of deletion must be provided on request.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1118,6 +1147,7 @@ controls:
       communication channels, spokesperson roles, and message templates.
       Customer notification obligations must be reflected in the plan.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1136,11 +1166,12 @@ controls:
       critical suppliers must be documented and reviewed. Single points of
       failure in the supply chain must be identified and mitigated.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
       - "BSI C5:2020 BCP-02"
-    maps_to: [BSI_OPS22_A4, ISO_27001_A.5.21, ISO_27001_A.5.22, DORA_Art_8_3, DORA_Art_28_5, DORA_Art_29]
+    maps_to: [BSI_OPS22_A4, ISO_27001_A.5.21, ISO_27001_A.5.22, DORA_Art_8_3, DORA_Art_28_5, DORA_Art_29, BSI_C3A_SOV-5-03-AC]
     remediation: >-
       Maintain a supplier dependency map; define exit criteria and transition
       plans for critical suppliers; review annually and after supply chain
@@ -1183,7 +1214,7 @@ controls:
       - { signal_prefix: TF }
     references:
       - "BSI C5:2020 DAT-02"
-    maps_to: [GDPR_Art_46, GDPR_Art_49, ISO_27001_A.5.33, DORA_Art_30_4]
+    maps_to: [GDPR_Art_46, GDPR_Art_49, ISO_27001_A.5.33, DORA_Art_30_4, BSI_C3A_SOV-3-01-C1]
     remediation: >-
       Document data residency locations in the service description; enforce
       via infrastructure policy; alert on violations; disclose any cross-border
@@ -1218,6 +1249,7 @@ controls:
       the provider carries to the customer. Subprocessors must be disclosed
       to the customer.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1240,6 +1272,7 @@ controls:
       limitation must be incorporated into the architecture. Privacy impact
       assessments must be conducted for high-risk processing operations.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:
@@ -1260,6 +1293,7 @@ controls:
       within legally mandated timeframes. A log of requests and responses must
       be maintained.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: ops_runbooks }
     references:

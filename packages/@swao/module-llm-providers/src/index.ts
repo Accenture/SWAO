@@ -87,6 +87,8 @@ export type { LocalConnectorInfo } from './gateway/local-connectors.js';
 export type { LoadedConnector, ListConnectorsResult } from './gateway/connector-loader.js';
 export { createProviderFromConnector, connectorModelHasPrice, isOpenRouterConnector, modelRates } from './gateway/resolve.js';
 export type { ModelRates } from './gateway/resolve.js';
+// #4620: the estimate arithmetic shared by the LLM Assessment and the Application Assessment Review steps.
+export { tokenCostUsd, formatUsd, ratesSourceText } from './gateway/cost-estimate.js';
 export { buildLlmGatewayProbe, llmGatewayProbeContribution, classifyPingFailure, checkConnectorModel } from './gateway/gateway-probe.js';
 export { resolveModelAlias, isAlias } from './gateway/alias-resolver.js';
 export { scaffoldWorkspaceGateway, copyConnectorToWorkspace } from './gateway/scaffold.js';

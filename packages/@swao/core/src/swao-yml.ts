@@ -236,6 +236,22 @@ export function removedAssessmentKeyWarnings(assessment: unknown): string[] {
   return out;
 }
 
+// #3451 (owner decision 2026-12-01): the analyst cannot set or change a 7R decision; SWAO assesses and sets the
+// 7R. The analyst changes the inputs instead (additional information in the ingestion folder, proof of risk
+// mitigations). `disposition.seven_r` in an app .swao.yml is therefore ignored with a warning, like the removed
+// declarations of #4568, and the 7R source `analyst` is no longer written.
+export const REMOVED_DISPOSITION_KEYS: ReadonlyArray<string> = ['disposition.seven_r'];
+
+/** #3451: one warning when an app .swao.yml still carries the removed analyst 7R override. */
+export function removedDispositionWarnings(appYml: unknown): string[] {
+  if (appYml === null || typeof appYml !== 'object' || Array.isArray(appYml)) return [];
+  const disp = (appYml as Record<string, unknown>)['disposition'];
+  if (disp === null || typeof disp !== 'object' || Array.isArray(disp)) return [];
+  const v = (disp as Record<string, unknown>)['seven_r'];
+  if (typeof v !== 'string' || v.trim() === '') return [];
+  return ['disposition.seven_r in .swao.yml is ignored: SWAO sets the 7R from the assessment (#3451). Change the inputs instead (additional information in the ingestion folder, proof of risk mitigations); delete the key.'];
+}
+
 // #4190 (Design 125 section 5.7): the LLM branch stores the 2 to 5 candidate
 // connectors and the assessed app; the LLM Assessment preselects them. The older
 // llm_assessment.legs / llm_assessment.default_app (Design 092) mean the same and
@@ -665,7 +681,10 @@ export const SwaoYmlSchema = z
     // (not-applicable RAG), decided by Pass 11 without an LLM call (#3425).
     // A catalogue value may list alternatives with `|` (e.g. "energy|water").
     // Known keys: has_ot_systems ("true"), kritis_sector (energy, water,
-    // health, finance, transport, ict).
+    // health, finance, transport, ict), host_platform (windows) and host_managed
+    // ("true") for the MITRE_ATTACK host mitigations (Design 131 section 4.3),
+    // c3a_localisation (de) and c3a_additional ("true") for the BSI_C3A German
+    // variants and additional criteria (Design 133 section 4.3).
     framework_context: z.record(z.string(), z.string()).optional(),
     workspace: SwaoYmlWorkspaceSchema.optional(),
     engagement: SwaoYmlEngagementSchema.optional(),

@@ -129,7 +129,53 @@ function walkFiles(dir: string, out: string[]): void {
 export interface ScrubRunDirectoryResult {
   files_scanned: number;
   files_scrubbed: number;
-  total_chars_removed: number;
+  /**
+   * #4507: values redacted over all scrubbed files, by kind. Replaces the
+   * length delta (`total_chars_removed`), which went negative when a
+   * placeholder such as [REDACTED-IPV4] was longer than the value it replaced.
+   */
+  values_redacted: number;
+  counts: PreLlmRedactionCounts;
+}
+
+/** #4507: operator labels of the redaction kinds, in output order. */
+const REDACTION_KIND_LABELS: Readonly<Record<keyof PreLlmRedactionCounts, string>> = {
+  email: 'email',
+  ipv4: 'IPv4',
+  ipv6: 'IPv6',
+  url_userinfo: 'URL credentials',
+  secret_shape: 'secret',
+  bearer_token: 'bearer token',
+  user_path: 'user path',
+  business_id: 'business ID',
+  api_key_shape: 'API key',
+  person_name: 'person name',
+  credential: 'credential',
+};
+
+/** #4507: the kinds with a non-zero count, e.g. { ipv4: 2, email: 2 }. */
+export function redactedByKind(counts: PreLlmRedactionCounts): Partial<Record<keyof PreLlmRedactionCounts, number>> {
+  const out: Partial<Record<keyof PreLlmRedactionCounts, number>> = {};
+  for (const k of Object.keys(REDACTION_KIND_LABELS) as (keyof PreLlmRedactionCounts)[]) {
+    if (counts[k] > 0) out[k] = counts[k];
+  }
+  return out;
+}
+
+/**
+ * #4507: the console line of the post-run scrub, e.g.
+ * "[ok]  PII scrub  ->  2 of 29 files, 4 values redacted (2 email, 2 IPv4)".
+ */
+export function scrubSummaryLine(r: ScrubRunDirectoryResult): string {
+  const kinds = Object.entries(redactedByKind(r.counts))
+    .map(([k, n]) => `${n} ${REDACTION_KIND_LABELS[k as keyof PreLlmRedactionCounts]}`);
+  const values = `${r.values_redacted} value${r.values_redacted === 1 ? '' : 's'} redacted`;
+  return `[ok]  PII scrub  ->  ${r.files_scrubbed} of ${r.files_scanned} files, ${values}${kinds.length > 0 ? ` (${kinds.join(', ')})` : ''}`;
+}
+
+/** #4507: context of assess.post_run.pii_scrub.complete. */
+export function scrubCompleteContext(r: ScrubRunDirectoryResult): Record<string, unknown> {
+  return { files_scanned: r.files_scanned, files_scrubbed: r.files_scrubbed, values_redacted: r.values_redacted, redacted_by_kind: redactedByKind(r.counts) };
 }
 
 /**
@@ -171,7 +217,7 @@ export function scrubRunDirectory(runDir: string): ScrubRunDirectoryResult {
   walkFiles(runDir, files);
 
   let files_scrubbed = 0;
-  let total_chars_removed = 0;
+  const totals = emptyPreLlmCounts();
 
   for (const filePath of files) {
     if (!shouldScrub(filePath)) continue;
@@ -194,8 +240,7 @@ export function scrubRunDirectory(runDir: string): ScrubRunDirectoryResult {
     if (scrubbed !== original) {
       writeFileSync(filePath, scrubbed, 'utf-8');
       files_scrubbed += 1;
-      const removed = original.length - scrubbed.length;
-      total_chars_removed += removed;
+      for (const k of Object.keys(totals) as (keyof PreLlmRedactionCounts)[]) totals[k] += counts[k];
       recordRedaction({
         surface: 'report_write',
         provider: 'report-scrub',
@@ -210,6 +255,7 @@ export function scrubRunDirectory(runDir: string): ScrubRunDirectoryResult {
   return {
     files_scanned: files.length,
     files_scrubbed,
-    total_chars_removed,
+    values_redacted: Object.values(totals).reduce((n, v) => n + v, 0),
+    counts: totals,
   };
 }

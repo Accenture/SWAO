@@ -104,6 +104,8 @@ export {
   SwaoYmlCodeHealthSchema,
   REMOVED_ASSESSMENT_KEYS, // #4568
   removedAssessmentKeyWarnings, // #4568
+  REMOVED_DISPOSITION_KEYS, // #3451
+  removedDispositionWarnings, // #3451
   SwaoYmlPublicationSchema,
   SwaoYmlLlmAssessmentSchema,
   SwaoYmlLlmAssessmentLegSchema,
@@ -461,6 +463,9 @@ export {
   RegimeIndexSchema,
   controlIdAliases,
   resolveControlIdKey,
+  DOCUMENT_EVIDENCE_KINDS,
+  isDocumentOnlyControl,
+  namesDocumentEvidence,
 } from './regime-catalogue.js';
 export type {
   RegimeId,
@@ -736,6 +741,8 @@ export {
   POLICY_CATEGORIES,
   POLICY_KINDS,
   POLICY_KIND_CATEGORY,
+  LZ_LIVE_POSTURE_SIGNAL_PREFIX, // #4643 Design 120 section 8.5
+  LZ_LIVE_CHECK_SIGNAL_PREFIX, // #4643
   KEY_CUSTODY_LEVELS,
   POLICY_PARAM_SCHEMAS,
   PolicySchema,
@@ -850,6 +857,7 @@ export type {
   PolicyBaselineParseResult, // #4128 BC-01
   PolicyBaselineFindings, // #4128 BC-01
   PolicyDecision, // #4128 BC-02
+  LzLivePostureSignalPrefix, // #4643
 } from './policy-baseline.js';
 export type {
   LicenceTier,

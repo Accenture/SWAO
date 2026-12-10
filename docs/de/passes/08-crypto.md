@@ -122,6 +122,7 @@ Keine. Der Musterabgleich nutzt eingebaute reguläre Ausdrücke und den gemeinsa
 
 **Einschränkungen und bekannte Lücken**
 
+- Android-Apps (mobil) sind nicht der betriebene Workload (#3493): Primitive in den JVM-Code-, Build- und Konfigurationsdateien eines `android/`-Ordners oder eines Android-Moduls werden wie in Pass 02 nicht gescannt. Ein Spring-Dienst neben einem `android/`-Ordner behält seine Befunde.
 - Die eingebauten Muster decken nur JavaScript und TypeScript und die Benennung der Node.js-`crypto`-API ab. Kryptografie in Java, .NET, Go, Python und Kotlin wird über die Einträge des Algorithmenkatalogs erkannt, JCA-Aufrufe in Java und Kotlin werden zusätzlich inventarisiert; Rust wird nicht gescannt.
 - Das JCA-Inventar braucht einen literalen Algorithmus-String: `Cipher.getInstance(ALGORITHM)` mit einer Konstanten oder einem Wert aus der Konfiguration wird nicht aufgeführt. Schlüssellängen (`KeyGenerator.init(1024)`, RSA-Moduluslänge) werden nicht bewertet.
 - Das JCA-Inventar speichert höchstens 50 Aufrufe, Produktivcode zuerst. Die Gesamtzahl zählt jeden Aufruf, die Zählung je Algorithmus deckt aber nur die gespeicherten Aufrufe ab: In einer großen Codebasis kann ein Algorithmus, der erst jenseits der ersten 50 Aufrufe vorkommt, in `algorithms` fehlen (`truncated` kennzeichnet diesen Fall).

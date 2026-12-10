@@ -119,24 +119,35 @@ Die Community-Edition läuft unbegrenzt und erfordert keine Erneuerung.
 
 ## 5. Speicherort der Lizenzdatei
 
-Die aktivierte Lizenz wird lokal gespeichert unter:
+Die aktivierte Lizenz wird lokal als `licence.json` in einem Ordner des Benutzers gespeichert:
 
-- **Linux / macOS:** `~/.swao-license.json`
-- **Windows:** `%USERPROFILE%\.swao-license.json`
+- **Windows:** `%LOCALAPPDATA%\swao\licence.json`
+- **macOS:** `~/Library/Application Support/swao/licence.json`
+- **Linux:** `${XDG_CONFIG_HOME:-~/.config}/swao/licence.json`
+- **Mit gesetztem `SWAO_CONFIG_DIR`** (jedes SWAO-Container-Image setzt es auf `/swao-home`):
+  `licence.json` in diesem Verzeichnis, neben dem Lizenzstatus `.swao-state.json`.
 
-Diese Datei nicht manuell bearbeiten. Bei Beschädigung löschen und neu aktivieren.
+Gibt es nur eine Lizenzdatei einer älteren Version im Home-Verzeichnis (`~/.swao-license.json`),
+kopiert SWAO sie beim nächsten Start an den neuen Ort.
+
+Diese Datei nicht manuell bearbeiten. Bei Beschädigung löschen Sie sie (und eine alte
+`~/.swao-license.json`, die sonst erneut kopiert würde) und aktivieren neu.
 
 In einem Container legen Sie den Lizenzstatus auf ein dauerhaftes Volume (`SWAO_CONFIG_DIR`, von
 jedem SWAO-Image auf `/swao-home` gesetzt); sonst ist jeder Containerstart ein Erststart mit neuem
-Fingerprint. Siehe [Docker-Deployment](/de/runbooks/docker-deployment#lizenz-und-tresor-dauerhaft-speichern).
+Fingerprint. Siehe [Lizenz in einem Container aktivieren](/de/runbooks/docker-deployment#lizenz-in-einem-container-aktivieren).
 
 ```bash
-# Linux/macOS
-rm ~/.swao-license.json
+# Linux
+rm "${XDG_CONFIG_HOME:-$HOME/.config}/swao/licence.json"
+swao license activate <key>
+
+# macOS
+rm "$HOME/Library/Application Support/swao/licence.json"
 swao license activate <key>
 
 # Windows (PowerShell)
-Remove-Item "$env:USERPROFILE\.swao-license.json"
+Remove-Item "$env:LOCALAPPDATA\swao\licence.json"
 swao license activate <key>
 ```
 
@@ -145,3 +156,77 @@ swao license activate <key>
 ## 6. Enterprise-Lizenzen
 
 Enterprise-Lizenzen werden organisationsweit über einen Lizenzserver bereitgestellt. Für den Enterprise-Onboarding-Leitfaden das SWAO-Team kontaktieren. Die oben beschriebenen `swao license`-Unterbefehle gelten gleichermaßen; der Unterschied besteht darin, dass der Aktivierungsschlüssel pro Organisation statt pro Nutzer ausgestellt wird.
+
+---
+
+## 7. Lizenz anfordern
+
+Um eine Consultant- oder Enterprise-Lizenz anzufordern, senden Sie dem SWAO-Team eine E-Mail mit dem
+Fingerabdruck-Token Ihres Rechners.
+
+### Schritt 1: Rechner-Fingerabdruck erzeugen
+
+```bash
+swao machine-id
+```
+
+Der Befehl gibt ein kurzes Token aus, das die Identität Ihres Rechners ohne personenbezogene Daten kodiert.
+Kopieren Sie das vollständige Token.
+
+### Schritt 2: Anfrage senden
+
+Senden Sie eine E-Mail an [swao-tool@accenture.com](mailto:swao-tool@accenture.com?subject=SWAO%20Consultant%20Licence%20Request) mit:
+
+- dem Fingerabdruck-Token aus Schritt 1,
+- dem geplanten Einsatz: Consultant-Engagement oder Enterprise-Bereitstellung,
+- dem Namen Ihrer Organisation (bei Enterprise-Lizenzen).
+
+**Vorausgefüllte E-Mail-Links:**
+
+- [Consultant-Lizenz anfordern](mailto:swao-tool@accenture.com?subject=SWAO%20Consultant%20Licence%20Request)
+- [Enterprise-Lizenz anfordern](mailto:swao-tool@accenture.com?subject=SWAO%20Enterprise%20Licence%20Request)
+
+Das SWAO-Team antwortet innerhalb von zwei Arbeitstagen mit einem Aktivierungsschlüssel.
+
+### Schritt 3: Aktivieren
+
+```bash
+swao license activate <activation-key>
+```
+
+Ergebnis prüfen:
+
+```bash
+swao license status
+```
+
+---
+
+## 8. Häufige Fragen
+
+**Was zählt als Rechner?**
+
+Eine Lizenz ist an den Fingerabdruck gebunden, den `swao machine-id` erzeugt. Er wird aus stabilen
+Hardwaremerkmalen abgeleitet. Eine virtuelle Maschine, ein Container-Host oder ein CI-Runner zählt jeweils als
+eigener Rechner. In einem Container legen Sie den Lizenzzustand auf ein dauerhaftes Volume (`SWAO_CONFIG_DIR`, in
+jedem SWAO-Image auf `/swao-home` gesetzt), sonst ist jeder Containerstart ein erster Start mit neuem Fingerabdruck;
+siehe [Docker-Bereitstellung](/de/runbooks/docker-deployment#lizenz-und-tresor-dauerhaft-speichern).
+
+**Kann ich eine Lizenz auf mehreren Rechnern nutzen?**
+
+Consultant-Lizenzen gelten für einen Rechner. Enterprise-Lizenzen decken eine organisationsweite Bereitstellung ab;
+die Zahl der enthaltenen Plätze besprechen Sie mit dem Team.
+
+**Gibt es eine Testphase?**
+
+Die Community Edition ist kostenlos und uneingeschränkt. Sie umfasst die vollständige Bewertungs-Engine, die
+LLM-Anbindung, Textberichte und den BI-Export im Sternschema. Funktionen von Consultant und Enterprise
+(HTML-Publikation, PDF-Berichte, Power-BI-Vorlagen, Portfolio-Bewertung, SWAO Chat) stehen auf Anfrage zur
+Evaluierung bereit: Schreiben Sie "trial" in den Betreff Ihrer Lizenzanfrage.
+
+**Was passiert, wenn eine Lizenz abläuft?**
+
+`swao health-check` gibt eine Warnung aus, wenn die Lizenz in weniger als 30 Tagen abläuft, und einen blockierenden
+Hinweis, wenn sie abgelaufen ist. Die Community-Funktionen bleiben verfügbar. Funktionen von Consultant und
+Enterprise sind bis zur Erneuerung gesperrt. Zur Erneuerung folgen Sie demselben Ablauf aus Anfrage und Aktivierung
+wie bei der ersten Aktivierung.

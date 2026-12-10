@@ -147,7 +147,9 @@ stoppt den Scope mit der Meldung `the token for <key> has expired; refresh it`.
 Für AWS IAM Identity Center (SSO) erneuern Sie mit `aws sso login` und hinterlegen die
 neuen Sitzungsschlüssel erneut, oder Sie lassen `swao lz credentials refresh` die Anmeldung
 ausführen und die Schlüssel speichern (Tools > Landing Zone Connections, "Refresh the AWS
-SSO session"). Die Anmeldeseite des AWS-Device-Flows liegt jetzt auf `<region>.signin.aws`;
+SSO session"). Scopes mit derselben SSO-Start-URL brauchen gemeinsam nur eine Anmeldung im
+Browser; `swao lz credentials refresh <lz-id>` ohne Scope erneuert alle abgelaufenen Scopes
+der Landing Zone. Die Anmeldeseite des AWS-Device-Flows liegt jetzt auf `<region>.signin.aws`;
 SWAO öffnet sie im Browser wie die älteren AWS-Anmelde-Hosts. Eine URL auf einem anderen
 Host wird ausgegeben, aber nie geöffnet, und die Meldung sagt das.
 
@@ -921,6 +923,19 @@ Anfrage-Header, Anfrageinhalte, Zugangsdaten und OAuth-Token werden nie aufgezei
 - Die Live-Bewertung liest Konfiguration und Bestand, nicht die Daten in den Ressourcen.
 - Die Ergebnisse beschreiben die Landing Zone zum Zeitpunkt des Laufs. Vergleichen Sie
   Läufe oder nutzen Sie die Abweichungssicht des Portfolios, um Änderungen zu verfolgen.
+
+---
+
+## Live-Beispielberichte
+
+Landing-Zone-Live-Publikationen von drei schreibgeschützt gelesenen Test-Landing-Zones und ihrer
+Zusammenführung im Portfolio, erzeugt mit SWAO 1.7.0. Native IDs und Namen sind nicht enthalten;
+Hierarchieknoten sind pseudonymisiert.
+
+- [AWS](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T09-00-38-aws-test-lz-live.html)
+- [T Cloud Public](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-30-44-otc-test-lz-live.html)
+- [STACKIT](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-31-56-stackit-test-lz-live.html)
+- [Multi-Cloud-Portfolio (Enterprise)](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T10-30-17-lz-live-portfolio.html)
 
 ---
 

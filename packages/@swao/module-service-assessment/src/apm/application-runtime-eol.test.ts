@@ -71,6 +71,14 @@ describe('APP-TCH-01 reads the Java runtime EOL status (#3458)', () => {
     expect(runtimeEolSignal(e)).toBe('GREEN');
   });
 
+  it('#3460: a Java release near its EOL date scores below an active LTS (maintenance, 70)', () => {
+    const near = evidenceOf({ '05-sbom.yaml': ['runtime: java', ...javaBlock('near_eol', 8)] });
+    const active = evidenceOf({ '05-sbom.yaml': ['runtime: java', ...javaBlock('supported', 21)] });
+    expect(near.runtimeEol).toBe('maintenance_lts');
+    expect(appTch01.score(near)).toBe(70);
+    expect(appTch01.score(near)!).toBeLessThan(appTch01.score(active)!);
+  });
+
   it('an unknown Java release or missing runtime data yields no score and an end_of_life gap', () => {
     for (const passes of [
       { '05-sbom.yaml': ['runtime: java', ...javaBlock('unknown', null)] },
@@ -111,6 +119,7 @@ describe('APP-TCH-01 Node behaviour unchanged (#3458)', () => {
 describe('runtime EOL helpers (#3458)', () => {
   it('javaRuntimeEol maps the Pass 05 vocabulary onto the Node scale', () => {
     expect(javaRuntimeEol({ eol_status: 'supported' })).toBe('active_lts');
+    expect(javaRuntimeEol({ eol_status: 'near_eol' })).toBe('maintenance_lts');
     expect(javaRuntimeEol({ eol_status: 'eol' })).toBe('eol');
     expect(javaRuntimeEol({ eol_status: 'unknown' })).toBeNull();
     expect(javaRuntimeEol(undefined)).toBeNull();

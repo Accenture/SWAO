@@ -11,7 +11,7 @@ Dienste, keine Datenuploads, kein Call-home.
 
 ## Die geführte Oberfläche (TUI)
 
-Wenn Sie `swao` ohne Argumente ausführen, öffnet sich die **Terminaloberfläche**.
+Wenn Sie `swao menu` ausführen, öffnet sich die **Terminaloberfläche**.
 
 ### Hauptmenü
 

@@ -35,6 +35,17 @@ import { defaultSetupRegistry, buildSetupPlan, entryLabel } from '../index.js';
 import type { SetupStepProps, SetupStepResult } from '../types.js';
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+// #4582 class: under load (preflight Gate 5) a 30 ms tick is shorter than an Ink render plus the input handler
+// effect, so a key can arrive before the handler and a frame assertion can run before the frame. Wait for the
+// frame, then let the effects settle before the next key.
+async function until(ok: () => boolean, what: string, timeoutMs = 15_000): Promise<void> {
+  const end = Date.now() + timeoutMs;
+  while (!ok()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await tick(20);
+  }
+}
+const SETTLE_MS = 250;
 /** Polls until `ok()` holds (vault encryption and the async probe are slower under parallel load). */
 async function waitFor(ok: () => boolean, timeoutMs = 5000): Promise<void> {
   const until = Date.now() + timeoutMs;
@@ -118,22 +129,22 @@ describe('ApplicationAppStep (#4192)', () => {
     expect(r.lastFrame()).toContain('Skip this step');
     expectLayout(r.lastFrame() ?? '');
     r.stdin.write('\r');
-    await tick();
-    expect(r.lastFrame()).toContain('App id');
+    await until(() => (r.lastFrame() ?? '').includes('App id'), 'the app id prompt');
+    await tick(SETTLE_MS);
     r.stdin.write('Bad Id');
-    await tick();
+    await until(() => (r.lastFrame() ?? '').includes('Bad Id'), 'the typed id');
     r.stdin.write('\r');
-    await tick();
-    expect(r.lastFrame()).toContain('lower-case');
+    await until(() => (r.lastFrame() ?? '').includes('lower-case'), 'the id validation message');
     for (let i = 0; i < 6; i++) { r.stdin.write('\x7f'); await tick(5); }
+    await until(() => !(r.lastFrame() ?? '').includes('Bad Id'), 'the cleared input');
     r.stdin.write('demo');
-    await tick();
+    await until(() => (r.lastFrame() ?? '').includes('demo'), 'the typed id demo');
     r.stdin.write('\r');
-    await tick();
-    expect(r.lastFrame()).toContain('Set the source later');
+    await until(() => (r.lastFrame() ?? '').includes('Set the source later'), 'the source menu');
     expectLayout(r.lastFrame() ?? '');
+    await tick(SETTLE_MS);
     r.stdin.write('3');
-    await tick();
+    await until(() => results.length > 0, 'the step result');
     expect(results).toEqual([{ status: 'done', summary: 'App demo added' }]);
     expect(existsSync(join(root, 'apps', 'demo', '.swao.yml'))).toBe(true);
     r.unmount();

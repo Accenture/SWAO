@@ -119,20 +119,35 @@ Community edition never expires and does not require renewal.
 
 ## 5. Licence file location
 
-The activated licence is stored locally at:
+The activated licence is stored locally as `licence.json` in a per-user folder:
 
-- **Linux / macOS:** `~/.swao-license.json`
-- **Windows:** `%USERPROFILE%\.swao-license.json`
+- **Windows:** `%LOCALAPPDATA%\swao\licence.json`
+- **macOS:** `~/Library/Application Support/swao/licence.json`
+- **Linux:** `${XDG_CONFIG_HOME:-~/.config}/swao/licence.json`
+- **With `SWAO_CONFIG_DIR` set** (every SWAO container image sets it to `/swao-home`): `licence.json`
+  in that directory, next to the licence state `.swao-state.json`.
 
-Do not manually edit this file. If it becomes corrupted, delete it and re-activate.
+When only a licence file of an older version exists in the home directory (`~/.swao-license.json`),
+SWAO copies it to the new location on the next start.
+
+Do not manually edit this file. If it becomes corrupted, delete it (and an old `~/.swao-license.json`,
+which would otherwise be copied again) and re-activate.
+
+In a container, keep the licence state on a persistent volume (`SWAO_CONFIG_DIR`, set to `/swao-home`
+by every SWAO image); otherwise every container start is a first run with a new fingerprint. See
+[Activating a licence in a container](/runbooks/docker-deployment#activating-a-licence-in-a-container).
 
 ```bash
-# Linux/macOS
-rm ~/.swao-license.json
+# Linux
+rm "${XDG_CONFIG_HOME:-$HOME/.config}/swao/licence.json"
+swao license activate <key>
+
+# macOS
+rm "$HOME/Library/Application Support/swao/licence.json"
 swao license activate <key>
 
 # Windows (PowerShell)
-Remove-Item "$env:USERPROFILE\.swao-license.json"
+Remove-Item "$env:LOCALAPPDATA\swao\licence.json"
 swao license activate <key>
 ```
 

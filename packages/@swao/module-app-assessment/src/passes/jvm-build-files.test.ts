@@ -401,3 +401,28 @@ describe('#3420 helpers', () => {
     expect(p.java).toBeNull();
   });
 });
+
+describe('#3459 Gradle: multi-line declarations and the add(...) form', () => {
+  it('parses implementation( over several lines and add("implementation", ...)', () => {
+    const root = fixture({
+      'build.gradle.kts': [
+        'dependencies {',
+        '    implementation(',
+        '        "org.apache.commons:commons-lang3:3.14.0"',
+        '    )',
+        '    add("implementation", "com.google.guava:guava:33.0.0-jre")',
+        "    add('runtimeOnly', 'org.postgresql:postgresql:42.7.3')",
+        '    testImplementation(',
+        '        "org.junit.jupiter:junit-jupiter:5.10.2",',
+        '    )',
+        '}',
+      ].join('\n'),
+    });
+    const deps = collectJvmProject(root).dependencies;
+    const by = (a: string) => deps.find((d) => d.artifact === a);
+    expect(by('commons-lang3')).toMatchObject({ group: 'org.apache.commons', version: '3.14.0', scope: 'compile' });
+    expect(by('guava')).toMatchObject({ group: 'com.google.guava', version: '33.0.0-jre', scope: 'compile' });
+    expect(by('postgresql')).toMatchObject({ version: '42.7.3', scope: 'runtime' });
+    expect(by('junit-jupiter')).toMatchObject({ scope: 'test' });
+  });
+});

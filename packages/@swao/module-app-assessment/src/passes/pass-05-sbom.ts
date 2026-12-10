@@ -451,13 +451,28 @@ export function osvQueryFromPurl(purl: string): OsvQuery | null {
 
 const LTS_JAVA: ReadonlySet<number> = new Set([8, 11, 17, 21, 25]);
 
-export type JavaEolStatus = 'supported' | 'eol' | 'unknown';
+export type JavaEolStatus = 'supported' | 'near_eol' | 'eol' | 'unknown';
+
+/** #3460: a release whose EOL date is less than this many months away is `near_eol`. */
+export const JAVA_NEAR_EOL_MONTHS = 12;
+
+/** #3460: `today` plus `months` months, as YYYY-MM-DD (calendar months, UTC). */
+function addMonths(today: string, months: number): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return today;
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
 
 /**
  * #3420: EOL verdict for a Java feature release from the Pass 05 runtime EOL
  * catalogue (entry `java-<major>`). A release without a catalogue entry is
  * EOL when it is a non-LTS feature release (six months of updates) or older
  * than Java 8; anything else is unknown.
+ * #3460: a supported release whose EOL date falls within
+ * JAVA_NEAR_EOL_MONTHS of `today` is `near_eol` (severity medium), so it no
+ * longer reads as fully supported until the day it turns EOL (Java 8 until
+ * 2026-12-31); APP-TCH-01 scores it as maintenance (70), not active (100).
  */
 export function javaEolVerdict(
   major: number,
@@ -467,11 +482,15 @@ export function javaEolVerdict(
   const entry = entries.find((e) => String(e['id']) === `java-${major}`);
   if (entry) {
     const eolDate = typeof entry['eol_date'] === 'string' ? entry['eol_date'] : null;
-    const status: JavaEolStatus = eolDate ? (eolDate < today ? 'eol' : 'supported') : 'unknown';
+    const status: JavaEolStatus = !eolDate ? 'unknown'
+      : eolDate < today ? 'eol'
+      : eolDate <= addMonths(today, JAVA_NEAR_EOL_MONTHS) ? 'near_eol'
+      : 'supported';
     // A supported release is positive only when the catalogue rates it so
     // (java-8: severity high, vendor support ending) - otherwise low, as the
-    // #3065 catalogue loop did.
+    // #3065 catalogue loop did. #3460: near EOL is medium.
     const severity: Signal['severity'] = status === 'eol' ? 'high'
+      : status === 'near_eol' ? 'medium'
       : status === 'supported' && entry['severity'] === 'positive' ? 'positive'
       : 'low';
     return {
@@ -795,7 +814,7 @@ export async function runSbomPass(ctx: PassContext): Promise<PassResult> {
         source: 'static_analysis',
         category: 'infrastructure_platform',
         severity,
-        derivation: `Runtime: ${verdict.name}, declared by ${j.key} = ${j.raw} in ${j.file}. EOL date: ${verdict.eolDate ?? 'unknown'}. EOL status: ${verdict.status}.${verdict.status === 'eol' ? ' Java release is past end-of-life; upgrade required before migration.' : ''}${verdict.upgradePath ? ` ${verdict.upgradePath}` : ''}`,
+        derivation: `Runtime: ${verdict.name}, declared by ${j.key} = ${j.raw} in ${j.file}. EOL date: ${verdict.eolDate ?? 'unknown'}. EOL status: ${verdict.status}.${verdict.status === 'eol' ? ' Java release is past end-of-life; upgrade required before migration.' : verdict.status === 'near_eol' ? ` End of life within ${JAVA_NEAR_EOL_MONTHS} months; plan the upgrade before or with the migration.` : ''}${verdict.upgradePath ? ` ${verdict.upgradePath}` : ''}`,
         evidence: [`${j.file} (${j.key})`],
         confidence: verdict.status === 'unknown' ? 'low' : 'high',
       });

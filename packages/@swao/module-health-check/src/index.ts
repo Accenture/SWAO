@@ -76,7 +76,7 @@ export { registerHealthCheckTags } from './commands/health-check-tags.js';
 // Probe builders + result types. The host re-exports some of these for tests
 // (compliance catalogues probe is exercised by sprint-037 GDPR suites; the BI
 // export probe test stays host-side because it drives the host star writers).
-export { buildMcpProbe, claudeDesktopConfigPath } from './probes/claude-desktop.js';
+export { buildMcpProbe, buildMcpProbeAsync, runVersionCheckDetailAsync, cmdRelayLaunch, claudeDesktopConfigPath } from './probes/claude-desktop.js';
 export { probeMcpHttpEndpoint, formatMcpHttpProbeDetail, MCP_HTTP_DEFAULT_PORT, WELCOME_WORKSPACE_RE, WELCOME_BINARY_RE } from './probes/mcp-http.js';
 export type { McpHttpProbeResult, McpHttpProbeStatus, McpHttpProbeOptions } from './probes/mcp-http.js';
 export type { McpProbeResult, McpProbeStatus, McpStaleEntry } from './probes/claude-desktop.js';

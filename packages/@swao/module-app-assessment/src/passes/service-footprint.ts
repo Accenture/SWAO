@@ -65,6 +65,8 @@ export interface FootprintSource {
   path: string;
   /** What matched (dependency coordinate, image, manifest kind, keyword, signal id). */
   detail: string;
+  /** #3498: a document that only mentions the service, without requirement wording (never a requirement). */
+  mention?: true;
 }
 
 export interface ServiceFootprintEntry {
@@ -75,6 +77,8 @@ export interface ServiceFootprintEntry {
   /** high: build file, compose, Kubernetes or an INV signal; medium: configuration or changelog only; low: documents only. */
   confidence: FootprintConfidence;
   documentation_only: boolean;
+  /** #3498: named in documents only, and never with requirement wording: informational, no `service_dep`. */
+  mentioned_only?: true;
   source_kinds: FootprintSourceKind[];
   sources: FootprintSource[];
   /** Signal that carries `service_dep:<capability>` (an existing INV signal or the footprint signal). */
@@ -465,12 +469,60 @@ function scanSourceConfigAndManifests(
   }
 }
 
+// #3498 (owner decision 2026-11-30): a document names a service as a requirement
+// only in requirement context: a line with requirement wording, a table row or a
+// configuration line, or a section whose heading is about requirements, the stack
+// or the infrastructure. Any other occurrence is a mention: listed, never a
+// requirement (no `service_dep`, no landing-zone row, no score effect).
+const REQUIREMENT_LINE_RE = /\b(?:requires?|required|requirements?|uses|using|used (?:for|as|by)|depends? on|dependenc(?:y|ies)|backed by|stores? (?:\w+ )?(?:in|on)|persists? (?:\w+ )?(?:to|in)|connects? to|runs? on|deployed (?:on|to)|hosted (?:on|in)|built on|powered by|relies on|needs?|benötigt|verwendet|nutzt|basiert auf|läuft auf)\b/i;
+const REQUIREMENT_HEADING_RE = /\b(?:requirements?|prerequisites?|dependenc(?:y|ies)|stack|architecture|infrastructure|components?|services|platform|deployment|technolog(?:y|ies)|voraussetzungen|abhängigkeiten|architektur|infrastruktur|komponenten|plattform|technologie)\b/i;
+// A configuration line has a key without spaces and one value (`db.engine: postgresql`,
+// `DATABASE=postgres`); a prose list such as "Databases: PostgreSQL, MariaDB, MySQL" is not one.
+const CONFIG_LINE_RE = /^\s*(?:[-*]\s+)?[A-Za-z0-9_.-]{1,60}\s*[:=]\s*["']?[^\s,;"']+["']?\s*$/;
+
+function lineAt(text: string, idx: number): { line: string; start: number } {
+  const start = text.lastIndexOf('\n', idx - 1) + 1;
+  const end = text.indexOf('\n', idx);
+  return { line: text.slice(start, end < 0 ? text.length : end), start };
+}
+
+/** The nearest Markdown heading (`#`, or a line underlined with = or -) above position `start`. */
+function headingAbove(text: string, start: number): string {
+  const lines = text.slice(0, start).split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const l = lines[i] ?? '';
+    if (/^\s{0,3}#{1,6}\s/.test(l)) return l;
+    if (/^\s*(?:=+|-{3,})\s*$/.test(l) && i > 0 && (lines[i - 1] ?? '').trim()) return lines[i - 1] ?? '';
+  }
+  return '';
+}
+
+/** #3498: true when one occurrence of `phrase` in `text` stands in requirement context. */
+export function inRequirementContext(text: string, phrase: string): boolean {
+  const lower = text.toLowerCase();
+  const p = phrase.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const idx = lower.indexOf(p, from);
+    if (idx < 0) return false;
+    from = idx + p.length;
+    if (isWordChar(lower[idx - 1]) || isWordChar(lower[idx + p.length])) continue;
+    const { line, start } = lineAt(text, idx);
+    if (/^\s*\|/.test(line) || CONFIG_LINE_RE.test(line) || REQUIREMENT_LINE_RE.test(line)) return true;
+    if (REQUIREMENT_HEADING_RE.test(headingAbove(text, start))) return true;
+  }
+}
+
 function scanDocText(cat: ServiceFootprintCatalogue, text: string, path: string, acc: FootprintAccumulator): void {
   const lower = text.toLowerCase();
   const isChangelog = path.toLowerCase().split('/').pop()?.startsWith('changelog') === true;
+  const kind = isChangelog ? 'changelog' : 'document';
   for (const cap of cat.capabilities) {
-    const word = (cap.detect.docs ?? []).find((w) => containsWord(lower, w));
-    if (word) acc.add(cap.id, { kind: 'docs', path, detail: `${isChangelog ? 'changelog' : 'document'} mentions "${word}"` });
+    const words = (cap.detect.docs ?? []).filter((w) => containsWord(lower, w));
+    if (words.length === 0) continue;
+    const required = words.find((w) => inRequirementContext(text, w));
+    if (required) acc.add(cap.id, { kind: 'docs', path, detail: `${kind} names "${required}" as a requirement` });
+    else acc.add(cap.id, { kind: 'docs', path, detail: `${kind} mentions "${words[0]}"`, mention: true });
   }
 }
 
@@ -560,6 +612,7 @@ export function deriveServiceFootprint(input: DeriveServiceFootprintInput): Serv
       ...(meta ? { category: meta.category } : {}),
       confidence: confidenceOf(kinds),
       documentation_only: kinds.size === 1 && kinds.has('docs'),
+      ...(kinds.size === 1 && kinds.has('docs') && all.every((s) => s.mention === true) ? { mentioned_only: true as const } : {}),
       source_kinds: FOOTPRINT_SOURCE_KINDS.filter((k) => kinds.has(k)),
       sources: all.slice(0, MAX_SOURCES_PER_ENTRY),
     };
@@ -622,16 +675,24 @@ export function serviceFootprintSignals(footprint: ServiceFootprint, nextId: () 
     const id = nextId();
     if (id) {
       for (const e of docOnly) e.signal_id = id;
+      // #3498: documents with requirement wording give a low-confidence service_dep (a landing-zone
+      // row, ignored by the portability score); a mere mention is listed only, with no service_dep.
+      const required = docOnly.filter((e) => !e.mentioned_only);
+      const mentioned = docOnly.filter((e) => e.mentioned_only);
+      const parts = [
+        required.length > 0 ? `${required.map((e) => `${e.label} (${e.capability})`).join(', ')} named as a requirement in the documentation but not evidenced by build files, compose, Kubernetes manifests or configuration; confirm before treating them as landing-zone requirements.` : '',
+        mentioned.length > 0 ? `Mentioned only, without requirement wording, so not a requirement: ${mentioned.map((e) => `${e.label} (${e.capability})`).join(', ')}.` : '',
+      ].filter(Boolean);
       out.push({
         id,
         source: 'static_analysis',
         category: 'infrastructure_platform',
         severity: 'informational',
-        derivation: `Service footprint (documentation only, low confidence): ${docOnly.map((e) => `${e.label} (${e.capability})`).join(', ')} named in the documentation but not evidenced by build files, compose, Kubernetes manifests or configuration. Confirm before treating them as landing-zone requirements.`,
+        derivation: `Service footprint (documentation only, low confidence): ${parts.join(' ')}`,
         evidence: docOnly.flatMap((e) => uniquePaths(e.sources, 3).map((p) => `${e.capability}: ${p}`)).slice(0, 20),
         confidence: 'low',
         outcome: 'neutral',
-        implies: docOnly.map((e) => `service_dep:${e.capability}`),
+        implies: required.map((e) => `service_dep:${e.capability}`),
       });
     }
   }

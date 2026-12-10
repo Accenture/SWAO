@@ -31,7 +31,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { load as loadYaml } from 'js-yaml';
-import { modelRates, type Connector, type ModelRates } from '@swao/module-llm-providers';
+import { formatUsd, modelRates, ratesSourceText, tokenCostUsd, type Connector, type ModelRates } from '@swao/module-llm-providers';
 
 export type ReviewCallKind = 'pass' | 'challenge' | 'lz-challenge';
 
@@ -149,7 +149,7 @@ function priced(calls: ReviewCallCounts, r: ModelRates): number {
   let usd = 0;
   for (const k of ['pass', 'challenge', 'lz-challenge'] as const) {
     const t = REVIEW_CALL_TOKENS[k];
-    usd += calls[k] * ((t.input * r.inputPerMillion + t.output * r.outputPerMillion) / 1_000_000);
+    usd += calls[k] * tokenCostUsd(t.input, t.output, r); // #4620: shared with the Application Assessment Review
   }
   return usd;
 }
@@ -177,14 +177,14 @@ export function estimateLlmReview(opts: {
   return { legs, knownUsd: known.length > 0 ? known.reduce((s, l) => s + (l.usd as number), 0) : null, unknownLegs: legs.length - known.length };
 }
 
-const usdText = (usd: number): string => `${usd.toFixed(usd < 0.01 ? 4 : 3)} USD`;
+const usdText = formatUsd; // #4620
 
 /** One line per leg for the Review step. */
 export function reviewLegLine(l: ReviewLegEstimate): string {
   const calls = `${l.calls.pass} pass, ${l.calls.challenge} challenge, ${l.calls['lz-challenge']} LZ challenge calls`;
   if (l.basis === 'unknown') return `${l.connector} / ${l.model}: cost unknown (no price for this model), ${calls}`;
   if (l.basis === 'measured') return `${l.connector} / ${l.model}: about ${usdText(l.usd as number)}, measured in run ${l.measuredRun} (${calls})`;
-  const src = l.rates?.source === 'bundled' ? 'bundled price' : l.rates?.source === 'connector' ? 'connector file price' : 'price table';
+  const src = l.rates ? ratesSourceText(l.rates) : 'price table';
   const rate = l.rates ? `${l.rates.inputPerMillion}/${l.rates.outputPerMillion} USD per 1M tokens, ${src}` : src;
   return `${l.connector} / ${l.model}: about ${usdText(l.usd as number)} (${calls}; ${rate})`;
 }

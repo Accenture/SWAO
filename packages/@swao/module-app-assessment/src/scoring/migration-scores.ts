@@ -327,10 +327,12 @@ export function readMigrationScoreInputs(
     : null;
 
   // Required services: the landing-zone fit derivation (deriveConstraints over
-  // the run's signals), so the score and the LZ section agree.
+  // the run's signals), so the score and the LZ section agree. #3498 (owner
+  // decision 2026-11-30): low-confidence signals (a service named only in the
+  // documentation) are listed in the LZ section but do not count here.
   const signals = (opts.signals ?? readRunSignals(passesDir))
     .filter((s) => typeof s?.id === 'string' && !s.id.startsWith('SYNTH-'));
-  const required = [...new Set(deriveConstraints(signals).requiredServices.map((r) => r.name))].sort();
+  const required = [...new Set(deriveConstraints(signals.filter((s) => s.confidence !== 'low')).requiredServices.map((r) => r.name))].sort();
   const availability = loadSovereignAvailability(cat.portability.service_availability, {
     ...(opts.workspaceAppDir ? { workspaceAppDir: opts.workspaceAppDir } : {}),
     ...(opts.lzDirs ? { dirs: opts.lzDirs } : {}),

@@ -138,7 +138,9 @@ the scope with the message `the token for <key> has expired; refresh it`. `swao 
 then exits with code 2, and an assessment records the scope as `failed`.
 For AWS IAM Identity Center (SSO), refresh with `aws sso login`, then store the new
 session keys again, or let `swao lz credentials refresh` sign in and store them (Tools >
-Landing Zone Connections, "Refresh the AWS SSO session"). The sign-in page of the AWS
+Landing Zone Connections, "Refresh the AWS SSO session"). Scopes that share one SSO start
+URL need one browser sign-in together; `swao lz credentials refresh <lz-id>` without a
+scope refreshes every expired scope of the landing zone. The sign-in page of the AWS
 device flow is now served on `<region>.signin.aws`, which SWAO opens in the browser like
 the older AWS sign-in hosts; a URL on any other host is printed but never opened, and the
 message says so.
@@ -874,6 +876,18 @@ Request headers, request bodies, credentials and OAuth tokens are never recorded
   resources.
 - The results describe the landing zone at the time of the run. Compare runs, or use the
   portfolio drift view, to follow changes.
+
+---
+
+## Live example reports
+
+Landing Zone Live publications of three read-only test landing zones and their portfolio merge,
+made with SWAO 1.7.0. Native ids and names are not part of them; hierarchy nodes are pseudonymised.
+
+- [AWS](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T09-00-38-aws-test-lz-live.html)
+- [T Cloud Public](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-30-44-otc-test-lz-live.html)
+- [STACKIT](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-31-56-stackit-test-lz-live.html)
+- [Multi-cloud portfolio (Enterprise)](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T10-30-17-lz-live-portfolio.html)
 
 ---
 

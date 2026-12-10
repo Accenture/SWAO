@@ -941,6 +941,8 @@ async function listPosture(ctx: ScopeCtx): Promise<LzLivePostureInput> {
   // Exposure: elastic IPs, instance public IPs, load balancers, RDS public access (S3 buckets above).
   const addresses: AwsAddress[] = [];
   const instances: AwsInstance[] = [];
+  // #4661: regions whose instance list answered, so the backup block can name every instance as a subject.
+  const instancesRead = new Set<string>();
   for (const region of regions) {
     const eips = await exp.read('ec2:DescribeAddresses', async () => kids(find(await awsQuery(ctx, 'ec2', 'DescribeAddresses', region), 'addressesSet'), 'item'));
     for (const a of eips ?? []) {
@@ -951,6 +953,7 @@ async function listPosture(ctx: ScopeCtx): Promise<LzLivePostureInput> {
       addresses.push({ place: place(region), ...(allocationId ? { allocationId } : {}), ...(publicIp ? { publicIp } : {}), ...(instanceId ? { instanceId } : {}), ...(networkInterfaceId ? { networkInterfaceId } : {}) });
     }
     const res = await exp.read('ec2:DescribeInstances', () => ec2Items(ctx, 'DescribeInstances', region, 'reservationSet', { MaxResults: '1000' }));
+    if (res !== undefined) instancesRead.add(region);
     for (const r of res ?? []) {
       for (const i of kids(find(r, 'instancesSet'), 'item')) {
         const id = textOf(i, 'instanceId');
@@ -1055,6 +1058,7 @@ async function listPosture(ctx: ScopeCtx): Promise<LzLivePostureInput> {
   // resources as unprotected; such a region makes the block partial.
   const bk = new BlockReads();
   const backupItems: ReturnType<typeof backupFacts> = [];
+  let instancesUnread = false;
   for (const region of regions) {
     const pl = await bk.read('backup:ListBackupPlans', async () => {
       let n = 0;
@@ -1080,6 +1084,13 @@ async function listPosture(ctx: ScopeCtx): Promise<LzLivePostureInput> {
     });
     if (pl === undefined || prot === undefined) continue;
     const stateful: { arn: string; region?: string }[] = stored.filter((x) => x.region === region).map((x) => ({ arn: x.arn, region }));
+    // #4661 (Design 132 section 5.2): the EC2 instances of the exposure read are backup subjects
+    // (vm_compute), not only the ones ListProtectedResources names; no extra call. A region whose
+    // instance list was refused makes the block partial, so its unlisted instances are never a pass.
+    if (instancesRead.has(region)) {
+      for (const i of instances.filter((x) => x.place.region === region)) stateful.push({ arn: ec2Arn(i.place, 'instance', i.instanceId), region });
+      bk.calls.add('ec2:DescribeInstances');
+    } else instancesUnread = true;
     for (const t of (await taggedResources(ctx, region)) ?? []) if (parseArn(t.arn)?.type === 'table' && parseArn(t.arn)?.service === 'dynamodb') stateful.push({ arn: t.arn, region });
     // #3952: every table ListTables named (also untagged ones), and its point-in-time recovery.
     const continuous = new Set<string>();
@@ -1148,7 +1159,7 @@ async function listPosture(ctx: ScopeCtx): Promise<LzLivePostureInput> {
     ingress_rules: { source: ing.source(), items: ingressRules(rules) },
     identity: { source: id.source(usersCapped || !identityComplete), ...(id.ok > 0 ? identityFacts(users, rootMfa) : { credentials: [] }) },
     logging: { source: log.source(), trails: trailFacts(trails, retention) },
-    backup: { source: bk.source(), items: backupItems },
+    backup: { source: bk.source(instancesUnread), items: backupItems },
     budgets: { source: bud.source(budgetsPartial), items: budgetFacts(budgets, { partition: awsPartition(home).id, account }) },
   };
 }

@@ -62,7 +62,8 @@ afterEach(() => {
 });
 
 function writeState(data: object): void {
-  writeFileSync(_paths.statePath, JSON.stringify(data), 'utf-8');
+  // #4633: fp_version 2 keeps the fixture fingerprint (no pre-v2 migration).
+  writeFileSync(_paths.statePath, JSON.stringify({ fp_version: 2, ...data }), 'utf-8');
 }
 
 function writeLicenseKey(payload: LicensePayload): void {

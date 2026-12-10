@@ -240,7 +240,7 @@ swao assess --portfolio
 
 ## Schritt für Schritt (TUI)
 
-1. Starten Sie `swao`, wählen Sie **3 Run Assessment** und dann **[1] Application Assessment**.
+1. Starten Sie `swao menu`, wählen Sie **3 Run Assessment** und dann **[1] Application Assessment**.
 2. Wählen Sie eine bestehende Anwendung oder legen Sie eine neue an. Für eine neue App
    fragt die TUI die Anwendungs-ID, die Git-Repository-URL, Branch oder Ref und das
    Unterverzeichnis ab, optional außerdem die Crawl-URL für Playwright und die
@@ -265,7 +265,15 @@ swao assess --portfolio
    (`lz_targets_source`). Eine mit einem Live-Landing-Zone-Scope verknüpfte App wird
    weiterhin gegen den statischen Katalog bewertet, mit einer Warnung: Live-Daten der
    Landing Zone nutzt nur die Landing-Zone-Live-Bewertung.
-5. Bestätigen Sie. Eine Fortschrittsanzeige zeigt jeden abgeschlossenen Pass.
+5. Prüfen Sie den Lauf: Der Schritt **Review** nennt App, Frameworks, Passes, Ziele, die primäre
+   Landing Zone, LLM-Connector und Modell sowie die geschätzten Kosten der LLM-Aufrufe (aus dem
+   neuesten früheren Lauf der App; "no estimate", wenn es keinen gibt). Enter startet den Lauf
+   (Tastenhinweis `Enter start the run`), die Pfeiltaste links führt zurück, um eine Auswahl zu
+   ändern. Enter im Schritt der primären Landing Zone speichert nur diese Auswahl und öffnet das
+   Review. Solange die Hilfebox offen ist, wartet Enter, und die Box nennt den Grund: Der Start des
+   Laufs ruft das LLM auf. Eine Fortschrittsanzeige zeigt jeden
+   abgeschlossenen Pass; Esc bricht den Lauf ab und führt zurück zum Schritt vor dem Review (der
+   primären Landing Zone), damit ein zweites Enter nie versehentlich einen neuen Lauf startet.
 6. Nach dem Lauf geht es im Hauptmenü mit **4 Generate Report**, **5 Publish HTML** oder
    **6 Export BI** weiter.
 
@@ -291,10 +299,11 @@ swao assess --portfolio
 
 Eine Publikation der Anwendungsbewertung für den Demo-Workspace Sovereign Health:
 
-[Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-23T17-29-27-sovereign-health.html)
+[Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-05-11-sovereign-health.html)
 
-Er zeigt DSGVO- und BSI-C5-Befunde, das Risikoregister und die 7R-Migrationsstrategie
-für eine fiktive Patientenverwaltung.
+Sie wurde mit SWAO 1.7.0 erzeugt und zeigt die Befunde zu DSGVO, DORA, KRITIS-DE und BSI
+Grundschutz++, das Risikoregister, die Landing-Zone-Eignung, Code Health und die
+7R-Migrationsstrategie für eine fiktive Patientenverwaltung.
 
 ---
 

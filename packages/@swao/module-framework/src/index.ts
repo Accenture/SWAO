@@ -40,5 +40,6 @@ export {
   // #3888: the selection Pass 11 reads, and the baseline regime test (Design 123 section 8.4).
   loadSelectedRegimes,
   isPolicyBaselineRegime,
+  // #4643 (Design 120 section 8.5): the LZ live single-check rule.
 } from './compliance-evaluator.js';
 export { communityCatalogueContribution, communityFrameworksDir } from './community-catalogue.js';

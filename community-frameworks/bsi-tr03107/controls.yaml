@@ -52,6 +52,7 @@ controls:
       (Chip authentication) or a qualified trust service.
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: compliance_docs
@@ -73,6 +74,7 @@ controls:
     severity_default: high
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: IAM
       - context_input: solution_arch
     signals_hint:
       - "IAM-* (pass-21: BundID or ELSTER-NEZO detected)"
@@ -92,6 +94,7 @@ controls:
     severity_default: medium
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: IAM
       - context_input: solution_arch
 
   - id: BSI_TR_03107_TL_4
@@ -108,6 +111,7 @@ controls:
       error and require re-authentication.
     severity_default: high
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
 
@@ -128,6 +132,7 @@ controls:
       registered and validated server-side; open redirects are prohibited.
     severity_default: high
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     signals_hint:
@@ -146,6 +151,7 @@ controls:
       data beyond the immediate session establishment.
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
 
@@ -163,6 +169,7 @@ controls:
       the certificate serial number for audit traceability.
     severity_default: high
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     signals_hint:
@@ -181,6 +188,7 @@ controls:
       in UAT. Token exchange to BundID session must not lower the assurance level.
     severity_default: medium
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     signals_hint:
@@ -200,6 +208,7 @@ controls:
       federated session.
     severity_default: medium
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
 
@@ -220,6 +229,7 @@ controls:
       service must never hold the signing key on behalf of the user.
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: compliance_docs
@@ -238,6 +248,7 @@ controls:
     severity_default: medium
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: CRYPTO
       - context_input: solution_arch
 
   - id: BSI_TR_03107_TSP_3
@@ -254,5 +265,6 @@ controls:
     severity_default: high
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
     cross_references: [SGBX_DE_BEF_4]

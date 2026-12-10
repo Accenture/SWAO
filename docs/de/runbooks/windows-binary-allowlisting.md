@@ -1,101 +1,134 @@
 # Windows: SWAO-Binary freigeben
 
-Windows Defender SmartScreen blockiert die SWAO-Programmdatei beim ersten Start, da sie in Microsofts Reputationsdienst noch nicht weit verbreitet ist. Dieses Runbook beschreibt, wie die Binary auf einzelnen Rechnern und in Unternehmensumgebungen freigegeben werden kann.
+**Gilt für:** `swao-enterprise-win-x64.exe`, verteilt über GitHub Releases oder die Kanäle des Betreibers.
+
+Die Windows-Binary von SWAO wird mit `@yao-pkg/pkg` gepackt (Node.js-Laufzeit und gebündelte Anwendung). Manche
+Sicherheitswerkzeuge melden mit pkg gepackte Binaries über Heuristiken, weil sie beim Start einen temporären Snapshot
+entpacken. Das ist keine Schadsoftware, sondern eine Folge der Paketierung. Die entpackten Dateien liegen unter
+`%TEMP%\pkg-<hash>\` und werden beim Beenden entfernt.
 
 ---
 
-## Warum SmartScreen die Binary blockiert
+## Schritt 1: SHA-256-Hash prüfen
 
-SmartScreen prüft jede heruntergeladene Programmdatei gegen eine cloudbasierte Reputationsdatenbank. Binaries, die noch keine ausreichende Download-Historie aufgebaut haben, erhalten eine Warnung, unabhängig davon, ob sie signiert sind. SWAO-Binaries sind signiert und sicher; die Blockierung ist ein Reputationsschwellenproblem, kein Sicherheitsbefund.
+Laden Sie die Prüfsummendatei Ihrer Edition von der GitHub-Release-Seite neben der Binary herunter
+(`SHA256SUMS-community`, `SHA256SUMS-consultant` oder `SHA256SUMS-enterprise`, jeweils mit signierter `.asc`;
+siehe [Release verifizieren](verify-release.md)):
 
----
-
-## 1. Interaktive Freigabe über Dateieigenschaften
-
-1. `swao-enterprise-win-x64.exe` von der GitHub-Releases-Seite herunterladen.
-2. Rechtsklick auf die Datei im Windows Explorer und **Eigenschaften** auswählen.
-3. Auf der Registerkarte **Allgemein** den Sicherheitshinweis unten suchen: "Diese Datei stammt von einem anderen Computer. Der Zugriff wurde möglicherweise aus Sicherheitsgründen blockiert."
-4. Das Kontrollkästchen **Zulassen** anhaaken und auf **Übernehmen** klicken.
-5. **OK** klicken. Die Datei ist nun auf diesem Rechner vertrauenswürdig.
-
----
-
-## 2. Freigabe per PowerShell
-
-Für die Bereitstellung per Skript oder bei bevorzugter Kommandozeilennutzung:
-
-```powershell
-# Unblock the downloaded binary
-Unblock-File -Path "C:\Tools\swao\swao-enterprise-win-x64.exe"
-
-# Verify the Zone.Identifier alternate data stream is removed
-Get-Item -Path "C:\Tools\swao\swao-enterprise-win-x64.exe" -Stream * |
-  Where-Object Stream -ne ':$DATA'
-# Expected: no output (Zone.Identifier stream removed)
+```
+https://github.com/Accenture/SWAO/releases/download/vX.Y.Z/SHA256SUMS-enterprise
 ```
 
----
-
-## 3. Umgang mit der Meldung "Windows hat Ihren PC geschützt"
-
-Wenn die Binary ausgeführt wird, bevor sie freigegeben wurde, zeigt SmartScreen einen blauen Dialog mit der Meldung "Windows hat Ihren PC geschützt":
-
-1. Auf **Weitere Informationen** (den Link unterhalb der Hauptmeldung) klicken.
-2. Der Dialog erweitert sich und zeigt den Herausgebernamen sowie die Herkunft der Datei.
-3. Auf **Trotzdem ausführen** klicken.
-
-Die Binary läuft normal. Bei künftigen Ausführungen vom selben Pfad erscheint keine weitere Abfrage.
-
----
-
-## 4. Unternehmens-MDM und Software-Allowlist
-
-Für Organisationen, die Endpunkte über Microsoft Intune, Endpoint Configuration Manager oder ein Drittanbieter-MDM verwalten:
-
+Lokalen Hash unter Windows berechnen (PowerShell):
 ```powershell
-# Add publisher rule via AppLocker (example -- adjust OU/policy target)
-# Path rule for a managed install location
-New-AppLockerPolicy -RuleType Path `
-  -Path "C:\Program Files\SWAO\swao-enterprise-win-x64.exe" `
-  -User Everyone `
-  -Action Allow
+Get-FileHash swao-enterprise-win-x64.exe -Algorithm SHA256 | Select-Object Hash
 ```
 
-Alternativ kann der Binary-Hash zur Software-Allowlist hinzugefügt werden. Den SHA-256-Hash abrufen:
-
-```powershell
-Get-FileHash -Path "C:\Tools\swao\swao-enterprise-win-x64.exe" -Algorithm SHA256 |
-  Select-Object Hash, Path
+Oder in der Eingabeaufforderung:
+```cmd
+certutil -hashfile swao-enterprise-win-x64.exe SHA256
 ```
 
-Diesen Wert vor dem Hinzufügen zur Allowlist-Richtlinie mit dem in jeder GitHub-Version veröffentlichten `sha256sums.txt` vergleichen.
+Vergleichen Sie mit der Zeile `swao-enterprise-win-x64.exe` der Prüfsummendatei. Stimmen die Hashes überein, ist die
+Binary gegenüber dem CI-Build unverändert. Stimmen sie nicht überein, führen Sie die Binary nicht aus.
 
 ---
 
-## 5. Windows Defender-Ausnahme (CI-/Build-Rechner)
+## Schritt 2: VirusTotal-Bericht prüfen
 
-Auf dedizierten Build- oder CI-Rechnern, auf denen keine interaktiven Abfragen möglich sind:
+Der Release-Prozess reicht die veröffentlichten Binaries bei VirusTotal ein. Suchen Sie eine Binary über ihren
+SHA-256-Hash auf virustotal.com, um ihren Bericht zu sehen.
+
+Zeigt der Scan Treffer, prüfen Sie, ob sie:
+- **heuristisch / generisch** sind (zum Beispiel "packed binary", "temp-dir dropper"): bei mit pkg gepackten
+  Binaries zu erwarten. Melden Sie jedem Hersteller einen Fehlalarm.
+- einer bekannten Schadsoftware-Familie per **Signatur** zugeordnet sind: Wenden Sie sich an Accenture, bevor Sie
+  weitermachen.
+
+---
+
+## Schritt 3: In die Allowlist des Endpunktschutzes aufnehmen
+
+### Windows Defender (manuell)
 
 ```powershell
-# Add a folder exclusion (adjust path to match your binary location)
-Add-MpPreference -ExclusionPath "C:\Tools\swao"
+Add-MpPreference -ExclusionPath "C:\path\to\swao-enterprise-win-x64.exe"
+```
 
-# Or add a process exclusion
+Oder über den Prozessnamen:
+```powershell
 Add-MpPreference -ExclusionProcess "swao-enterprise-win-x64.exe"
 ```
 
-Die Ausnahme muss vor dem Pipeline-Schritt gesetzt werden, der `swao-enterprise-win-x64.exe` ausführt. Siehe auch das Runbook [CI/CD-Pipeline-Integration](./cicd-pipeline.md) für ein vollständiges Workflow-Beispiel.
+Eine hashbasierte Freigaberegel (sie übersteht eine Umbenennung) setzen Sie als benutzerdefinierten Indikator, siehe
+den nächsten Abschnitt.
+
+### Unternehmens-GPO (Windows Defender)
+
+1. `Group Policy Management` öffnen und die Ziel-OU wählen.
+2. `Computer Configuration` > `Administrative Templates` > `Windows Defender Antivirus`
+   > `Exclusions` > `Path Exclusions`.
+3. Den vollständigen Pfad zu `swao-enterprise-win-x64.exe` eintragen.
+
+Oder einen benutzerdefinierten Indikator in Defender ATP / Intune verwenden (hashbasiert):
+- `Security Center` > `Settings` > `Endpoints` > `Indicators` öffnen.
+- SHA-256-Hash hinzufügen. Aktion: `Allow`. Geltungsbereich: Ihre Bereitstellungsgruppe.
+
+### CrowdStrike
+
+Legen Sie in der CrowdStrike-Konsole eine Machine-Learning-Ausnahme (ML) oder eine IOA-Ausnahme an:
+- `Configuration` > `Prevention Policy` > `Machine Learning` > `Add exclusion`.
+- Vollständigen Pfad oder SHA-256 verwenden.
 
 ---
 
-## 6. Installation verifizieren
+## Schritt 4: SmartScreen (Dialog beim ersten Start)
 
-```powershell
-# Confirm the binary runs correctly after allowlisting
-& "C:\Tools\swao\swao-enterprise-win-x64.exe" --version
+Zeigt Windows SmartScreen "Der Computer wurde durch Windows geschützt":
 
-# Full health check
-& "C:\Tools\swao\swao-enterprise-win-x64.exe" doctor
-```
+1. Auf **Weitere Informationen** klicken.
+2. Auf **Trotzdem ausführen** klicken.
 
-Eine saubere `swao health-check`-Ausgabe mit allen grünen Prüfpunkten bestätigt, dass die Binary vertrauenswürdig und betriebsbereit ist.
+Das ist bei Binaries zu erwarten, die noch nicht in der Reputationsdatenbank von Microsoft stehen. Die Codesignierung
+künftiger Releases wird diesen Dialog beseitigen.
+
+---
+
+## Schritt 5: Die Binary startet auf einem verwalteten Notebook nicht
+
+**Symptom:** Auf einem zentral verwalteten Windows-Notebook gibt `swao-<Edition>-win-x64.exe --version` nichts aus und
+kehrt nicht zurück; der Prozess bleibt im Task-Manager (etwa 2,5 MB Speicher) und lässt sich bis zur Abmeldung nicht
+beenden ("Zugriff verweigert"). Dieselbe Binary startet auf einem Rechner ohne den Endpunkt-Agenten in etwa einer
+Sekunde.
+
+**Ursache:** Die Windows-Binaries sind noch nicht mit Authenticode signiert. Manche Produkte für Endpunktschutz und
+Rechteverwaltung halten eine unsignierte ausführbare Datei beim Start an, ohne einen Dialog zu zeigen. Die Signierung
+der Windows-Binaries ist für ein kommendes Release geplant.
+
+**Vorgehen:**
+
+1. Bitten Sie Ihr IT- oder Sicherheitsteam, die Binary über ihren SHA-256-Hash (Schritt 1) oder ihren Pfad
+   freizugeben, mit der Vorlage unten.
+2. Bis dahin SWAO in einem Container ausführen: Die Docker-Images brauchen keine ausführbare Windows-Datei (siehe
+   [Installation, Option B: Docker](install.md#option-b-docker)).
+3. Oder SWAO aus dem Quellcode bauen und mit Node.js ausführen (`node dist/index.js`), siehe `CONTRIBUTING.md`.
+
+Melden Sie sich ab (oder starten Sie neu), um angehaltene Prozesse zu beenden.
+
+---
+
+## Vorlage für die Kommunikation
+
+> **Betreff:** Freigabe der SWAO-Binary: Maßnahme vor der ersten Nutzung erforderlich
+>
+> Bitte nehmen Sie die beigefügte SWAO-Binary (`swao-enterprise-win-x64.exe`) vor der Bereitstellung in die
+> Allowlist Ihres Endpunktschutzes auf. Die Binary ist mit Node.js pkg gepackt und löst in einigen
+> Virenscannern heuristische Fehlalarme aus.
+>
+> **SHA-256:** `<aus der Prüfsummendatei einfügen>`
+> **VirusTotal-Bericht:** `<VirusTotal-Link zum SHA-256-Hash einfügen>`
+>
+> Alle Treffer sind heuristisch (keine Signaturübereinstimmung). Die Schritte zur Freigabe stehen in
+> `docs/runbooks/windows-binary-allowlisting.md` im SWAO-Repository.
+>
+> Kontakt: https://github.com/Accenture/SWAO/issues

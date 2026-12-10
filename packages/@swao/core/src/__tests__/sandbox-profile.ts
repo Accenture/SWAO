@@ -24,8 +24,12 @@ if (!process.env['SWAO_TEST_KEEP_HOME']) {
   // #4375: remove the profile when the test file is done: the ms-playwright
   // junction is unlinked first (the link, never the real browser cache), then
   // the folder. Only a direct child of the temp folder named swao-test-home-*.
+  // #4582: the light cleanup subpath (node built-ins only, not the @swao/core barrel), an own
+  // 30 s timeout and no failure: under load the 10 s default timed out and failed the whole file.
   afterAll(async () => {
-    const { removeSandboxProfile } = await import('../sandbox-cleanup.js');
-    removeSandboxProfile(sandboxHome);
-  });
+    try {
+      const { removeSandboxProfile } = await import('../sandbox-cleanup.js');
+      removeSandboxProfile(sandboxHome);
+    } catch { /* cleanup only; never fail the test file */ }
+  }, 30_000);
 }

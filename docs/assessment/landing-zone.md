@@ -306,15 +306,24 @@ workspace file, resolved as described in [Choosing targets](#choosing-targets).
 
 ## Step by step (TUI)
 
-1. Run `swao`, choose **3 Run Assessment**, then **[3] Landing Zone Catalog Assessment**.
+1. Run `swao menu`, choose **3 Run Assessment**, then **[3] Landing Zone Catalog Assessment**.
 2. Select the application.
 3. Choose the **Cloud Service Provider**.
-4. **Filter regions** if the provider has many, then select one or more
-   **Target Regions**.
-5. Confirm. SWAO writes the chosen targets to `assessment.landing_zone.targets` in the
-   app `.swao.yml` (the key the CLI reads) and runs the fit; the completion screen shows
-   the verdict per target. When targets are already configured (app or workspace
-   `.swao.yml`), the provider and region pickers start with them selected.
+4. Optionally tick **Sovereignty frameworks** as a gate for the fit.
+5. **Filter regions** if the provider has many, then select one or more
+   **Target Regions**. When targets are already configured (app or workspace
+   `.swao.yml`), the provider and region pickers start with them selected. The screen does
+   not write the targets to `.swao.yml`; the run record keeps them for the next run.
+6. In a workspace, mark one target as the **Primary landing zone**, or keep the current state
+   (see [Primary landing zone](#primary-landing-zone)). A mark or a clear is saved on this
+   step; it does not start the run.
+7. Review the run: the **Review** step names the app, the targets, the primary landing zone,
+   the frameworks and the LLM use. The LZ Catalog fit is deterministic and makes no LLM call,
+   so the step reads "no LLM call". With an LLM connector configured, the step also says that a
+   connector check sends one short request to the connector and model first. Enter starts the run
+   (key hint `Enter start the run`), the left arrow goes back to change a choice, Esc aborts. While the run is going, Esc cancels it and returns to the step before
+   the Review (the primary landing zone step in a workspace), so a second Enter never starts a
+   new run by accident. The completion screen shows the verdict per target.
 
 The Application Assessment screen offers the same provider and region picker as an
 optional **Target Landing Zone** step for the inline fit.
@@ -476,10 +485,10 @@ adding regions, correcting facts and creating private-cloud entries.
 
 A Landing Zone Catalog Assessment publication for the Sovereign Health demo workspace:
 
-[Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24T11-36-12-sovereign-health-lz.html)
+[Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-27-53-sovereign-health-lz.html)
 
-It shows the fit/gap analysis across EU sovereign and hyperscaler providers, with a
-verdict per provider.
+Made with SWAO 1.7.0, it shows the fit/gap analysis for four regions of EU sovereign and
+hyperscaler providers, with a verdict per region.
 
 ---
 

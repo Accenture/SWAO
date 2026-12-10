@@ -78,12 +78,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: systems_management
-    controls: [BSI_C5_OPS-04, BSI_C5_OPS-05, BSI_C5_OPS-01]
+    controls: [BSI_C5_OPS-04, BSI_C5_OPS-05]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: itsm
-    controls: [BSI_C5_INM-01, BSI_C5_OPS-01, BSI_C5_OPS-04]
+    controls: [BSI_C5_OPS-04]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -113,7 +113,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: load_balancer
-    controls: [BSI_C5_AVL-03, BSI_C5_COS-01, BSI_C5_AVL-01]
+    controls: [BSI_C5_AVL-03, BSI_C5_COS-01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -238,7 +238,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: container_registry
-    controls: [BSI_C5_DEV-02, BSI_C5_OPS-02, BSI_C5_DEV-03]
+    controls: [BSI_C5_OPS-02, BSI_C5_DEV-03]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -268,22 +268,22 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: ci_cd
-    controls: [BSI_C5_DEV-02, BSI_C5_OPS-01, BSI_C5_DEV-03]
+    controls: [BSI_C5_DEV-03]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vcs
-    controls: [BSI_C5_DEV-02, BSI_C5_IDM-01, BSI_C5_DEV-03]
+    controls: [BSI_C5_IDM-01, BSI_C5_DEV-03]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: developer_tools
-    controls: [BSI_C5_DEV-02, BSI_C5_DEV-03]
+    controls: [BSI_C5_DEV-03]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: iac
-    controls: [BSI_C5_OPS-01, BSI_C5_OPS-05]
+    controls: [BSI_C5_OPS-05]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -308,12 +308,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_analytics
-    controls: [BSI_C5_DAT-03, BSI_C5_IDM-01, BSI_C5_PI-01]
+    controls: [BSI_C5_DAT-03, BSI_C5_IDM-01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: bi_analytics
-    controls: [BSI_C5_DAT-03, BSI_C5_IDM-01, BSI_C5_PI-01]
+    controls: [BSI_C5_DAT-03, BSI_C5_IDM-01]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

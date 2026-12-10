@@ -1585,7 +1585,7 @@ controls:
       - signal_prefix: TF
       - context_input: contracts
     tags: [pillar.third_party_risk, evidence.both]
-    maps_to: [BSI_C5_DAT-02, GDPR_Art_44, ISO_27001_A.5.23]
+    maps_to: [BSI_C5_DAT-02, GDPR_Art_44, ISO_27001_A.5.23, BSI_C3A_SOV-3-01-C1]
     references:
       - "Regulation (EU) 2022/2554 Art. 30(2)(b) (https://eur-lex.europa.eu/eli/reg/2022/2554/oj)"
       - "LZ live: region_residency posture kind (Design 123 section 5.1); regions of the scan"

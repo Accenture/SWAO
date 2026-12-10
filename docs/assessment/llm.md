@@ -183,15 +183,23 @@ or a "golden" reference verdict.
 4. Publish or report the result:
 
    ```bash
-   swao publish --llm
+   swao publish --app app-crm-01 --llm
    swao report --type llm --format pdf     # PDF needs Consultant or above
    ```
+
+### Exit codes for pipelines
+
+| Code | Meaning |
+|---|---|
+| 0 | Every leg completed |
+| 1 | Partial run (at least one leg did not complete), failed run (no leg completed) or an error before the run (precondition, licence tier, configuration) |
+| 130 | The run was cancelled |
 
 ---
 
 ## Step by step (TUI)
 
-1. Run `swao`, choose **3 Run Assessment**, then **[4] LLM Assessment for SWAO**.
+1. Run `swao menu`, choose **3 Run Assessment**, then **[4] LLM Assessment for SWAO**.
 2. **Select Application.** The picker lists only apps with a completed Application
    Assessment.
 3. **Select LLM Providers.** Choose 2 to 5 connectors; for each one pick a model or
@@ -259,7 +267,7 @@ and a PDF report needs Consultant or above.
 
 An LLM Assessment publication comparing several models:
 
-[Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24-08-32-09-llm-assessment.html)
+[Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-32-05-llm-assessment.html)
 
 ![LLM Assessment publication for the Sovereign Health demo application with legs, executive summary and final ranking](../samples/llm-assessment-smoke.png)
 *Extract from an LLM Assessment publication for the Sovereign Health demo application: the legs under comparison, the executive summary and the final ranking.*

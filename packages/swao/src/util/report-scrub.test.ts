@@ -17,7 +17,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { scrubRunDirectory, quoteBareYamlPlaceholders } from './report-scrub.js';
+import { scrubRunDirectory, quoteBareYamlPlaceholders, scrubSummaryLine, scrubCompleteContext, redactedByKind } from './report-scrub.js';
 import { load as yamlLoad } from 'js-yaml';
 import { beginRun, buildReport, _resetRedactionReportForTests as resetReport } from '@swao/core';
 import { _resetForTests as resetRedactor } from './redact-pre-llm.js';
@@ -263,5 +263,42 @@ describe('YAML placeholder quoting (#3484)', () => {
   it('leaves lines without a leading placeholder untouched', () => {
     const src = 'a: text [REDACTED-IPV4] inside\nb: plain\n';
     expect(quoteBareYamlPlaceholders(src)).toBe(src);
+  });
+});
+
+// #4507: the post-run scrub reports the values redacted by kind, never a
+// length delta ("-56 chars removed" when placeholders are longer than values).
+describe('scrubRunDirectory result: values redacted by kind (#4507)', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'swao-scrub-4507-'));
+    resetRedactor();
+    resetReport();
+    beginRun();
+  });
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+  it('counts the redacted values per kind; the summary line and the event context carry them', () => {
+    const NL = String.fromCharCode(10);
+    // Short values with long placeholders plus YAML quoting: the old length delta was negative.
+    writeFileSync(join(dir, 'hosts.yaml'), ['db_host: 10.1.2.3', 'cache_host: 10.1.2.4', 'owner: a@b.example', ''].join(NL), 'utf-8');
+    writeFileSync(join(dir, 'notes.md'), `Contact: c@d.example${NL}`, 'utf-8');
+    writeFileSync(join(dir, 'clean.json'), '{"verdict":"Replatform"}', 'utf-8');
+    const r = scrubRunDirectory(dir);
+    expect(r).toMatchObject({ files_scanned: 3, files_scrubbed: 2, values_redacted: 4 });
+    expect(r.counts.ipv4).toBe(2);
+    expect(r.counts.email).toBe(2);
+    expect('total_chars_removed' in r).toBe(false);
+    expect(scrubSummaryLine(r)).toBe('[ok]  PII scrub  ->  2 of 3 files, 4 values redacted (2 email, 2 IPv4)');
+    expect(scrubCompleteContext(r)).toEqual({ files_scanned: 3, files_scrubbed: 2, values_redacted: 4, redacted_by_kind: { email: 2, ipv4: 2 } });
+  });
+
+  it('a clean run reports 0 values and an empty kind map; one value reads singular', () => {
+    writeFileSync(join(dir, 'clean.json'), '{"verdict":"Replatform"}', 'utf-8');
+    const clean = scrubRunDirectory(dir);
+    expect(clean).toMatchObject({ files_scrubbed: 0, values_redacted: 0 });
+    expect(redactedByKind(clean.counts)).toEqual({});
+    writeFileSync(join(dir, 'one.md'), 'Contact: e@f.example', 'utf-8');
+    expect(scrubSummaryLine(scrubRunDirectory(dir))).toBe('[ok]  PII scrub  ->  1 of 2 files, 1 value redacted (1 email)');
   });
 });

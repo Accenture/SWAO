@@ -33,73 +33,18 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: log_management
-    controls: [NCA_CCC_CST_13, NCA_CCC_CST_03]
+    controls: [NCA_CCC_CST_13]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: monitoring
-    controls: [NCA_CCC_CST_03, NCA_CCC_CST_13]
+    controls: [NCA_CCC_CST_13]
     relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: threat_detection
-    controls: [NCA_CCC_CST_03]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: compliance_monitoring
-    controls: [NCA_CCC_CST_03]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: network_firewall
-    controls: [NCA_CCC_CST_07]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: backup
-    controls: [NCA_CCC_CST_18]
-    relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_protection
-    controls: [NCA_CCC_CST_11, NCA_CCC_CST_18]
+    controls: [NCA_CCC_CST_11]
     relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: systems_management
-    controls: [NCA_CCC_CST_05]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: itsm
-    controls: [NCA_CCC_CST_05]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: vpc
-    controls: [NCA_CCC_CST_07]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: vpc_networking
-    controls: [NCA_CCC_CST_07]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: networking
-    controls: [NCA_CCC_CST_07]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: load_balancer
-    controls: [NCA_CCC_CST_18]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: cdn
-    controls: [NCA_CCC_CST_18]
-    relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: api_gateway
@@ -153,12 +98,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: redis
-    controls: [NCA_CCC_CST_06, NCA_CCC_CST_07]
+    controls: [NCA_CCC_CST_06]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: memcached
-    controls: [NCA_CCC_CST_06, NCA_CCC_CST_07]
+    controls: [NCA_CCC_CST_06]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

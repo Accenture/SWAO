@@ -75,6 +75,10 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     stdin.write('\r');
     await until(() => frame().includes('Select community frameworks') && frame().includes('[x] BSI_C5'), 'the framework step');
     stdin.write('\r');
+    // #4643: the Review step; only its Enter starts the run.
+    await until(() => frame().includes('Start the Landing Zone Live Assessment'), 'the review step');
+    expect(calls.filter((c) => c[0] === 'assess')).toHaveLength(0);
+    stdin.write('\r');
     await until(() => frame().includes('Publish Live View (lz-live)'), 'the finish menu');
     expect(calls).toEqual([
       ['lz', 'probe', 'otc-test'],
@@ -155,6 +159,9 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     stdin.write('\r'); await settle();
     expect(lastFrame()).toContain('Select community frameworks');
     stdin.write('\r'); await settle(150);
+    // #4643: the Review names the accepted credential; its Enter starts the run.
+    expect((lastFrame() ?? '').replace(/\s+/g, ' ')).toContain('write-capable credential accepted for this run');
+    stdin.write('\r'); await settle(150);
     expect(calls[1]).toContain('--accept-write-capable-credentials');
   });
 
@@ -204,6 +211,160 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     expect(lastFrame()).toContain('Select community frameworks');
   });
 
+  it('#4496: an expired AWS SSO token offers the refresh on the failed probe; the URL shows on a line of its own, then the probe runs again', async () => {
+    const d = workspace();
+    writeFileSync(join(d, '.swao.yml'), ['name: demo', 'assessment:', '  frameworks: [BSI_C5]', 'landing_zones:', '  - id: aws-prod', '    provider: aws', '    scopes:', '      - id: platform', '        kind: platform', '        auth: session-keys', ''].join('\n'));
+    const url = 'https://device.sso.eu-central-1.amazonaws.com/?user_code=ABCD-EFGH';
+    const calls: string[][] = [];
+    let refreshed = false;
+    const run: LiveCliRunner = async (args, onLine) => {
+      calls.push(args);
+      if (args[0] === 'lz' && args[1] === 'probe') {
+        if (!refreshed) { onLine('[credential] the token for lz:aws-prod:platform has expired; refresh it before running again (for AWS SSO: swao lz credentials refresh aws-prod platform)'); return 2; }
+        onLine('scope platform: identity mock-user, read-only verified');
+        return 0;
+      }
+      if (args[0] === 'lz' && args[1] === 'credentials') {
+        onLine('AWS SSO sign-in for aws-prod / platform: open this URL in a browser and confirm the code (the code expires in 10 min):');
+        onLine(url);
+        onLine('code: ABCD-EFGH');
+        await settle(400);
+        refreshed = true;
+        return 0;
+      }
+      return 0;
+    };
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={d} run={run} />);
+    const frame = (): string => lastFrame() ?? '';
+    await settle(150);
+    stdin.write('\r');
+    await until(() => frame().includes('[x] platform'), 'the scope step');
+    stdin.write('\r');
+    await until(() => frame().includes('Refresh the AWS SSO session now (scope platform)'), 'the refresh entry');
+    expect(frame()).toContain('Probe again');
+    stdin.write('\r');
+    await until(() => frame().includes('code: ABCD-EFGH'), 'the sign-in lines');
+    // The URL is one whole line of the frame, not wrapped or framed.
+    expect(frame().split('\n').some((l) => l.trim() === url)).toBe(true);
+    await until(() => frame().includes('Select community frameworks'), 'the probe after the refresh');
+    expect(calls.slice(0, 3)).toEqual([['lz', 'probe', 'aws-prod'], ['lz', 'credentials', 'refresh', 'aws-prod', 'platform', '--expired-only'], ['lz', 'probe', 'aws-prod']]);
+  });
+
+  it('#4618 (owner check 2026-12-05): platform expired and log-archive not reached: one refresh call, one sign-in, the refreshed scopes named', async () => {
+    const NL = String.fromCharCode(10);
+    const CR = String.fromCharCode(13);
+    const flat = (t: string): string => t.split(NL).map((l) => l.trim()).join(' ');
+    const d = workspace();
+    const scope = (id: string): string[] => [`      - id: ${id}`, `        kind: ${id === 'platform' ? 'platform' : 'application'}`, '        auth: session-keys'];
+    writeFileSync(join(d, '.swao.yml'), ['name: demo', 'assessment:', '  frameworks: [BSI_C5]', 'landing_zones:', '  - id: aws-test', '    provider: aws', '    scopes:', ...scope('platform'), ...scope('log-archive'), ''].join(NL));
+    const calls: string[][] = [];
+    let refreshed = false;
+    const run: LiveCliRunner = async (args, onLine) => {
+      calls.push(args);
+      if (args[1] === 'probe') {
+        if (!refreshed) {
+          // The probe stops at the first scope it cannot probe; log-archive is never reached.
+          onLine('[warn] lz.live.probe Landing zone read-only probe: aws-test/platform not probed');
+          onLine('[credential] the token for lz:aws-test:platform has expired; refresh it before running again');
+          return 2;
+        }
+        onLine('scope platform: identity mock-user, read-only verified');
+        onLine('scope log-archive: identity mock-user, read-only verified');
+        return 0;
+      }
+      onLine('AWS SSO sign-in for aws-test / platform, log-archive (one sign-in for 2 scopes of the same SSO start URL): open this URL in a browser and confirm the code (the code expires in 10 min):');
+      onLine('https://device.sso.eu-central-1.amazonaws.com/?user_code=ABCD-EFGH');
+      onLine('code: ABCD-EFGH');
+      // The summary literal of formatAwsSsoRefreshSummary (pinned in aws-sso-grouped-refresh.test.ts).
+      onLine('AWS SSO refresh of aws-test: refreshed platform, log-archive with 1 sign-in');
+      refreshed = true;
+      return 0;
+    };
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={d} run={run} />);
+    const frame = (): string => lastFrame() ?? '';
+    await settle(150);
+    stdin.write(CR);
+    await until(() => frame().includes('[x] log-archive'), 'the scope step');
+    stdin.write(CR);
+    await until(() => flat(frame()).includes('Refresh the AWS SSO session now (scope platform; log-archive too if expired)'), 'the refresh entry');
+    stdin.write(CR);
+    await until(() => frame().includes('Select community frameworks'), 'the probe after the refresh');
+    expect(flat(frame())).toContain('AWS SSO session refreshed for aws-test / platform, log-archive with 1 sign-in.');
+    expect(calls.filter((c) => c[1] === 'credentials')).toEqual([['lz', 'credentials', 'refresh', 'aws-test', 'platform', 'log-archive', '--expired-only']]);
+  });
+
+  it('#4496 (owner test 2026-12-04): several fitting SSO profiles are offered as a pick list; the chosen one signs in and is stored', async () => {
+    const d = workspace();
+    writeFileSync(join(d, '.swao.yml'), ['name: demo', 'assessment:', '  frameworks: [BSI_C5]', 'landing_zones:', '  - id: aws-prod', '    provider: aws', '    scopes:', '      - id: platform', '        kind: platform', '        auth: session-keys', ''].join('\n'));
+    const calls: string[][] = [];
+    let refreshed = false;
+    const run: LiveCliRunner = async (args, onLine) => {
+      calls.push(args);
+      if (args[1] === 'probe') {
+        if (!refreshed) { onLine('[credential] the token for lz:aws-prod:platform has expired; refresh it before running again'); return 2; }
+        onLine('scope platform: identity mock-user, read-only verified');
+        return 0;
+      }
+      if (!args.includes('--aws-profile')) {
+        onLine('[lz live] AWS SSO refresh: more than one SSO profile fits (swao-dev1, swao-logarchive, swao-sso); name one with --profile');
+        return 2;
+      }
+      refreshed = true;
+      return 0;
+    };
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={d} run={run} />);
+    const frame = (): string => lastFrame() ?? '';
+    await settle(150);
+    stdin.write('\r');
+    await until(() => frame().includes('[x] platform'), 'the scope step');
+    stdin.write('\r');
+    await until(() => frame().includes('Refresh the AWS SSO session now'), 'the refresh entry');
+    stdin.write('\r');
+    await until(() => frame().includes('Sign in with AWS profile swao-dev1'), 'the profile pick list');
+    expect(frame()).toContain('Sign in with AWS profile swao-logarchive');
+    expect(frame()).toContain('Sign in with AWS profile swao-sso');
+    stdin.write('\u001B[B'); await settle();
+    stdin.write('\r');
+    await until(() => frame().includes('Select community frameworks'), 'the probe after the refresh');
+    expect(calls.slice(0, 4)).toEqual([
+      ['lz', 'probe', 'aws-prod'],
+      ['lz', 'credentials', 'refresh', 'aws-prod', 'platform', '--expired-only'],
+      ['lz', 'credentials', 'refresh', 'aws-prod', 'platform', '--aws-profile', 'swao-logarchive'],
+      ['lz', 'probe', 'aws-prod'],
+    ]);
+  });
+
+  it('#4496: a failed refresh returns to the failed probe with the reason; no other provider gets the entry', async () => {
+    const d = workspace();
+    writeFileSync(join(d, '.swao.yml'), ['name: demo', 'assessment:', '  frameworks: [BSI_C5]', 'landing_zones:', '  - id: aws-prod', '    provider: aws', '    scopes:', '      - id: platform', '        kind: platform', '        auth: session-keys', ''].join('\n'));
+    const run: LiveCliRunner = async (args, onLine) => {
+      if (args[1] === 'probe') { onLine('[credential] the token for lz:aws-prod:platform has expired; refresh it before running again'); return 2; }
+      onLine('[lz live] AWS SSO refresh: two SSO profiles fit the scope account; pass --aws-profile');
+      return 2;
+    };
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={d} run={run} />);
+    const frame = (): string => lastFrame() ?? '';
+    await settle(150);
+    stdin.write('\r');
+    await until(() => frame().includes('[x] platform'), 'the scope step');
+    stdin.write('\r');
+    await until(() => frame().includes('Refresh the AWS SSO session now'), 'the refresh entry');
+    stdin.write('\r');
+    await until(() => frame().includes('two SSO profiles fit'), 'the refresh reason');
+    expect(frame()).toContain('Read-only probe failed');
+    expect(frame()).toContain('Probe again');
+    // The OTC landing zone of the default workspace never offers it.
+    const otc: LiveCliRunner = async (_a, onLine) => { onLine('[credential] the token for lz:otc-test:platform has expired'); return 2; };
+    const r2 = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={workspace()} run={otc} />);
+    await settle(150);
+    r2.stdin.write('\r');
+    await until(() => (r2.lastFrame() ?? '').includes('[x] platform'), 'the scope step (otc)');
+    r2.stdin.write('\r');
+    await until(() => (r2.lastFrame() ?? '').includes('Read-only probe failed'), 'the failed probe (otc)');
+    expect(r2.lastFrame()).not.toContain('Refresh the AWS SSO session');
+    r2.unmount();
+  });
+
   it('refused then n stops without any assess call; the choice is not remembered on the next probe', async () => {
     const { run, calls } = runner('refused');
     const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={workspace()} run={run} />);
@@ -245,6 +406,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     stdin.write('\r'); await settle();
     stdin.write('\r'); await settle(150);
     stdin.write('\r'); await settle(150);
+    stdin.write('\r'); await settle(150); // #4643: the Review step
     const frame = lastFrame() ?? '';
     expect(frame).toContain('Publish Live View (lz-live)');
     expect(frame).toContain('Client LZ Policy Baseline: CLIENT_LZ_POLICY_BASELINE 1.0.0');
@@ -259,6 +421,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     stdin.write('\r'); await settle();
     stdin.write('\r'); await settle(150);
     stdin.write('\r'); await settle(150);
+    stdin.write('\r'); await settle(150); // #4643: the Review step
     expect(lastFrame()).toContain('Publish Live View (lz-live)');
     expect(lastFrame()).not.toContain('Client LZ Policy Baseline');
   });
@@ -284,6 +447,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     expect(lastFrame()).toContain('Select community frameworks');
     expect((lastFrame() ?? '').replace(/\s+/g, ' ')).toContain('landing-zones/otc-test/ingestion/');
     stdin.write('\r'); await settle(150);
+    stdin.write('\r'); await settle(150); // #4643: the Review step
     const frame = lastFrame() ?? '';
     expect(frame).toContain('Publish Live View (lz-live)');
     // #4256: the summaries are rows of the finish block and wrap at the frame width.
@@ -358,7 +522,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     expect(lastFrame()).toContain('[x] platform');
   });
 
-  it('#4256: the run asks before cancelling; Enter stops the runner and returns to the frameworks; the guidance names the stage', async () => {
+  it('#4256: the run asks before cancelling; Enter stops the runner and returns to the Review step (#4643); the guidance names the stage', async () => {
     let runSignal: AbortSignal | undefined;
     const run: LiveCliRunner = (args, onLine, signal) => new Promise((resolve) => {
       if (args[1] === 'probe') { onLine('scope platform: identity mock-user, read-only verified'); resolve(0); return; }
@@ -371,6 +535,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     stdin.write('\r'); await settle();
     stdin.write('\r'); await settle(150);
     stdin.write('\r'); await settle(150);
+    stdin.write('\r'); await settle(150); // #4643: the Review step
     const frame = lastFrame() ?? '';
     expect(frame).toContain('Assessing the landing zone otc-test');
     expect(frame).toContain('Reading the scopes');
@@ -380,7 +545,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
     expect(runSignal?.aborted).toBe(false);
     stdin.write('\r'); await settle(150);
     expect(runSignal?.aborted).toBe(true);
-    expect(lastFrame()).toContain('Select community frameworks');
+    expect(lastFrame()).toContain('Start the Landing Zone Live Assessment');
   });
 
   for (const columns of [100, 80]) {
@@ -394,6 +559,7 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
       r.stdin.write('\r'); await settle();
       r.stdin.write('\r'); await settle(150);
       r.stdin.write('\r'); await settle(150);
+      r.stdin.write('\r'); await settle(150); // #4643: the Review step
       const ls = r.lines().map((l) => l.trimEnd());
       const text = ls.join(' ');
       expect(text).toContain('Assessing the landing zone otc-test');
@@ -404,4 +570,78 @@ describe('LzLiveAssessmentScreen (#3588)', () => {
       r.unmount();
     });
   }
+});
+
+// #4643 (Design 120 section 14.3): the Review step before the run shows the frameworks,
+// the LLM and the Pass 11 cost estimate; Enter starts the run, the left arrow goes back,
+// and a paid run waits while the guidance is open (Design 126 section 7.8).
+describe('LzLiveAssessmentScreen Review step (#4643)', () => {
+  function paidWorkspace(): string {
+    const d = workspace();
+    writeFileSync(join(d, '.swao.yml'), ['name: demo', 'assessment:', '  frameworks: [BSI_C5]', 'providers:', '  llm:', '    primary:', '      type: anthropic', '      model: mock-model', 'landing_zones:', '  - id: otc-test', '    provider: otc', '    scopes:', '      - id: platform', '        kind: platform', '        auth: iam-password-token', ''].join('\n'));
+    const fw = join(d, 'wsp', 'inputs', 'catalogs', 'community', 'bsi-c5');
+    const controls = Array.from({ length: 25 }, (_, i) => [`  - id: C${i + 1}`, `    title: Control ${i + 1}`, '    description: Synthetic control for the estimate.', '    assessment_type_scope: [lz]']).flat();
+    writeFileSync(join(fw, 'controls.yaml'), ['regime_meta:', '  id: BSI_C5', '  name: BSI C5 test', '  version: "2020"', '  authority: SWAO Test Suite', '  catalogue_version: 1.0.0', 'controls:', ...controls, ''].join('\n'));
+    const prev = join(d, 'landing-zones', 'otc-test', 'wsp', 'runs', '2026-12-01T08-00-00');
+    mkdirSync(prev, { recursive: true });
+    writeFileSync(join(prev, 'manifest.json'), JSON.stringify({ schema: 'lz-live-run-manifest/1', compliance: { llm: { model: 'mock-model', calls: 4, tokens_in: 4000, tokens_out: 800, cost_usd: 0.4 } } }));
+    return d;
+  }
+
+  it('shows frameworks, LLM and the measured estimate; left goes back, Enter starts the run', async () => {
+    const { run, calls } = runner('verified');
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={paidWorkspace()} run={run} />);
+    const frame = (): string => (lastFrame() ?? '').replace(/\s+/g, ' ');
+    await settle(150);
+    stdin.write('\r');
+    await until(() => frame().includes('[x] platform'), 'the scope step');
+    stdin.write('\r');
+    await until(() => frame().includes('Select community frameworks'), 'the framework step');
+    stdin.write('\r');
+    await until(() => frame().includes('Start the Landing Zone Live Assessment'), 'the review step');
+    // 25 lz controls in batches of 20: 2 calls at the measured 0.1 USD per call of the earlier run.
+    expect(frame()).toContain('Estimated cost');
+    expect(frame()).toContain('about 0.200 USD: 2 Pass 11 call(s) for 25 control(s) at the cost per call measured in run 2026-12-01T08-00-00');
+    expect(frame()).toContain('anthropic / mock-model');
+    expect(frame()).toContain('Enter start the run');
+    expect(calls.filter((c) => c[0] === 'assess')).toHaveLength(0);
+    stdin.write(LEFT);
+    await until(() => frame().includes('Select community frameworks'), 'back to the frameworks');
+    stdin.write('\r');
+    await until(() => frame().includes('Start the Landing Zone Live Assessment'), 'the review step again');
+    stdin.write('\r');
+    await until(() => calls.some((c) => c[0] === 'assess'), 'the run');
+  });
+
+  it('a paid run waits while the guidance is open', async () => {
+    const { run, calls } = runner('verified');
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={paidWorkspace()} run={run} />);
+    const frame = (): string => (lastFrame() ?? '').replace(/\s+/g, ' ');
+    await settle(150);
+    stdin.write('\r');
+    await until(() => frame().includes('[x] platform'), 'the scope step');
+    stdin.write('\r');
+    await until(() => frame().includes('Select community frameworks'), 'the framework step');
+    stdin.write('\r');
+    await until(() => frame().includes('Start the Landing Zone Live Assessment'), 'the review step');
+    stdin.write(String.fromCharCode(7)); // Ctrl+G opens the guidance
+    await until(() => frame().includes('Start waits while the guidance is open'), 'the paid guidance hint');
+    stdin.write('\r');
+    await settle(200);
+    expect(calls.filter((c) => c[0] === 'assess')).toHaveLength(0);
+  });
+
+  it('without an LLM provider the Review says the run makes no LLM call', async () => {
+    const { run } = runner('verified');
+    const { lastFrame, stdin } = render(<LzLiveAssessmentScreen onBack={vi.fn()} version="9.9.9" workspace={workspace()} run={run} />);
+    const frame = (): string => (lastFrame() ?? '').replace(/\s+/g, ' ');
+    await settle(150);
+    stdin.write('\r');
+    await until(() => frame().includes('[x] platform'), 'the scope step');
+    stdin.write('\r');
+    await until(() => frame().includes('Select community frameworks'), 'the framework step');
+    stdin.write('\r');
+    await until(() => frame().includes('Start the Landing Zone Live Assessment'), 'the review step');
+    expect(frame()).toMatch(/no LLM call \((no LLM provider configured|no control of the selected frameworks goes to the LLM)\)/);
+  });
 });

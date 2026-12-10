@@ -17,11 +17,6 @@ mappings:
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: compliance_monitoring
-    controls: [MEA03]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: backup
     controls: [BAI04]
     relevance: configure

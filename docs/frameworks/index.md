@@ -1,8 +1,8 @@
 # Community frameworks
 
-Community frameworks are the compliance and assessment catalogues SWAO evaluates applications against: regulations (GDPR, DORA, NIS2, the EU AI Act), standards (ISO/IEC 27001, SOC 2, BSI C5), sovereign cloud schemes (EUCS, SecNumCloud, EC Cloud Sovereignty Framework), national regimes (KRITIS-DE, NCA, SAMA), and SWAO's own frameworks for LLM selection and application portfolio management. Each framework is a folder with two files: `framework-meta.yaml` (identity, authority, version, scoring) and `controls.yaml` (the controls).
+Community frameworks are the compliance and assessment catalogues SWAO evaluates applications against: regulations (GDPR, DORA, NIS2, the EU AI Act), standards (ISO/IEC 27001, SOC 2, BSI C5), sovereign cloud schemes (EUCS, SecNumCloud, EC Cloud Sovereignty Framework, BSI C3A), national regimes (KRITIS-DE, NCA, SAMA), and SWAO's own frameworks for LLM selection and application portfolio management. Each framework is a folder with two files: `framework-meta.yaml` (identity, authority, version, scoring) and `controls.yaml` (the controls).
 
-SWAO ships **25 frameworks** plus **9 demo variants** with a small control subset for workshops and live presentations.
+SWAO ships **28 frameworks** plus **9 demo variants** with a small control subset for workshops and live presentations.
 
 ## How frameworks are used
 
@@ -33,6 +33,7 @@ COBIT 5 ships again, with its control text rewritten in original SWAO wording; c
 | Framework | ID for `regimes_active` | Publisher | Controls | Demo variant (controls) |
 |---|---|---|---|---|
 | [10 Pillars of Secure AI Systems](/frameworks/ai-10-pillars) | `AI_10_PILLARS` | Alok Sharan (concept) | 11 | `AI_10_PILLARS_DEMO` (11) |
+| [BSI C3A v1.0](/frameworks/bsi-c3a) | `BSI_C3A` | BSI | 59 | none |
 | [BSI C5:2020](/frameworks/bsi-c5) | `BSI_C5` | BSI | 62 | none |
 | [BSI IT-Grundschutz Kompendium 2023](/frameworks/bsi-grundschutz-2023) | `BSI_GRUNDSCHUTZ_2023` | BSI | 105 | `BSI_GRUNDSCHUTZ_2023_DEMO` (11) |
 | [BSI Grundschutz++](/frameworks/bsi-grundschutz-plus-plus) | `BSI_GRUNDSCHUTZ_PP` | BSI | 1000 | none |
@@ -47,6 +48,7 @@ COBIT 5 ships again, with its control text rewritten in original SWAO wording; c
 | [ISO/IEC 27001:2022](/frameworks/iso-27001) | `ISO_27001` | ISO/IEC | 93 | `ISO_27001_DEMO` (12) |
 | [KRITIS-DE](/frameworks/kritis-de) | `KRITIS_DE` | BSI | 40 | none |
 | [LLM Selection Framework](/frameworks/llm-selection) | `LLM_SELECTION` | SWAO Development Team | 34 | none |
+| [MITRE ATT&CK Enterprise Mitigations](/frameworks/mitre-attack) | `MITRE_ATTACK` | The MITRE Corporation | 42 | none |
 | [NCA Cloud Cybersecurity Controls: CSP](/frameworks/nca-ccc-2-2024-csp) | `NCA_CCC_CSP` | National Cybersecurity Authority, Saudi Arabia | 37 | none |
 | [NCA Cloud Cybersecurity Controls: CST](/frameworks/nca-ccc-2-2024-cst) | `NCA_CCC_CST` | National Cybersecurity Authority, Saudi Arabia | 18 | none |
 | [NCA Essential Cybersecurity Controls](/frameworks/nca-ecc-2-2024) | `NCA_ECC` | National Cybersecurity Authority, Saudi Arabia | 28 | `NCA_ECC_DEMO` (20) |

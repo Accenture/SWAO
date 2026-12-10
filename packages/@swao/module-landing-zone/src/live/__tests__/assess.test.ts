@@ -63,7 +63,7 @@ describe('runLzLiveAssessment (#3766)', () => {
     expect(out).toMatchObject({ status: 'complete', exitCode: 0, runId: '2026-11-03T08-00-00' });
     const runDir = join(ws, 'landing-zones', 'otc-test', 'wsp', 'runs', '2026-11-03T08-00-00');
     expect(out.runDir).toBe(runDir);
-    expect(readdirSync(runDir).sort()).toEqual(['evidence-refs.json', 'lz-live-catalogue.json', 'lz-live-merged.yaml', 'manifest.json', 'otc-test.platform.lz-live-scan.json', 'run-status.json']);
+    expect(readdirSync(runDir).sort()).toEqual(['evidence-refs.json', 'lz-live-catalogue.json', 'lz-live-merged.yaml', 'lz-live-signals.yaml', 'manifest.json', 'otc-test.platform.lz-live-scan.json', 'run-status.json']);
     const scan = LzLiveScanSchema.parse(JSON.parse(readFileSync(join(runDir, 'otc-test.platform.lz-live-scan.json'), 'utf-8')));
     expect(scan.meta.frameworks.map((f) => f.id)).toEqual(['BSI_C5']);
     expect(scan.offering.services.some((s) => Object.keys(s.frameworks).includes('BSI_C5'))).toBe(true);

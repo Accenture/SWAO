@@ -216,7 +216,13 @@ export function loadOsvDatabase(dbPath: string, wanted: ReadonlySet<string>): { 
       records.push(rec);
     }
   };
+  // #3459: an OSV dump is laid out as <Ecosystem>/all.zip; a dump of an ecosystem that was not
+  // queried is not opened (an all-ecosystems folder would otherwise load every zip).
+  const ecosystems = new Set([...wanted].map((w) => w.split('|')[0] ?? ''));
   for (const p of paths) {
+    const parts = p.replace(/\\/g, '/').split('/');
+    if ((parts[parts.length - 1] ?? '').toLowerCase() === 'all.zip' && parts.length > 1
+      && !ecosystems.has((parts[parts.length - 2] ?? '').toLowerCase())) continue;
     try {
       if (p.toLowerCase().endsWith('.zip')) {
         const zip = new AdmZip(p);

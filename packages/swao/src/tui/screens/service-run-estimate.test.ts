@@ -226,6 +226,20 @@ describe('run estimate (#4236)', () => {
     expect(e.needsCostConfirmation).toBe(false);
   });
 
+  it('#4497: topics skipped as no_input make no call and are named in the research line', () => {
+    const e = estimateServiceRun({ researchTopics: 12, cachedTopics: 3, noInputTopics: 4, assessCallsMin: 0, assessApps: null, research, assessment, time, thresholdUsd: 25 });
+    expect(e).toMatchObject({ researchCalls: 5, researchCached: 3, researchNoInput: 4 });
+    expect(e.researchUsd).toBeCloseTo(5 * (research.usd as number), 6);
+    const line = costConfirmationLines(e, { totalApps: 3, assessApps: null, topRanking: false })[0]!;
+    expect(line.startsWith('Research: up to 5 LLM call(s), 3 of 12 topics from the cache (25 percent), 4 skipped without vendor and product name; ')).toBe(true);
+    // Capped: cached plus no_input never exceed the topics.
+    expect(estimateServiceRun({ researchTopics: 4, cachedTopics: 2, noInputTopics: 4, assessCallsMin: 0, assessApps: null, research, assessment, time, thresholdUsd: 25 })).toMatchObject({ researchCalls: 0, researchNoInput: 2 });
+    // Without no_input topics the line is unchanged.
+    const plain = estimateServiceRun({ researchTopics: 4, cachedTopics: 0, assessCallsMin: 0, assessApps: null, research, assessment, time, thresholdUsd: 25 });
+    expect(plain.researchNoInput).toBe(0);
+    expect(costConfirmationLines(plain, { totalApps: 1, assessApps: null, topRanking: false })[0]).not.toContain('skipped');
+  });
+
   it('an unknown per-call cost shows unknown and does not ask twice', () => {
     const e = estimateServiceRun({ researchTopics: 8, cachedTopics: 0, assessCallsMin: 4, assessApps: 1, research: { model: null, usd: null, basis: 'unknown' }, assessment, time, thresholdUsd: 25 });
     expect(e.totalUsd).toBeNull();

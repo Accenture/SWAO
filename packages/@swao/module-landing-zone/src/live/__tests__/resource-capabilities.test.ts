@@ -1,7 +1,7 @@
 // #3931: capability tags of deployed resources by live resource type
 // (estate side of service_deny / service_allow_list, Design 123 section 5.4).
 import { describe, it, expect } from 'vitest';
-import { LIVE_RESOURCE_CAPABILITY_MAPS, LIVE_SERVICE_INVENTORY_TYPES, liveResourceCapabilityTags } from '../resource-capabilities.js';
+import { LIVE_RESOURCE_CAPABILITY_MAPS, LIVE_RESOURCE_ENGINE_CAPABILITIES, LIVE_SERVICE_INVENTORY_TYPES, liveResourceCapabilities, liveResourceCapabilityTags } from '../resource-capabilities.js';
 import { OTC_SERVICES } from '../otc/otc-services.js';
 import { STACKIT_DATA_KINDS, STACKIT_IAAS_KINDS } from '../stackit/stackit-driver.js';
 import { AZURE_ARM_ALIASES } from '../azure/azure-driver.js';
@@ -64,6 +64,37 @@ describe('liveResourceCapabilityTags (#3931)', () => {
     expect(liveResourceCapabilityTags('gcp', 'compute.instance')).toBeUndefined();
     expect(liveResourceCapabilityTags('otc', 'constructor')).toBeUndefined();
     expect(liveResourceCapabilityTags('otc', '__proto__')).toBeUndefined();
+  });
+
+  // #4663 (Design 132 section 7.2): OTC RDS by its engine (RDS v3 datastore.type), one test per engine.
+  describe('OTC rds.instances by engine (#4663)', () => {
+    const rds = (attributes?: Record<string, unknown>) => liveResourceCapabilities('otc', 'rds.instances', attributes);
+    it.each([
+      ['PostgreSQL', ['postgresql']],
+      ['MySQL', ['mysql']],
+      ['SQLServer', ['sql_server']],
+    ])('engine %s maps to %j', (engine, tags) => {
+      expect(rds({ 'datastore.type': engine })).toEqual({ tags, byEngine: true });
+      // the RMS inventory copy carries it under properties
+      expect(rds({ 'properties.datastore.type': engine })).toEqual({ tags, byEngine: true });
+    });
+    it('case and separators do not matter; the posture key wins over the RMS key', () => {
+      expect(rds({ 'datastore.type': 'postgresql' }).tags).toEqual(['postgresql']);
+      expect(rds({ 'datastore.type': 'SQL-Server' }).tags).toEqual(['sql_server']);
+      expect(rds({ 'datastore.type': 'MySQL', 'properties.datastore.type': 'PostgreSQL' }).tags).toEqual(['mysql']);
+    });
+    it('an unknown engine or no engine stays unmapped with a note, never the service tags', () => {
+      expect(rds({ 'datastore.type': 'MariaDB' })).toEqual({ tags: undefined, byEngine: true, note: 'engine MariaDB not mapped' });
+      expect(rds({ 'datastore.type': 'x'.repeat(60) }).note).toBe('engine unknown not mapped');
+      expect(rds(undefined)).toEqual({ tags: undefined, byEngine: true, note: 'no engine in the read' });
+      expect(rds({ 'datastore.type': '' })).toMatchObject({ tags: undefined, note: 'no engine in the read' });
+    });
+    it('types without an engine rule keep the type map; every engine tag is an OTC RDS service tag', () => {
+      expect(liveResourceCapabilities('otc', 'evs.volumes', { 'datastore.type': 'MySQL' })).toEqual({ tags: ['block_storage'], byEngine: false });
+      expect(liveResourceCapabilities('aws', 'rds.db', { 'datastore.type': 'MySQL' })).toEqual({ tags: undefined, byEngine: false });
+      const rdsTags = new Set(OTC_SERVICES.find((s) => s.code === 'rds')?.tags ?? []);
+      for (const tags of Object.values(LIVE_RESOURCE_ENGINE_CAPABILITIES['otc']?.['rds.instances']?.engines ?? {})) for (const t of tags) expect(rdsTags.has(t), t).toBe(true);
+    });
   });
 
   it('#3871: the service inventory types are exactly the STACKIT data kinds of the driver, each mapped', () => {

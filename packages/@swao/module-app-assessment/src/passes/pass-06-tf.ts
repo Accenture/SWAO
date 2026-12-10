@@ -322,7 +322,8 @@ export async function runTfPass(ctx: PassContext): Promise<PassResult> {
     : pkg !== null;
   const isRust = invLanguage === 'rust' || existsSync(join(sourcePath, 'Cargo.toml'));
   // #3421: Java / Kotlin services (Maven or Gradle anywhere in the source scope).
-  const jvm = existsSync(sourcePath) ? collectJvmProject(sourcePath) : null;
+  // #3493: an Android (mobile) app's build files do not make the service a JVM workload.
+  const jvm = existsSync(sourcePath) ? collectJvmProject(sourcePath, { excludeAndroid: true }) : null;
   const isJvm = jvm !== null && jvm.manifests.length > 0
     && (invLanguage ? /^(java|kotlin|scala|groovy)/i.test(invLanguage) : pkg === null);
   const jvmEvidence = isJvm && jvm ? collectJvmRuntimeEvidence(sourcePath, jvm) : null;

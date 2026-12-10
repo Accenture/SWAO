@@ -217,11 +217,14 @@ export class ServiceAssessBatchLog {
 export function logResearchEstimate(workspace: string, opts: { model: string | null; appId?: string; mirror?: boolean }): void {
   let calls: number;
   let cached: number;
+  let noInput: number;
   try {
     // #4485 / #4497: One service reads the stubs of that app only and counts its cached topics.
     const c = cachedLlmResearch(workspace, new Date(), opts.appId ? { appId: opts.appId } : undefined);
-    calls = c.topicsTotal - c.topicsCached;
+    // #4497: topics of apps without vendor and product name are skipped as no_input, no call.
+    calls = c.topicsTotal - c.topicsCached - c.topicsNoInput;
     cached = c.topicsCached;
+    noInput = c.topicsNoInput;
   } catch {
     return;
   }
@@ -232,7 +235,7 @@ export function logResearchEstimate(workspace: string, opts: { model: string | n
   const threshold = readCostConfirmThreshold(workspace);
   write(workspace, opts.mirror ?? true, 'info', 'service.research.estimate',
     `Service research estimate: ${calls} LLM call(s), ${usd === null ? 'cost unknown' : `about ${usd.toFixed(2)} USD`}${usd !== null && usd > threshold ? ` (above the ${threshold} USD confirmation threshold)` : ''}`, {
-      llm_calls_estimated: calls, llm_topics_cached: cached, model: opts.model, cost_usd_estimated: usd,
+      llm_calls_estimated: calls, llm_topics_cached: cached, llm_topics_no_input: noInput, model: opts.model, cost_usd_estimated: usd,
       cost_basis: cost.basis, threshold_usd: threshold, above_threshold: usd !== null && usd > threshold,
     });
 }

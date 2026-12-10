@@ -51,6 +51,7 @@ controls:
       to apply the strategy, and review the strategy at planned intervals or when
       relevant legislative and regulatory requirements change.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-01-cybersecurity-strategy.md" }
     references:
@@ -79,6 +80,7 @@ controls:
       be established pursuant to the Authorized Official, with membership,
       responsibilities, and governance framework identified, documented, and approved.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-02-cybersecurity-management.md" }
     references:
@@ -108,6 +110,7 @@ controls:
       standards for systems such as firewalls, databases, and operating systems, and
       reviewed at planned intervals or when relevant requirements change.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-03-cybersecurity-policies-and-procedures.md" }
     references:
@@ -135,6 +138,7 @@ controls:
       for implementation. Cybersecurity roles and responsibilities shall be reviewed
       and updated at planned intervals or when relevant requirements change.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-04-cybersecurity-roles-and-responsibilities.md" }
     references:
@@ -163,6 +167,7 @@ controls:
       technology projects, before major infrastructure changes, during planning for
       third-party services, and before releasing new technology services and products.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-05-cybersecurity-risk-management.md" }
     references:
@@ -192,6 +197,7 @@ controls:
       licensed sources for development tools and libraries, compliance testing, secure
       application integration, and secure configuration review before launch.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-06-cybersecurity-in-it-project-management.md" }
     references:
@@ -217,6 +223,7 @@ controls:
       include cybersecurity requirements, the entity shall identify and comply with
       those requirements.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-07-compliance-with-cybersecurity-standards.md" }
     references:
@@ -246,6 +253,7 @@ controls:
       committee and the Authorized Official, including audit scope, observations,
       recommendations, corrective actions, and remediation plans.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-08-periodical-cybersecurity-review-and-audit.md" }
     references:
@@ -276,6 +284,7 @@ controls:
       termination of employment. Cybersecurity requirements for human resources shall
       be periodically reviewed.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-09-cybersecurity-in-human-resources.md" }
     references:
@@ -305,6 +314,7 @@ controls:
       be provided to cybersecurity department personnel, software and application
       development staff, and executive and supervisory positions.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/gov-10-cybersecurity-awareness-and-training.md" }
     references:
@@ -335,6 +345,7 @@ controls:
       and communicated. Information and technology assets shall be classified, labelled,
       and handled in accordance with relevant legislative and regulatory requirements.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-01-asset-management.md" }
     references:
@@ -396,6 +407,7 @@ controls:
       an accurate and trusted source such as the Saudi Standards, Metrology and
       Quality Organization (SASO).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-03-information-systems-protection.md" }
     references:
@@ -427,6 +439,7 @@ controls:
       Sender Policy Framework (SPF), DomainKeys Identified Mail (DKIM), and Domain
       Message Authentication Reporting and Conformance (DMARC).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-04-email-protection.md" }
     references:
@@ -459,6 +472,7 @@ controls:
       Intrusion Prevention Systems (IPS), DNS security, APT protection, and DDoS
       attack mitigation.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-05-networks-security-management.md" }
     references:
@@ -488,6 +502,7 @@ controls:
       requirements, and deletion of entity data from mobile devices and BYODs in cases
       of device loss or upon end or termination of employment.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-06-mobile-devices-security.md" }
     references:
@@ -515,6 +530,7 @@ controls:
       implemented based on the data classification level to ensure confidentiality,
       integrity, accuracy, and availability of the entity's data and information.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-07-data-and-information-protection.md" }
     references:
@@ -615,6 +631,7 @@ controls:
       vulnerability information.
     severity_default: high
     evidence_basis:
+      - { signal_prefix: SBOM }
       - { context_input: "evidence/def-10-vulnerability-management.md" }
     references:
       - "https://nca.gov.sa/en/Pages/ECC.aspx"
@@ -643,6 +660,7 @@ controls:
       tablet applications, email, and remote access. Penetration tests shall be
       conducted periodically.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-11-penetration-testing.md" }
     references:
@@ -704,6 +722,7 @@ controls:
       penetration indicators, and incident reports with the NCA, and collecting and
       handling threat intelligence feeds.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-13-cybersecurity-incident-and-threat-management.md" }
     references:
@@ -736,6 +755,7 @@ controls:
       paper documents and storage media, and security of devices inside and outside the
       entity's facilities.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-14-physical-security.md" }
     references:
@@ -766,6 +786,7 @@ controls:
       defined based on an impact assessment of authentication failure and bypass for
       user access.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/def-15-web-application-security.md" }
     references:
@@ -798,6 +819,7 @@ controls:
       continuity, and developing disaster recovery plans. Requirements shall be
       implemented and reviewed periodically.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/res-01-business-continuity-management.md" }
     references:
@@ -833,6 +855,7 @@ controls:
       operations via remote access, the centre shall be fully located within the
       Kingdom of Saudi Arabia.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/tpc-01-third-party-cybersecurity.md" }
     references:
@@ -864,6 +887,7 @@ controls:
       separation of the entity's environment (including virtual servers) from
       environments of other entities within the cloud computing service provider.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/tpc-02-cloud-computing-and-hosting-cybersecurity.md" }
     references:

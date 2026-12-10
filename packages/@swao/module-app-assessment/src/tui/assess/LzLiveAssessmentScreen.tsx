@@ -42,6 +42,13 @@ import {
   LIVE_DONE_ACTIONS,
   buildLiveAssessArgs,
   buildProbeArgs,
+  buildSsoRefreshArgs,
+  ambiguousSsoProfiles,
+  ambiguousSsoProfileScope,
+  parseAwsSsoRefreshSummary,
+  probeFailureHeadline,
+  isSignInCodeLine,
+  isSignInUrlLine,
   liveRunStageLabel,
   doneActionArgs,
   evidenceResolveArgs,
@@ -63,6 +70,9 @@ import {
   type ProbeDecision,
 } from './lz-live-flow.js';
 import { LIVE_SHOW_OUTPUT, liveFinishGuidance, liveFinishView } from './lz-live-finish.js';
+import { lzLiveReviewView } from './lz-live-run-estimate.js'; // #4643
+import { RUN_REVIEW_KEYS, RUN_REVIEW_PAID_GUIDANCE_HINT } from './shared/run-review.js'; // #4643
+import { listConnectors, modelRates } from '@swao/module-llm-providers';
 
 /** Runs one CLI call and returns exit code and merged output (injectable for tests). */
 /** #4256: the optional signal stops the child process tree (Esc cancel of a probe or a run). */
@@ -82,7 +92,10 @@ const defaultRunner = (cwd: string | undefined): LiveCliRunner => (args, onLine,
   child.on('error', () => resolve(1));
 });
 
-type Phase = 'lz' | 'scopes' | 'probing' | 'probe-result' | 'confirm-write' | 'frameworks' | 'running' | 'done' | 'evidence';
+/** #4496: recovery value prefix of "Sign in with AWS profile <name>" (the profile pick list). */
+const SSO_PROFILE_PREFIX = 'sso-profile:';
+
+type Phase = 'lz' | 'scopes' | 'probing' | 'probe-result' | 'refreshing' | 'confirm-write' | 'frameworks' | 'review' | 'running' | 'done' | 'evidence';
 
 /** #3956: rows of the evidence list shown at once. */
 const EVIDENCE_WINDOW = 12;
@@ -103,15 +116,19 @@ export interface LzLiveAssessmentScreenProps {
 }
 
 /** #4255: the step bar of the flow (Design 126 section 4.5: names, no numbers). */
-export const LZ_LIVE_STEPS = ['Landing zone', 'Scopes', 'Probe', 'Frameworks', 'Run', 'Done'] as const;
+// #4643 (Design 120 section 14.3): the Review step before the run shows the LLM cost of Pass 11.
+export const LZ_LIVE_STEPS = ['Landing zone', 'Scopes', 'Probe', 'Frameworks', 'Review', 'Run', 'Done'] as const;
 
 /** #4255: the step of the bar each phase belongs to. */
 export const LZ_LIVE_PHASE_STEP: Readonly<Record<Phase, number>> = {
-  lz: 0, scopes: 1, probing: 2, 'probe-result': 2, 'confirm-write': 2, frameworks: 3, running: 4, done: 5, evidence: 5,
+  lz: 0, scopes: 1, probing: 2, 'probe-result': 2, refreshing: 2, 'confirm-write': 2, frameworks: 3, review: 4, running: 5, done: 6, evidence: 6,
 };
 
 /** The phases before the run: Esc aborts the flow, the left arrow goes back one step. */
-const PRE_RUN: ReadonlySet<Phase> = new Set<Phase>(['lz', 'scopes', 'probe-result', 'confirm-write', 'frameworks']);
+const PRE_RUN: ReadonlySet<Phase> = new Set<Phase>(['lz', 'scopes', 'probe-result', 'confirm-write', 'frameworks', 'review']);
+
+/** #4643: the hint of the Review step: Enter starts the run (shared with the other Review steps, #4623). */
+export const LZ_LIVE_REVIEW_KEYS: readonly KeyHint[] = RUN_REVIEW_KEYS;
 
 /** #4255 (section 7.10): step 1 entry that opens Landing Zone Connections (was the letter key a). */
 export const LZ_LIVE_MANAGE = '__manage__';
@@ -179,6 +196,16 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
   const runAbortRef = useRef<AbortController | null>(null);
   const [runStart, setRunStart] = useState(0);
   const [now, setNow] = useState(0);
+  // #4496: the scopes the "Refresh the AWS SSO session now" entry refreshes, and the output of that refresh.
+  const [refreshScopes, setRefreshScopes] = useState<string[]>([]);
+  const [refreshLines, setRefreshLines] = useState<string[]>([]);
+  // #4496 (owner test 2026-12-04): the profile chosen for the first refresh scope, and the scope plus
+  // SSO profiles to choose from when the CLI found more than one that fits.
+  const [refreshProfile, setRefreshProfile] = useState<string | undefined>(undefined);
+  const [profileChoice, setProfileChoice] = useState<{ scope: string; scopes: string[]; profiles: string[] } | null>(null);
+  // #4618: the offer refreshes the due scopes among its candidates (--expired-only) in one call; a retry
+  // after a profile pick names its scopes exactly.
+  const [refreshExpiredOnly, setRefreshExpiredOnly] = useState(false);
   useEffect(() => {
     if (phase !== 'probing' && phase !== 'running') return undefined;
     setRunStart(Date.now());
@@ -197,6 +224,19 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
   const nav = useFlowNavigation({ steps: LZ_LIVE_STEPS, dirty: lz !== null, onExit: onBack, what: 'assessment', active: false });
 
   const scopeIds = lz ? lz.scopes.filter((s) => scopes.has(s.id)).map((s) => s.id) : [];
+  // #4643: the Review step (rows, LLM estimate, guidance), read when it opens.
+  const review = useMemo(() => {
+    if (phase !== 'review' || !lz) return null;
+    let connectors: ReturnType<typeof listConnectors>['connectors'] = [];
+    try { connectors = listConnectors({ workspaceRoot: workspace }).connectors; } catch { connectors = []; }
+    const connectorOf = (id: string | undefined) => (id ? connectors.find((c) => c.file.connector.id === id)?.file.connector : undefined);
+    return lzLiveReviewView({
+      workspace, lzId: lz.id, lzLabel: `${lz.id} (${providerLabel(lz.provider)})`, scopes: scopeIds, frameworks: [...fwSel],
+      acceptWriteCapableCredentials: acceptWrite, acceptUnverifiedReadOnly: acceptUnverified,
+      ratesOf: (connector, model) => modelRates(connectorOf(connector), model),
+      defaultModelOf: (connector) => connectorOf(connector)?.models.default,
+    });
+  }, [phase, lz, workspace, scopeIds.join(','), fwSel, acceptWrite, acceptUnverified]); // eslint-disable-line react-hooks/exhaustive-deps
   // #3875 (Design 123 section 9.4): baseline summary of this run (verdicts and counts only).
   const baselineLines = useMemo(() => {
     if (phase !== 'done') return [];
@@ -230,6 +270,43 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  // #4496: the AWS SSO refresh of the expired scopes through the CLI (the sign-in opens in the
+  // browser; the URL and the code are shown on full-width lines), then the probe runs again.
+  useEffect(() => {
+    if (phase !== 'refreshing' || !lz) return;
+    let cancelled = false;
+    const ac = new AbortController();
+    runAbortRef.current = ac;
+    const out: string[] = [];
+    setRefreshLines([]);
+    void (async () => {
+      // #4618: one call for all scopes: the CLI signs in once per SSO start URL and reports per scope.
+      const code = await run(buildSsoRefreshArgs(lz.id, refreshScopes, refreshProfile, refreshExpiredOnly), (l) => { out.push(l); if (!cancelled) setRefreshLines([...out]); }, ac.signal);
+      if (cancelled || ac.signal.aborted) return;
+      const summary = parseAwsSsoRefreshSummary(out, lz.id);
+      const s = (n: number): string => (n === 1 ? 'scope' : 'scopes');
+      if (code !== 0) {
+        const failed = summary && summary.notRefreshed.length > 0 ? summary.notRefreshed : refreshScopes;
+        const profiles = ambiguousSsoProfiles(out);
+        const pick = ambiguousSsoProfileScope(out, lz.id) ?? failed[0];
+        setProfileChoice(profiles.length > 0 && pick ? { scope: pick, scopes: [pick, ...failed.filter((x) => x !== pick)], profiles } : null);
+        setLines(out);
+        const done = summary && summary.refreshed.length > 0 ? `; refreshed: ${summary.refreshed.join(', ')}` : '';
+        setDecision({ kind: 'error', message: `the AWS SSO refresh of ${s(failed.length)} ${failed.join(', ')} failed (exit ${code})${done}` });
+        setCursor(0);
+        setPhase('probe-result');
+        return;
+      }
+      // #4618: say which scopes were refreshed (and with how many sign-ins) before the probe runs again.
+      setNotice(summary && summary.refreshed.length > 0
+        ? `AWS SSO session refreshed for ${lz.id} / ${summary.refreshed.join(', ')} with ${summary.signIns} sign-in${summary.signIns === 1 ? '' : 's'}.`
+        : `No AWS SSO session of ${lz.id} was due for a refresh.`);
+      setPhase('probing');
+    })();
+    return () => { cancelled = true; ac.abort(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
   // Steps 5 and 6: crawl and evaluate through the CLI.
   useEffect(() => {
     if (phase !== 'running' || !lz) return;
@@ -254,8 +331,18 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
 
   // #4241 / #4255: a failed probe ends on ErrorPanel with recovery entries; Enter is never dead.
   const probeFailed = phase === 'probe-result' && decision?.kind === 'error';
-  const recovery = useMemo(() => probeRecovery(lines, scopeIds), [lines, scopeIds.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const recovery = useMemo(() => probeRecovery(lines, scopeIds, lz ?? undefined), [lines, scopeIds.join(','), lz]); // eslint-disable-line react-hooks/exhaustive-deps
   const onRecovery = (value: string): void => {
+    if (value === 'refresh-sso') { setRefreshProfile(undefined); setProfileChoice(null); setRefreshScopes(recovery.refreshCandidates); setRefreshExpiredOnly(true); setPhase('refreshing'); return; }
+    if (value.startsWith(SSO_PROFILE_PREFIX) && profileChoice) {
+      setRefreshProfile(value.slice(SSO_PROFILE_PREFIX.length));
+      setRefreshScopes(profileChoice.scopes);
+      setRefreshExpiredOnly(false);
+      setProfileChoice(null);
+      setPhase('refreshing');
+      return;
+    }
+    setProfileChoice(null);
     if (value === 'retry') { setPhase('probing'); return; }
     if (value === 'without-scope') {
       setScopes(new Set(recovery.answeredScopes));
@@ -290,6 +377,7 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
       case 'probe-result': setPhase('scopes'); return;
       case 'confirm-write': setPhase('probe-result'); return;
       case 'frameworks': setPhase('scopes'); return;
+      case 'review': setPhase('frameworks'); return;
       default: return;
     }
   };
@@ -327,6 +415,11 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
     // #4230 (Design 126 section 7.8): an open guidance box owns Esc, PgUp and PgDn only.
     if (guidanceOwnsKey(key, guidanceOpen.current)) return;
     if (nav.dialogOpen) return; // the AbortDialog owns Enter and Esc
+    // #4496: Esc stops waiting for the AWS sign-in and returns to the failed probe.
+    if (phase === 'refreshing') {
+      if (key.escape) { runAbortRef.current?.abort(); setCursor(0); setPhase('probe-result'); }
+      return;
+    }
     if (phase === 'probing' || phase === 'running') return;
     const move = (n: number): void => {
       if (key.upArrow) setCursor((c) => Math.max(0, c - 1));
@@ -397,12 +490,14 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
     lz: { title: 'Select landing zone', what: `The landing zones registered in .swao.yml, added in ${onManageConnections ? 'Landing Zone Connections (the last entry) or ' : ''}the Landing Zone Live setup.`, cli: 'swao assess --type landing-zone-live --lz <lz-id>' },
     scopes: { title: 'Select scopes', what: 'The platform landing zone (PLZ) and the application landing zones (ALZ) of this landing zone. SWAO probes and reads the selected scopes only.', cli: '--scope <id> (repeatable)' },
     probing: { title: 'Read-only probe', what: 'Checks identity, read-only result and coverage per scope before anything is read.', cli: 'swao lz probe <lz-id>' },
+    refreshing: { title: 'Refresh the AWS SSO session', what: 'Signs in to AWS IAM Identity Center in the browser and stores the new short-term keys of the scope, then probes again. SWAO opens the sign-in URL in the default browser; if no window appears, copy the URL shown on its own line and confirm the code. The profile is the aws_profile of the scope, else the one SSO profile of its account; when several profiles fit, the next screen lists them and the chosen one is stored as aws_profile of the scope.', cli: `swao lz credentials refresh ${lz?.id ?? '<lz-id>'} <scope-id> [--aws-profile <aws-profile>]` },
     'probe-result': probeFailed
-      ? errorGuidance({ title: 'Read-only probe failed', remedy: 'The probe got no answer for the named scopes: the token may have expired, the credential may be missing, or the licence tier may not include Landing Zone Live. Probe again after fixing it, continue with the scopes that answered, or go back to the scopes.', cli: `swao lz probe ${lz?.id ?? '<lz-id>'}` })
+      ? errorGuidance({ title: 'Read-only probe failed', remedy: 'The probe got no answer for the named scopes: the token may have expired (for an expired AWS SSO session the first entry refreshes it in the browser and probes again), the credential may be missing, or the licence tier may not include Landing Zone Live. Probe again after fixing it, continue with the scopes that answered, or go back to the scopes.', cli: `swao lz probe ${lz?.id ?? '<lz-id>'}` })
       : { title: 'Read-only probe', what: 'SWAO only reads. A refused probe means the credential can write; an unverifiable one means the roles could not be read.' },
     'confirm-write': { title: 'Confirm write-capable credential', what: 'This run continues with a credential that can write. SWAO still sends read requests only. The choice is stamped into the scan (read_only_overrides) and not remembered.', cli: '--accept-write-capable-credentials' },
     frameworks: { title: 'Select community frameworks', what: 'Frameworks installed in the workspace community catalogue only; never fetched from GitHub. Preselected from the landing zone, else assessment.frameworks or regimes_active.', cli: '--frameworks <id,...>' },
-    running: { title: 'Run', what: 'Probe, crawl, evaluate and diff per scope; writes landing-zones/<lz-id>/wsp/runs/<ts>/.', cli: 'swao assess --type landing-zone-live' },
+    review: review?.guidance ?? { title: 'Review', what: 'What the run does and what its LLM calls cost.' },
+    running: { title: 'Run', what: 'Probe, crawl, evaluate and diff per scope, then the compliance evaluation of every selected framework (Pass 11); writes landing-zones/<lz-id>/wsp/runs/<ts>/.', cli: 'swao assess --type landing-zone-live' },
     done: liveFinishGuidance(lz?.id ?? '<lz-id>'),
     evidence: { title: 'Evidence references', what: 'Every finding of this run has a reference without native ids. Enter resolves it from the local evidence map (native id, scope, setting, console link); o opens the console link.', cli: 'swao lz evidence <ref> [--open]' },
   };
@@ -420,8 +515,9 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
       case 'scopes': case 'frameworks': return KEY_HINTS.multiSelect;
       case 'probe-result': return probeFailed ? ERROR_PANEL_KEYS : KEY_HINTS.picker;
       case 'confirm-write': return CONFIRM_PANEL_KEYS;
+      case 'review': return LZ_LIVE_REVIEW_KEYS;
       case 'done': return FINISH_PANEL_KEYS;
-      case 'probing': case 'running': return RUN_PANEL_KEYS; // #4256: Esc cancel only
+      case 'probing': case 'running': case 'refreshing': return RUN_PANEL_KEYS; // #4256: Esc cancel only
       case 'evidence': return [{ key: '↑↓', verb: 'select' }, { key: 'Enter', verb: 'open' }, { key: 'Esc', verb: 'back' }];
       default: return [];
     }
@@ -429,7 +525,7 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
   // The hook reads no keys here (active: false), so its contentActive is always false.
   const active = !nav.dialogOpen;
   // ErrorPanel and ConfirmPanel draw their own title (section 4.9).
-  const ownTitle = probeFailed || phase === 'confirm-write' || phase === 'done';
+  const ownTitle = probeFailed || phase === 'confirm-write' || phase === 'review' || phase === 'done';
   const subtitle = lz ? `Landing zone ${lz.id} (${providerLabel(lz.provider)})${scopeIds.length > 0 && phase !== 'scopes' && phase !== 'lz' ? `, scopes ${scopeIds.join(', ')}` : ''}` : 'Read the settings of a registered landing zone and evaluate them.';
 
   return (
@@ -466,13 +562,30 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
           guidanceOpen={boxOpen}
         />
       )}
+      {/* #4496: the sign-in URL and the code on full-width lines of their own, no indent, no frame:
+          the URL copies as one piece (as in Landing Zone Connections). */}
+      {phase === 'refreshing' && lz && (
+        <Box flexDirection="column">
+          <Text {...tone('muted')}>{`Refreshing the AWS SSO session of ${lz.id} / ${refreshScopes.join(', ')}${refreshExpiredOnly && refreshScopes.length > 1 ? ' (the expired ones, one sign-in per SSO start URL)' : ''}; Esc stops waiting.`}</Text>
+          {refreshLines.map((l, i) => (isSignInUrlLine(l)
+            ? <Box key={i} marginTop={1}><Text bold>{l.trim()}</Text></Box>
+            : isSignInCodeLine(l)
+              ? <Box key={i} marginBottom={1}><Text bold>{l.trim()}</Text></Box>
+              : <Text key={i} wrap="wrap">{l}</Text>))}
+        </Box>
+      )}
       {phase === 'probe-result' && decision && decision.kind !== 'proceed' && (
         decision.kind === 'error'
           ? (
             <ErrorPanel
               title="Read-only probe failed"
-              cause={[`No probe result for ${recovery.failedScopes.length === 1 ? 'scope' : 'scopes'} ${recovery.failedScopes.join(', ') || decision.message}.`, ...lines.slice(-4)].join(String.fromCharCode(10))}
-              recovery={recovery.options}
+              cause={[probeFailureHeadline(recovery, decision.message), ...lines.slice(-4)].join(String.fromCharCode(10))}
+              recovery={profileChoice
+                ? [
+                  ...profileChoice.profiles.map((p) => ({ label: `Sign in with AWS profile ${p} (scope ${profileChoice.scope}; stored as its aws_profile)`, value: `${SSO_PROFILE_PREFIX}${p}` })),
+                  ...recovery.options,
+                ]
+                : recovery.options}
               onSelect={onRecovery}
               active={active}
             />
@@ -508,12 +621,12 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
       )}
       {phase === 'frameworks' && (frameworks.length === 0
         ? <Text {...tone('warning')}>No community framework in wsp/inputs/catalogs/community/. Copy a framework folder from the GitHub repository (https://github.com/Accenture/SWAO/tree/main/community-frameworks) into it, or build your own.</Text>
-        : <MultiSelect key={`fw-${lz?.id ?? ''}`} label="Community frameworks" options={fwOptions} initialSelected={[...fwSel]} onConfirm={(values) => { setFwSel(new Set(values)); setPhase('running'); }} onCursorChange={onCursorChange} visibleCount={PICKER_VISIBLE_COUNT} showKeyHints={false} active={active} />)}
+        : <MultiSelect key={`fw-${lz?.id ?? ''}`} label="Community frameworks" options={fwOptions} initialSelected={[...fwSel]} onConfirm={(values) => { setFwSel(new Set(values)); setPhase('review'); }} onCursorChange={onCursorChange} visibleCount={PICKER_VISIBLE_COUNT} showKeyHints={false} active={active} />)}
       {/* #4050: the folder the run reads organisational documents from (CLI parity). */}
       {phase === 'frameworks' && lz && <Text {...tone('muted')}>{lzIngestionFolderHint(lz.id)}</Text>}
       {/* #3885: the done pane keeps more lines so a tenant tree fits. */}
       {/* #4256: the run asks first (AbortDialog); the cancel stops the child tree and returns to
-          the Frameworks step, the step that started the run. */}
+          the Review step, the step that started the run (#4643). */}
       {phase === 'running' && lz && (
         <RunPanel
           key="run"
@@ -522,9 +635,16 @@ export function LzLiveAssessmentScreen({ onBack, version, workspace: wsProp, run
           lines={lines}
           maxLines={8}
           abort={runAbortRef.current ?? undefined}
-          onCancel={() => { runAbortRef.current?.abort(); setPhase('frameworks'); }}
+          onCancel={() => { runAbortRef.current?.abort(); setPhase('review'); }}
           guidanceOpen={boxOpen}
         />
+      )}
+      {/* #4643 (Design 120 section 14.3): Enter starts the run; a paid run waits while the guidance is open (Design 126 section 7.8). */}
+      {phase === 'review' && lz && review && (
+        <Box flexDirection="column">
+          <ConfirmPanel title="Start the Landing Zone Live Assessment" subtitle={review.subtitle} rows={review.rows} onConfirm={() => setPhase('running')} active={active && !(review.paid && boxOpen)} />
+          {review.paid && boxOpen && <Text {...tone('warning')} wrap="wrap">{RUN_REVIEW_PAID_GUIDANCE_HINT}</Text>}
+        </Box>
       )}
       {/* #4256 (Design 126 section 4.7): FinishPanel with the run folder, the summaries and What next. */}
       {phase === 'done' && lz && (() => {

@@ -121,8 +121,22 @@ const KEY = { enter: '\r', esc: '\u001B', left: '\u001B[D', down: '\u001B[B', sh
 const { enter: E, esc: X, left: L, down: D } = KEY;
 const tick = (ms = 150): Promise<void> => new Promise((r) => setTimeout(r, ms));
 type Rendered = ReturnType<typeof render>;
+// After each key the frame must settle (unchanged for 100 ms, at most 1 s more)
+// before the next key: under the full parallel suite a step rendered late and
+// the next Enter was lost on the Credentials step (night 2026-12-02/03).
 async function press(r: Rendered, ...keys: string[]): Promise<void> {
-  for (const k of keys) { r.stdin.write(k); await tick(); }
+  for (const k of keys) {
+    r.stdin.write(k);
+    await tick();
+    const end = Date.now() + 1_000;
+    let prev = r.lastFrame();
+    while (Date.now() < end) {
+      await tick(100);
+      const now = r.lastFrame();
+      if (now === prev) break;
+      prev = now;
+    }
+  }
 }
 /** The step position from the header ("Step 2 of 5"). */
 function stepOf(r: Rendered): string {

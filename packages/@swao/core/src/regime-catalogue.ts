@@ -175,12 +175,54 @@ export const RegimeControlSchema = z.object({
   regulatory_basis: z.string().optional(),
   official_control_id: z.string().optional(),
   reliability: z.enum(['automated', 'verified', 'self-asserted']).optional(),
+  // #4656: the architectural layer of the control. `governance` marks an
+  // organisational control (a policy, a register, a plan, an approval): Pass 11
+  // needs organisational document evidence for a SATISFIED or PARTIAL verdict
+  // (requireOrganisationalEvidence, module-framework compliance-evaluator.ts)
+  // and an LZ live run decides it from the landing zone ingestion folder
+  // (lz-organisational-eval.ts, Design 120 section 8.4). Rule for every shipped
+  // framework (gate tests/audit-gates/framework-governance-layer.gate.mjs):
+  // a document-only control (isDocumentOnlyControl: every evidence_basis entry
+  // is a DOCUMENT_EVIDENCE_KINDS kind) carries `layer: governance`, and a
+  // `governance` control names at least one document kind (a signal_prefix
+  // next to it is allowed). Shipped frameworks use only `runtime` and
+  // `governance`; `devops` stays accepted for operator-authored frameworks.
   layer: z.enum(['runtime', 'devops', 'governance']).optional(),
   // #3962: earlier ids of this control (a corrected id keeps the old one
   // resolvable, e.g. for publications of earlier assessments). Resolved by
   // controlIdAliases(); an old id must not be the id of another control.
   replaces: z.array(z.string().min(1).max(80)).optional(),
 });
+
+/**
+ * #4656: the evidence_basis kinds that name a document or a questionnaire
+ * answer the operator supplies (`context_input`: a document in the ingestion
+ * folder, named after the input; `manual_questionnaire`: a questionnaire file).
+ * Every other kind is evidence SWAO observes or reads: code and configuration
+ * signals (`signal_prefix`, `signal`, `local_signal_regex`, `pass`,
+ * `external_scanner`, `scorecard_api`, `sbom_scan`) or records from a register
+ * or a tool export (`apm_export`, `csp_certification`, `regulatory_approval`).
+ */
+export const DOCUMENT_EVIDENCE_KINDS: readonly string[] = ['context_input', 'manual_questionnaire'];
+
+/**
+ * #4656: a control is document-only when it has at least one evidence_basis
+ * entry and every entry is a DOCUMENT_EVIDENCE_KINDS kind. Such a control is
+ * organisational and carries `layer: governance`. An empty evidence_basis is
+ * not document-only. Takes raw parsed YAML (non-object entries count as not a
+ * document kind).
+ */
+export function isDocumentOnlyControl(evidenceBasis: unknown): boolean {
+  if (!Array.isArray(evidenceBasis) || evidenceBasis.length === 0) return false;
+  return evidenceBasis.every((e) => e !== null && typeof e === 'object' && Object.keys(e).length > 0
+    && Object.keys(e).every((k) => DOCUMENT_EVIDENCE_KINDS.includes(k)));
+}
+
+/** #4656: whether an evidence_basis names at least one document kind (required for `layer: governance`). */
+export function namesDocumentEvidence(evidenceBasis: unknown): boolean {
+  return Array.isArray(evidenceBasis) && evidenceBasis.some((e) => e !== null && typeof e === 'object'
+    && Object.keys(e).some((k) => DOCUMENT_EVIDENCE_KINDS.includes(k)));
+}
 
 export const RegimeCatalogueSchema = z.object({
   regime_meta: RegimeMetaSchema,

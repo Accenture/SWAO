@@ -223,6 +223,16 @@ export interface PassContext {
    *  (`swao assess --lz-market-scan`, the TUI Target LZ step). Off by default;
    *  when on, Pass 09 also scores the bundled list, labelled lower confidence. */
   lzMarketScan?: boolean;
+  /** #4643 (Design 120 section 8.5): the signals of the run, in memory. Set by
+   *  the LZ Live Assessment, whose evidence is its posture signals; Pass 11
+   *  then evaluates exactly these and reads no passes folder. Absent: the
+   *  passes folder of the run (every other assessment). */
+  signals?: Signal[];
+  /** #4643: framework_context for applies_when (the workspace `.swao.yml`
+   *  block, scalars stringified). Set by the LZ Live Assessment, whose
+   *  workspacePath (`landing-zones/<lz-id>`) has no `.swao.yml`. Absent: the
+   *  `.swao.yml` of workspacePath. */
+  frameworkContext?: Record<string, string>;
 }
 
 export interface PassHeader {

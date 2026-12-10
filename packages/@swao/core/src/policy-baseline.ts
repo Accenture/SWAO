@@ -107,6 +107,35 @@ export const POLICY_KIND_CATEGORY: Readonly<Record<PolicyKind, PolicyCategory>> 
   documented_exit: 'portability',
 };
 
+/**
+ * #4643 (Design 120 section 8.5): the signal prefix of each posture kind in an
+ * LZ Live Assessment. The prefixes are the ones the community frameworks
+ * already reference in `evidence_basis`, so every framework is evaluated from
+ * the posture with its current controls (no framework-specific binding). A
+ * live run holds tenant signals only, so a prefix keeps its meaning there.
+ */
+export type LzLivePostureSignalPrefix = 'LZ' | 'CRYPTO' | 'IAM' | 'TF' | 'STATE';
+export const LZ_LIVE_POSTURE_SIGNAL_PREFIX: Readonly<Record<PolicyKind, LzLivePostureSignalPrefix>> = {
+  region_residency: 'LZ',
+  service_deny: 'LZ',
+  service_allow_list: 'LZ',
+  encryption_at_rest: 'CRYPTO',
+  encryption_in_transit: 'CRYPTO',
+  no_public_exposure: 'LZ',
+  no_open_admin_ingress: 'LZ',
+  privileged_mfa: 'IAM',
+  credential_age: 'IAM',
+  audit_trail: 'TF',
+  log_retention: 'TF',
+  required_tags: 'TF',
+  min_availability_zones: 'TF',
+  backup_configured: 'STATE',
+  budget_alerts: 'LZ',
+  documented_exit: 'LZ',
+};
+/** #4643: the prefix of the LZ checks catalogue findings (estate.checks) in an LZ Live Assessment. */
+export const LZ_LIVE_CHECK_SIGNAL_PREFIX: LzLivePostureSignalPrefix = 'LZ';
+
 /** Key custody order, weakest first (Design 123 section 5.1, `min_key_custody`). */
 export const KEY_CUSTODY_LEVELS = ['provider-managed', 'customer-managed', 'byok', 'hyok'] as const;
 export type KeyCustodyLevel = (typeof KEY_CUSTODY_LEVELS)[number];

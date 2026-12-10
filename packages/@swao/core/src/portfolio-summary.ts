@@ -38,9 +38,11 @@ const Fraction = z.number().min(0).max(1);
 
 /** Design 113 section 8 (ADR-0065): where an app's 7R label came from.
  *  `synthesis` = the application synthesis pass verdict; `derived_from_time`
- *  = mapped from the service TIME label (section 8 table); `analyst` = the
- *  `disposition.seven_r` override in the app `.swao.yml`. The hub renders the
- *  source next to every 7R badge so a derived label is never read as assessed. */
+ *  = mapped from the service TIME label (section 8 table). `analyst` (the former
+ *  `disposition.seven_r` override) is no longer written since #3451 (owner decision
+ *  2026-12-01: SWAO sets the 7R); the value stays readable so an older
+ *  portfolio-summary.json still parses. The hub renders the source next to every
+ *  7R badge so a derived label is never read as assessed. */
 export const SEVEN_R_SOURCES = ['synthesis', 'derived_from_time', 'analyst'] as const;
 export const SevenRSourceSchema = z.enum(SEVEN_R_SOURCES);
 export type SevenRSource = z.infer<typeof SevenRSourceSchema>;
@@ -97,6 +99,20 @@ export const PortfolioAppSchema = z.object({
   wave: z.number().int().min(1).max(5).optional(),
   effort_days: z.number().nonnegative().optional(),
   est_cloud_cost_eur_mo: z.number().nonnegative().nullable().optional(),
+  /**
+   * #4548: monthly estimate per landing-zone target of a service app, in the cost block's
+   * currency (null: no price for the size; absent: no price source for the target).
+   */
+  est_cloud_cost_by_target: z.object({
+    currency: z.string(),
+    azure: z.number().nonnegative().nullable().optional(),
+    aws: z.number().nonnegative().nullable().optional(),
+    otc: z.number().nonnegative().nullable().optional(),
+    stackit: z.number().nonnegative().nullable().optional(),
+    no_price_source: z.array(z.string()).optional(),
+  }).optional(),
+  /** #4548: why an app has no cost estimate (application apps: no sizing inputs). */
+  cost_not_estimated_reason: z.enum(['no_sizing_inputs']).optional(),
   // Sprint 151 (#3196, #3197), optional so older summaries still parse.
   /** True when the app has a service assessment run; false = intake and research only. */
   assessed: z.boolean().optional(),

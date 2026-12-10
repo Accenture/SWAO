@@ -47,7 +47,7 @@ import {
   LIVE_RESOURCE_CAPABILITY_MAPS,
   LIVE_SERVICE_INVENTORY_SOURCE,
   LIVE_SERVICE_INVENTORY_TYPES,
-  liveResourceCapabilityTags,
+  liveResourceCapabilities,
 } from '../live/resource-capabilities.js';
 
 export interface PostureOutcome {
@@ -106,30 +106,49 @@ function partialGuard(o: PostureOutcome, source: LzLiveFactSource): PostureOutco
 // Capabilities of posture items and inventory resources
 // ---------------------------------------------------------------------------
 
+type Attributes = Readonly<Record<string, unknown>> | undefined;
+
 interface CapabilityIndex {
-  /** Tags of a resource type or service code; undefined when unmapped. */
-  of(type: string | undefined, serviceCode: string | undefined): readonly string[] | undefined;
+  /**
+   * Tags of a resource type or service code; undefined when unmapped. #4663:
+   * an engine-dependent type (LIVE_RESOURCE_ENGINE_CAPABILITIES) is mapped by
+   * its engine attribute and never by the service's tags.
+   */
+  of(type: string | undefined, serviceCode: string | undefined, attributes?: Attributes): readonly string[] | undefined;
   /** Tags of an inventory resource by id; undefined when the id is not in the inventory or unmapped. */
   ofResource(id: string): readonly string[] | undefined;
+  /** Tags of a posture item: its own type and attributes, else its inventory resource. */
+  ofItem(i: PostureItemRef): readonly string[] | undefined;
+  /** The unmapped label of an item (its type, with the engine note of an engine-dependent type). */
+  unmappedLabel(i: PostureItemRef): string;
 }
 
 function capabilityIndex(scan: LzLiveScan): CapabilityIndex {
+  const provider = scan.meta.provider;
   const serviceTags = new Map(scan.offering.services.map((s) => [s.code, s.capability_tags] as const));
-  const of = (type: string | undefined, serviceCode: string | undefined): readonly string[] | undefined => {
-    const t = (type ? liveResourceCapabilityTags(scan.meta.provider, type) : undefined) ?? (serviceCode ? serviceTags.get(serviceCode) : undefined);
+  const of = (type: string | undefined, serviceCode: string | undefined, attributes?: Attributes): readonly string[] | undefined => {
+    const own = type ? liveResourceCapabilities(provider, type, attributes) : undefined;
+    const t = own?.tags ?? (own?.byEngine ? undefined : serviceCode ? serviceTags.get(serviceCode) : undefined);
     return t && t.length > 0 ? t : undefined;
   };
   const byId = new Map(scan.estate.resources.map((r) => [r.id, r] as const));
+  const ofResource = (id: string): readonly string[] | undefined => {
+    const r = byId.get(id);
+    return r ? of(r.type, r.service_code, r.attributes) : undefined;
+  };
   return {
     of,
-    ofResource: (id) => {
-      const r = byId.get(id);
-      return r ? of(r.type, r.service_code) : undefined;
+    ofResource,
+    ofItem: (i) => of(i.type, i.service_code, i.attributes) ?? ofResource(i.resource_id),
+    unmappedLabel: (i) => {
+      const type = i.type ?? 'unknown type';
+      const note = i.type ? liveResourceCapabilities(provider, i.type, i.attributes).note : undefined;
+      return note ? `${type} (${note})` : type;
     },
   };
 }
 
-interface PostureItemRef { resource_id: string; type?: string; service_code?: string }
+interface PostureItemRef { resource_id: string; type?: string; service_code?: string; attributes?: Attributes }
 
 interface Scoped<T> { items: T[]; unmapped: Map<string, number>; all: readonly T[] }
 
@@ -143,9 +162,9 @@ function inScope<T extends PostureItemRef>(all: readonly T[], caps: CapabilityIn
   const items: T[] = [];
   const unmapped = new Map<string, number>();
   for (const i of all) {
-    const t = caps.of(i.type, i.service_code) ?? caps.ofResource(i.resource_id);
+    const t = caps.ofItem(i);
     if (t === undefined) {
-      const type = i.type ?? 'unknown type';
+      const type = caps.unmappedLabel(i);
       unmapped.set(type, (unmapped.get(type) ?? 0) + 1);
     } else if (t.some((x) => want.has(x))) items.push(i);
   }
@@ -161,10 +180,10 @@ function uncovered(scan: LzLiveScan, caps: CapabilityIndex, appliesTo: readonly 
   const want = new Set(appliesTo);
   const ids = new Set(items.map((i) => i.resource_id));
   const types = new Set(items.map((i) => i.type).filter((t): t is string => t !== undefined));
-  const itemCaps = new Set(items.flatMap((i) => [...(caps.of(i.type, i.service_code) ?? caps.ofResource(i.resource_id) ?? [])]));
+  const itemCaps = new Set(items.flatMap((i) => [...(caps.ofItem(i) ?? [])]));
   const out = new Map<string, number>();
   for (const r of scan.estate.resources) {
-    const t = caps.of(r.type, r.service_code);
+    const t = caps.of(r.type, r.service_code, r.attributes);
     if (!t) continue;
     const hit = t.filter((x) => want.has(x));
     if (hit.length === 0) continue;
@@ -398,7 +417,7 @@ export function evalNoPublicExposure(scan: LzLiveScan, allow: readonly string[])
   const b = block!;
   const caps = capabilityIndex(scan);
   const allowed = new Set(allow);
-  const itemCaps = new Map(b.items.map((i) => [i.resource_id, caps.of(i.type, i.service_code)] as const));
+  const itemCaps = new Map(b.items.map((i) => [i.resource_id, caps.of(i.type, i.service_code, i.attributes)] as const));
   const isAllowed = (t: readonly string[] | undefined): boolean => t !== undefined && t.some((x) => allowed.has(x));
   let exposed = 0;
   let ok = 0;
@@ -406,7 +425,7 @@ export function evalNoPublicExposure(scan: LzLiveScan, allow: readonly string[])
   const exposedTypes = new Map<string, number>();
   for (const i of b.items) {
     if (!i.public) continue;
-    const own = caps.of(i.type, i.service_code) ?? caps.ofResource(i.resource_id);
+    const own = caps.ofItem(i);
     if (isAllowed(own)) { ok++; continue; }
     if (i.exposure === 'public_ip') {
       if (i.bound_to === undefined) { ok++; continue; }
@@ -427,7 +446,7 @@ export function evalNoPublicExposure(scan: LzLiveScan, allow: readonly string[])
   const gap = new Map<string, number>();
   if (!allowed.has('object_storage')) {
     for (const r of scan.estate.resources) {
-      if (!caps.of(r.type, r.service_code)?.includes('object_storage')) continue;
+      if (!caps.of(r.type, r.service_code, r.attributes)?.includes('object_storage')) continue;
       if (storageRead.has(r.id) || storageTypes.has(r.type)) continue;
       gap.set(r.type, (gap.get(r.type) ?? 0) + 1);
     }
@@ -671,6 +690,43 @@ export function evalLogRetention(scan: LzLiveScan, minDays: number, unread: LzLi
 // Backup
 // ---------------------------------------------------------------------------
 
+/**
+ * #4661 (Design 132 section 5.2): backup subjects named by class, so a VM is
+ * never counted as a disk. The class follows the item's capability tags of
+ * applies_to: `vm_compute` is a VM, `block_storage` a volume, anything else
+ * another stateful resource.
+ */
+type BackupClass = 'vm' | 'volume' | 'other';
+const BACKUP_CLASS_ORDER: readonly BackupClass[] = ['vm', 'volume', 'other'];
+const BACKUP_CLASS_NOUN: Readonly<Record<BackupClass, [string, string]>> = { vm: ['VM', 'VMs'], volume: ['volume', 'volumes'], other: ['other stateful resource', 'other stateful resources'] };
+
+function backupClass(tags: readonly string[] | undefined, want: ReadonlySet<string>): BackupClass {
+  const hit = (tags ?? []).filter((t) => want.has(t));
+  if (hit.includes('vm_compute')) return 'vm';
+  if (hit.includes('block_storage')) return 'volume';
+  return 'other';
+}
+
+/** "9 of 9 VMs and 11 of 11 volumes"; a single class of other resources keeps the generic noun. */
+function backupCounts(counts: ReadonlyMap<BackupClass, { all: number; hit: number }>): string {
+  const present = BACKUP_CLASS_ORDER.filter((c) => (counts.get(c)?.all ?? 0) > 0);
+  if (present.length === 1 && present[0] === 'other') {
+    const c = counts.get('other')!;
+    return `${c.hit} of ${plural(c.all, 'stateful resource')}`;
+  }
+  return present.map((c) => {
+    const n = counts.get(c)!;
+    const [one, many] = BACKUP_CLASS_NOUN[c];
+    return `${n.hit} of ${plural(n.all, one, many)}`;
+  }).join(' and ');
+}
+
+/** ": 9 VMs, 11 volumes" when VMs or volumes are among the subjects, else empty. */
+function backupBreakdown(counts: ReadonlyMap<BackupClass, { all: number; hit: number }>): string {
+  if (!counts.has('vm') && !counts.has('volume')) return '';
+  return `: ${BACKUP_CLASS_ORDER.filter((c) => counts.has(c)).map((c) => plural(counts.get(c)!.all, ...BACKUP_CLASS_NOUN[c])).join(', ')}`;
+}
+
 export function evalBackupConfigured(scan: LzLiveScan, appliesTo: readonly string[]): PostureOutcome {
   const block = scan.estate.posture?.backup;
   const gapOutcome = blockGap('backup', block?.source, scan.meta.provider, 'not_collected');
@@ -682,10 +738,20 @@ export function evalBackupConfigured(scan: LzLiveScan, appliesTo: readonly strin
   const unprotected = items.filter((i) => !i.protected);
   const types = new Map<string, number>();
   for (const i of unprotected) types.set(i.type ?? 'unknown type', (types.get(i.type ?? 'unknown type') ?? 0) + 1);
+  const want = new Set(appliesTo);
+  const counts = new Map<BackupClass, { all: number; hit: number }>();
+  for (const i of items) {
+    const c = backupClass(caps.ofItem(i), want);
+    const n = counts.get(c) ?? { all: 0, hit: 0 };
+    n.all++;
+    if (!i.protected) n.hit++;
+    counts.set(c, n);
+  }
+  const subjects = backupCounts(counts);
   return decide({
     source: b.source,
     failing: unprotected.length,
-    failDetail: `${unprotected.length} of ${plural(items.length, 'stateful resource')} without a backup: ${describeUncovered(types)}`,
+    failDetail: `${subjects} without a backup: ${describeUncovered(types)}`,
     ok: items.length - unprotected.length,
     undecidedCollect: 0,
     undecidedCollectDetail: '',
@@ -695,7 +761,7 @@ export function evalBackupConfigured(scan: LzLiveScan, appliesTo: readonly strin
     gapObservability: 'not_collected',
     unmapped: scoped.unmapped,
     judged: items.length,
-    passDetail: `every stateful resource read (${items.length}) has a backup`,
+    passDetail: `every stateful resource read (${items.length}${backupBreakdown(counts)}) has a backup`,
     naDetail: `no stateful resource of applies_to (${appliesTo.join(', ')}) in scope`,
     naUnobservable: absenceUnobservable(scan),
     naNotCollected: uninventoried(scan, appliesTo),

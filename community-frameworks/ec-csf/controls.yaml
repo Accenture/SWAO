@@ -50,6 +50,7 @@ controls:
       demonstrated evidence of exercised portability options.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -69,6 +70,7 @@ controls:
       within 90 days.
     severity_default: medium
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to: []
@@ -87,6 +89,7 @@ controls:
       cover data export, API replacement, and DNS/network cut-over.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -105,6 +108,7 @@ controls:
       sovereignty practitioner. Training coverage must be documented annually.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -128,11 +132,14 @@ controls:
       is subject to arbitration outside the EU without CISO approval.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
       - SECNUM_SOV_01
       - GDPR_Art_44
+      - BSI_C3A_SOV-1-01-C1
+      - BSI_C3A_SOV-1-02-C1
     references:
       - "EC CSF v1.2.1 SOV-2"
 
@@ -148,11 +155,13 @@ controls:
       SEAL-4 requires contractual indemnification against such exposures.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
       - SECNUM_SOV_01
       - GDPR_Art_48
+      - BSI_C3A_SOV-2-01-C
     references:
       - "EC CSF v1.2.1 SOV-2"
 
@@ -168,6 +177,7 @@ controls:
       access request concerning their data.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -188,6 +198,7 @@ controls:
       processing scenarios.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -214,10 +225,12 @@ controls:
     severity_default: high
     assessment_type_scope: [lz, aud]
     evidence_basis:
+      - signal_prefix: LZ
       - context_input: solution_arch
     maps_to:
       - SECNUM_SOV_01
       - GDPR_Art_44
+      - BSI_C3A_SOV-3-01-C3
     references:
       - "EC CSF v1.2.1 SOV-3"
 
@@ -240,6 +253,7 @@ controls:
     maps_to:
       - SECNUM_CRY_01
       - SECNUM_CRY_03
+      - BSI_C3A_SOV-3-02-C
     references:
       - "EC CSF v1.2.1 SOV-3"
 
@@ -255,6 +269,7 @@ controls:
       requires automated classification tooling for unstructured data.
     severity_default: medium
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -274,6 +289,7 @@ controls:
       export and import with a verified alternative provider.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -294,6 +310,7 @@ controls:
       for encrypted data) in addition to the certificate.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -319,10 +336,12 @@ controls:
       real-time monitoring of support access geographic origin.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
       - SECNUM_SOV_02
+      - BSI_C3A_SOV-4-02-C1
     references:
       - "EC CSF v1.2.1 SOV-4"
 
@@ -338,6 +357,7 @@ controls:
       of parent company insolvency or sanctions.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -357,6 +377,7 @@ controls:
       response runbook that confirms EU-only escalation paths.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -377,6 +398,7 @@ controls:
       monitoring pipelines.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -402,6 +424,7 @@ controls:
       critical dependencies.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -423,9 +446,11 @@ controls:
     severity_default: medium
     assessment_type_scope: [aud]
     evidence_basis:
+      - signal_prefix: SBOM
       - context_input: compliance_documentation
     maps_to:
       - SECNUM_SCM_03
+      - BSI_C3A_SOV-5-01-C
     references:
       - "EC CSF v1.2.1 SOV-5"
 
@@ -441,6 +466,7 @@ controls:
       risk acceptance rationale and compensating controls.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -460,11 +486,13 @@ controls:
       to customers.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
       - SECNUM_SCM_02
       - GDPR_Art_28
+      - BSI_C3A_SOV-5-03-C
     references:
       - "EC CSF v1.2.1 SOV-5"
 
@@ -485,6 +513,7 @@ controls:
       must provide equivalent functional coverage. Document deviations.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to: []
@@ -504,6 +533,7 @@ controls:
       components assessed as high-lock-in.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -522,6 +552,7 @@ controls:
       critical APIs.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to: []
@@ -541,6 +572,7 @@ controls:
       source or provide verified open source parity.
     severity_default: medium
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to: []
@@ -564,6 +596,7 @@ controls:
       Certification must be maintained current with no lapse.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -583,6 +616,7 @@ controls:
       remediated within 30 days.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -602,6 +636,7 @@ controls:
       mechanism.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -621,6 +656,7 @@ controls:
       components.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -667,6 +703,7 @@ controls:
       annually.
     severity_default: medium
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -686,6 +723,7 @@ controls:
       RECs (Renewable Energy Certificates) from non-EU sources do not qualify.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -705,6 +743,7 @@ controls:
       reduction). SEAL-4 requires net-zero commitment with a dated pathway.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -724,6 +763,7 @@ controls:
       enable customer Scope 3 accounting.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []

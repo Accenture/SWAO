@@ -37,6 +37,7 @@ import {
   FEATURE_GATES,
   normalizeTier,
   _resetLicenseFileWarning,
+  _hwIo,
 } from './license-guard.js';
 
 // --- helpers ---
@@ -88,6 +89,7 @@ function writeLicenceFile(rawKey: string): void {
 
 let tmpDir: string;
 const savedPaths = { ...{ statePath: _paths.statePath, licensePath: _paths.licensePath, legacyLicencePath: _paths.legacyLicencePath } };
+const savedHwSpawn = _hwIo.spawn;
 
 beforeEach(() => {
   tmpDir = mkdtempSync(join(tmpdir(), 'swao-lic-test-'));
@@ -95,6 +97,9 @@ beforeEach(() => {
   _paths.licensePath      = join(tmpDir, 'licence', 'licence.json');
   _paths.legacyLicencePath = join(tmpDir, 'nonexistent-legacy.json');
   writeStateFile(tmpDir);
+  // #4630: no real machine-ID spawn (reg.exe / powershell.exe take seconds on a managed notebook);
+  // the source chain itself is covered by license-guard-hwid.test.ts.
+  _hwIo.spawn = () => ({ pid: 0, output: [], stdout: '', stderr: '', status: 1, signal: null });
   // Ensure SWAO_BINARY_TIER is unset so tests see the licence tier directly.
   delete process.env['SWAO_BINARY_TIER'];
 });
@@ -103,6 +108,7 @@ afterEach(() => {
   _paths.statePath         = savedPaths.statePath;
   _paths.licensePath       = savedPaths.licensePath;
   _paths.legacyLicencePath = savedPaths.legacyLicencePath;
+  _hwIo.spawn = savedHwSpawn;
   rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -468,6 +474,99 @@ describe('LicenseGuard binary tier cap', () => {
     const guard = LicenseGuard.load();
     expect(guard.state.tier).toBe('consultant');
     delete process.env['SWAO_BINARY_TIER'];
+  });
+});
+
+// #4598: the per-run test public key (SWAO_LICENSE_PUBLIC_KEY_HEX_TEST, set by
+// src/__tests__/setup.ts) verifies a key only on unbundled code with
+// NODE_ENV === 'test'. Production mode and bundled builds use the baked-in key,
+// so a key signed with the test seed is refused there.
+describe('licence public key selection (#4598)', () => {
+  const g = globalThis as { __SWAO_RELEASE_BUILD__?: boolean };
+  let savedNodeEnv: string | undefined;
+
+  beforeEach(() => { savedNodeEnv = process.env['NODE_ENV']; });
+  afterEach(() => {
+    if (savedNodeEnv === undefined) delete process.env['NODE_ENV'];
+    else process.env['NODE_ENV'] = savedNodeEnv;
+    delete g.__SWAO_RELEASE_BUILD__;
+  });
+
+  function activateCode(): string | null {
+    try {
+      LicenseGuard.activate(buildLicenseKey(makePayload({ tier: 'enterprise', fp: fp16 })));
+      return null;
+    } catch (err) {
+      expect(err).toBeInstanceOf(LicenseInvalidError);
+      return (err as LicenseInvalidError).code;
+    }
+  }
+
+  it('honours the test public key when NODE_ENV is test on unbundled code', () => {
+    process.env['NODE_ENV'] = 'test';
+    expect(activateCode()).toBeNull();
+  });
+
+  it('ignores the test public key when NODE_ENV is production', () => {
+    process.env['NODE_ENV'] = 'production';
+    expect(activateCode()).toBe('signature_invalid');
+  });
+
+  it('ignores the test public key when NODE_ENV is unset', () => {
+    delete process.env['NODE_ENV'];
+    expect(activateCode()).toBe('signature_invalid');
+  });
+
+  it('ignores the test public key in a bundled build even when NODE_ENV is test', () => {
+    process.env['NODE_ENV'] = 'test';
+    g.__SWAO_RELEASE_BUILD__ = true;
+    expect(activateCode()).toBe('signature_invalid');
+  });
+
+  it('a malformed test key (not 64 hex chars) falls back to the baked-in key', () => {
+    process.env['NODE_ENV'] = 'test';
+    const saved = process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST'];
+    process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST'] = (saved ?? '').slice(0, 63);
+    try {
+      expect(activateCode()).toBe('signature_invalid');
+    } finally {
+      if (saved === undefined) delete process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST'];
+      else process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST'] = saved;
+    }
+  });
+});
+
+// #2652 / #4598: a key fingerprint matches the machine exactly (16 chars) or
+// as a legacy prefix of at least 8 chars; a shorter or missing fp matches none.
+describe('licence key fingerprint binding (#4598)', () => {
+  function activateWithFp(fp: unknown): string | null {
+    try {
+      LicenseGuard.activate(buildLicenseKey(makePayload({ fp })));
+      return null;
+    } catch (err) {
+      expect(err).toBeInstanceOf(LicenseInvalidError);
+      return (err as LicenseInvalidError).code;
+    }
+  }
+
+  it('accepts the exact 16-char fingerprint', () => {
+    expect(activateWithFp(fp16)).toBeNull();
+  });
+
+  it('accepts a legacy 8-char fingerprint prefix', () => {
+    expect(activateWithFp(fp8)).toBeNull();
+  });
+
+  it.each([
+    ['empty', ''],
+    ['1 char', fp16.slice(0, 1)],
+    ['7 chars', fp16.slice(0, 7)],
+  ])('refuses a %s fingerprint prefix', (_label, fp) => {
+    expect(activateWithFp(fp)).toBe('fingerprint_mismatch');
+  });
+
+  it('refuses a key without an fp field', () => {
+    expect(activateWithFp(undefined)).toBe('fingerprint_mismatch');
   });
 });
 

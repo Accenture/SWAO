@@ -25,7 +25,7 @@
 ## Overview
 
 SWAO routes all LLM calls through a single factory function (`createLlmProvider()` in
-`src/providers/llm/factory.ts`). The active provider is selected by the `SWAO_LLM_PROVIDER`
+`@swao/module-llm-providers`, `src/factory.ts`). The active provider is selected by the `SWAO_LLM_PROVIDER`
 environment variable. Swapping providers requires no code changes, only a variable change
 and credential setup.
 
@@ -201,8 +201,8 @@ curl -s http://localhost:11434/api/tags | node -e "process.stdin.resume(); proce
 # 4. Run a single-pass assessment to confirm routing
 swao assess --app sovereign-health --passes synth
 
-# 5. Check providers_used field in the WSP artefact
-cat apps/sovereign-health/artifacts/providers-used.yaml
+# 5. Check the provider recorded in the run manifest of the latest run
+#    (llm.provider, llm.model) in apps/sovereign-health/wsp/runs/<run>/run-manifest.json
 ```
 
 ## Swap procedure: Ollama -> Anthropic
@@ -217,30 +217,19 @@ export SWAO_LLM_PROVIDER=anthropic
 # 3. Run a single-pass assessment
 swao assess --app sovereign-health --passes synth
 
-# 4. Check providers_used field
-cat apps/sovereign-health/artifacts/providers-used.yaml
+# 4. Check the provider recorded in the run manifest
+#    (llm.provider, llm.model) in apps/sovereign-health/wsp/runs/<run>/run-manifest.json
 ```
 
 ---
 
-## WSP providers_used field
+## Provider provenance in the run manifest
 
-Every assessment writes `artifacts/providers-used.yaml` in the app directory.
-This records which LLM provider was active during each pass:
-
-```yaml
-# apps/<app_id>/artifacts/providers-used.yaml
-assessment_id: iter-01-...
-passes:
-  - pass: data_classification
-    provider: anthropic
-    model: claude-opus-4-7
-  - pass: seven_r_synthesis
-    provider: anthropic
-    model: claude-opus-4-7
-```
-
-This field is machine-readable and is used by meshStack outputs (`wsp_url` artefact).
+Every assessment run records the LLM it used in the `llm` block of
+`apps/<app_id>/wsp/runs/<run>/run-manifest.json`: `provider`, `model`, token counts,
+cost and call count, and for a gateway connector the `gateway` block with
+`connector_id`, `connector_sha256`, `connector_origin` (`workspace` or `bundled`),
+`protocol` and `base_url` (`@swao/core`, `src/run-manifest.ts`).
 
 ---
 

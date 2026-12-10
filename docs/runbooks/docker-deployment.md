@@ -64,6 +64,24 @@ If the vault cannot be decrypted (another machine, user or `SWAO_VAULT_ID`, or a
 
 Outside a container, `SWAO_CONFIG_DIR` and `SWAO_VAULT_ID` are optional; without them every file keeps its usual location.
 
+### Activating a licence in a container
+
+A Consultant or Enterprise licence is bound to the machine fingerprint, and in a container the fingerprint lives in the licence state on the `/swao-home` volume. Request, activate and use the licence with the same volume mounted, so every later start sees the same fingerprint and the activated licence. `<swao-image>` stands for the Consultant or Enterprise image you run:
+
+```bash
+# 1. Request: prints the request token with the fingerprint of this volume
+#    (add --tier enterprise for an Enterprise licence; the default is consultant)
+docker run --rm -v swao_home:/swao-home <swao-image> license request
+
+# 2. Activate the key you received (written to /swao-home/licence.json)
+docker run --rm -v swao_home:/swao-home <swao-image> license activate <key>
+
+# 3. Check, then run as usual with the same volume
+docker run --rm -v swao_home:/swao-home <swao-image> license status
+```
+
+Two container starts on the same volume keep one fingerprint and one licence, even when the container host name changes. A start without the volume, or with a new one, is a first run with a new fingerprint, and the licence does not apply there. In Kubernetes, the `pvcName` value below gives every pod the same volume. See [Licence Management](/runbooks/licence-management#_5-licence-file-location) for the file locations outside a container.
+
 ### Kubernetes (Helm)
 
 The example chart in `examples/helm/swao/` runs SWAO as a Job with the same layout. The relevant values:

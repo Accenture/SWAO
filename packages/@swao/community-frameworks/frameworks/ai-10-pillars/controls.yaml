@@ -53,6 +53,7 @@ controls:
       and data injection attacks across user-facing entry points (REST,
       GraphQL, WebSocket).
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ai_input_security
     references:
@@ -105,6 +106,7 @@ controls:
       storage and at serving time. Protect against model theft, weight
       extraction, and adversarial manipulation.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ai_model_security
     references:
@@ -120,6 +122,7 @@ controls:
       integrity. Stop attackers from overriding system rules or extracting
       hidden system instructions.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ai_prompt_security
     references:
@@ -134,6 +137,7 @@ controls:
       Secure data retrieval pipelines, embeddings, and vector databases.
       Prevent unauthorised data access and poisoning of knowledge sources.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ai_retrieval_security
     references: []
@@ -160,6 +164,7 @@ controls:
       compliance. Prevent harmful, biased, or sensitive information from
       reaching users.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ai_output_guardrails
     references: []
@@ -187,6 +192,7 @@ controls:
       usage. Ensure responsible AI deployment aligned with legal and ethical
       standards (EU AI Act, NIST AI RMF).
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ai_governance
     references:

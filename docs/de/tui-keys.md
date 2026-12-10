@@ -41,13 +41,14 @@ Esc überspringt nie einen Schritt. Ein optionaler Schritt hat „Skip this step
 | Mehrfachauswahl in einem Ablauf | `↑↓ select   Space toggle   Enter next   ← back   Esc abort` |
 | Textfeld in einem Ablauf | `Enter next   Shift+Tab back   Esc abort` |
 | Bestätigung | `Enter confirm   ← back   Esc abort` |
+| Review vor einem Bewertungslauf (Application, LZ Catalog) | `Enter start the run   ← back   Esc abort` |
 | Laufender Vorgang | `Esc cancel` |
 | Letzter Schritt oder Abschlussbildschirm | `↑↓ select   Enter finish   Esc abort` |
 | Abbruchfrage | `Enter abort   Esc stay` |
 
 ## Tipps
 
-- Pfeiltasten, Zifferntasten, Space und Enter funktionieren auch bei geöffnetem Hilfekasten; der Kasten folgt dem markierten Eintrag.
+- Pfeiltasten, Zifferntasten, Space und Enter funktionieren auch bei geöffnetem Hilfekasten; der Kasten folgt dem markierten Eintrag. Eine Ausnahme: Im Schritt Review der Anwendungsbewertung wartet Enter, solange der Hilfekasten offen ist, weil der Start des Laufs das LLM aufruft, was der Anbieter berechnet; schließen Sie den Kasten (Ctrl+G oder Esc) und drücken Sie dann Enter.
 - Eine lange Liste scrollt mit ↑ und ↓ und blättert mit PgUp und PgDn. Das Mausrad scrollt das Terminalfenster, nicht die Liste.
 - Eingefügter Text gelangt als ein Stück in das Eingabefeld; im Chat sendet ein eingefügter Zeilenumbruch die Nachricht nicht.
 

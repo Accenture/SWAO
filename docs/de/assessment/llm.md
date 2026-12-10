@@ -190,15 +190,23 @@ Benchmark-Werte und kein „goldenes“ Referenzurteil.
 4. Publizieren Sie das Ergebnis oder erstellen Sie einen Bericht:
 
    ```bash
-   swao publish --llm
+   swao publish --app app-crm-01 --llm
    swao report --type llm --format pdf     # PDF ab Consultant
    ```
+
+### Exit-Codes für Pipelines
+
+| Code | Bedeutung |
+|---|---|
+| 0 | Alle Legs wurden abgeschlossen |
+| 1 | Teilweiser Lauf (mindestens ein Leg nicht abgeschlossen), fehlgeschlagener Lauf (kein Leg abgeschlossen) oder ein Fehler vor dem Lauf (Vorbedingung, Lizenzstufe, Konfiguration) |
+| 130 | Der Lauf wurde abgebrochen |
 
 ---
 
 ## Schritt für Schritt (TUI)
 
-1. Starten Sie `swao`, wählen Sie **3 Run Assessment** und dann
+1. Starten Sie `swao menu`, wählen Sie **3 Run Assessment** und dann
    **[4] LLM Assessment for SWAO**.
 2. **Select Application.** Die Auswahl listet nur Apps mit abgeschlossener
    Anwendungsbewertung.
@@ -269,7 +277,7 @@ Enterprise-Befehl `swao challenge`, ein PDF-Bericht mindestens Consultant.
 
 Eine Publikation der LLM-Bewertung mit dem Vergleich mehrerer Modelle:
 
-[Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24-08-32-09-llm-assessment.html)
+[Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-32-05-llm-assessment.html)
 
 ![Publikation einer LLM-Bewertung für die Demo-Anwendung Sovereign Health mit Legs, Zusammenfassung und Gesamtranking](../../samples/llm-assessment-smoke.png)
 *Ausschnitt aus der Publikation einer LLM-Bewertung für die Demo-Anwendung Sovereign Health: die verglichenen Legs, die Zusammenfassung und das Gesamtranking.*

@@ -36,6 +36,7 @@ const passes: Entry[] = [
 const frameworks: Entry[] = [
   { en: 'Overview', de: 'Übersicht', link: '/frameworks/' },
   { en: 'AI 10 Pillars', de: 'AI 10 Pillars', link: '/frameworks/ai-10-pillars' },
+  { en: 'BSI C3A', de: 'BSI C3A', link: '/frameworks/bsi-c3a' },
   { en: 'BSI C5', de: 'BSI C5', link: '/frameworks/bsi-c5' },
   { en: 'BSI IT-Grundschutz 2023', de: 'BSI IT-Grundschutz 2023', link: '/frameworks/bsi-grundschutz-2023' },
   { en: 'BSI Grundschutz++', de: 'BSI Grundschutz++', link: '/frameworks/bsi-grundschutz-plus-plus' },
@@ -50,6 +51,7 @@ const frameworks: Entry[] = [
   { en: 'ISO/IEC 27001:2022', de: 'ISO/IEC 27001:2022', link: '/frameworks/iso-27001' },
   { en: 'KRITIS-DE', de: 'KRITIS-DE', link: '/frameworks/kritis-de' },
   { en: 'LLM Selection', de: 'LLM-Auswahl', link: '/frameworks/llm-selection' },
+  { en: 'MITRE ATT&CK', de: 'MITRE ATT&CK', link: '/frameworks/mitre-attack' },
   { en: 'NCA CCC (CSP)', de: 'NCA CCC (CSP)', link: '/frameworks/nca-ccc-2-2024-csp' },
   { en: 'NCA CCC (CST)', de: 'NCA CCC (CST)', link: '/frameworks/nca-ccc-2-2024-cst' },
   { en: 'NCA ECC', de: 'NCA ECC', link: '/frameworks/nca-ecc-2-2024' },
@@ -138,6 +140,7 @@ const sidebar: Entry[] = [
           { en: 'Power BI reports', de: 'Power BI Berichte', link: '/samples/#power-bi-reports' },
           { en: 'Terminal interface (TUI)', de: 'Terminal (TUI)', link: '/samples/#terminal-interface-tui' },
           { en: 'MCP connector', de: 'MCP-Konnektor', link: '/samples/#mcp-connector' },
+          { en: 'HTML publications', de: 'HTML-Veröffentlichungen', link: '/samples/#html-publications' },
         ],
       },
       { en: 'SWAO Orbit (simulation)', de: 'SWAO Orbit (Simulation)', link: '/orbit' },

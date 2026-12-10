@@ -45,6 +45,7 @@ controls:
       accessible and easy to understand. Operationalised together with Art 6
       (lawful basis) and Art 12-14 (information to data subjects).
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-5-1-a-lawfulness-fairness-transparency.md" }
     references: ["https://gdpr-info.eu/art-5-gdpr/"]
@@ -73,6 +74,7 @@ controls:
       scientific or historical research, or statistical purposes is not
       considered incompatible (Recital 50).
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-5-1-b-purpose-limitation.md" }
     references: ["https://gdpr-info.eu/art-5-gdpr/"]
@@ -94,6 +96,7 @@ controls:
       (Recital 39). On review, any field collected but unused at the purpose
       level is justified or dropped.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-5-1-c-data-minimisation.md" }
     references: ["https://gdpr-info.eu/art-5-gdpr/"]
@@ -115,6 +118,7 @@ controls:
       are inaccurate are erased or rectified without delay. Operationalised
       together with the data subject's Art 16 right to rectification.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/02-art-5-1-d-accuracy-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-5-gdpr/"]
@@ -137,6 +141,7 @@ controls:
       for archiving / research / statistical purposes subject to Art 89
       safeguards (Recital 39).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-5-1-e-storage-limitation.md" }
     references: ["https://gdpr-info.eu/art-5-gdpr/"]
@@ -186,6 +191,7 @@ controls:
       performance of their tasks). Recital 47 elaborates the legitimate-
       interests balancing test.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-6-lawful-basis.md" }
     references: ["https://gdpr-info.eu/art-6-gdpr/"]
@@ -212,6 +218,7 @@ controls:
       consent that is not necessary for the contract (4). Recitals 32 / 42 /
       43 elaborate.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/02-art-7-consent-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-7-gdpr/"]
@@ -235,6 +242,7 @@ controls:
       lawful only if and to the extent that consent is given or authorised
       by the holder of parental responsibility. Recital 38.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-8-children-consent.md" }
     references: ["https://gdpr-info.eu/art-8-gdpr/"]
@@ -258,6 +266,7 @@ controls:
       health, sex life or sexual orientation, shall be prohibited (1) unless
       one of ten specific exceptions in (2) applies. Recitals 51-56.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-9-special-categories.md" }
     references: ["https://gdpr-info.eu/art-9-gdpr/"]
@@ -281,6 +290,7 @@ controls:
       comprehensive register of criminal convictions shall be kept only
       under the control of official authority.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-10-criminal-data.md" }
     references: ["https://gdpr-info.eu/art-10-gdpr/"]
@@ -305,6 +315,7 @@ controls:
       identify the data subject, Articles 15-20 shall not apply unless the
       data subject provides additional information enabling identification.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/02-art-11-no-identification.md" }
     references: ["https://gdpr-info.eu/art-11-gdpr/"]
@@ -333,6 +344,7 @@ controls:
       without undue delay and in any event within one month of receipt
       (extendable by two further months given complexity).
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-12-transparency.md" }
     references: ["https://gdpr-info.eu/art-12-gdpr/"]
@@ -360,6 +372,7 @@ controls:
       automated decision-making including profiling (Art 22) and
       meaningful information about the logic involved.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-13-notice-direct.md" }
     references: ["https://gdpr-info.eu/art-13-gdpr/"]
@@ -386,6 +399,7 @@ controls:
       disclosure expressly laid down by Union / Member State law;
       professional-secrecy obligations.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-14-notice-indirect.md" }
     references: ["https://gdpr-info.eu/art-14-gdpr/"]
@@ -413,6 +427,7 @@ controls:
       about the logic. A copy of the data shall be provided free of charge
       for the first copy.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/03-art-15-access-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-15-gdpr/"]
@@ -436,6 +451,7 @@ controls:
       personal data completed, including by means of providing a
       supplementary statement.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/03-art-16-rectification-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-16-gdpr/"]
@@ -466,6 +482,7 @@ controls:
       in the area of public health, archiving / research / statistical
       purposes, legal claims.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/03-art-17-erasure-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-17-gdpr/"]
@@ -492,6 +509,7 @@ controls:
       storage) with consent, for legal claims, for protection of rights of
       another person, or for important public interest.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-18-restriction.md" }
     references: ["https://gdpr-info.eu/art-18-gdpr/"]
@@ -515,6 +533,7 @@ controls:
       disproportionate effort. The controller shall inform the data
       subject about those recipients if the data subject requests it.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-19-third-party-propagation.md" }
     references: ["https://gdpr-info.eu/art-19-gdpr/"]
@@ -541,6 +560,7 @@ controls:
       have the right to have the personal data transmitted directly from
       one controller to another.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/03-art-20-portability-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-20-gdpr/"]
@@ -568,6 +588,7 @@ controls:
       the right to object at any time, including profiling -- and after
       objection the data shall not be processed for that purpose.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/03-art-21-objection-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-21-gdpr/"]
@@ -596,6 +617,7 @@ controls:
       controller, to express his or her point of view and to contest the
       decision.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-22-automated-decisions.md" }
     references: ["https://gdpr-info.eu/art-22-gdpr/"]
@@ -622,6 +644,7 @@ controls:
       public interests (national security, defence, public security,
       criminal-offence prevention, etc.).
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/03-art-23-restrictions.md" }
     references: ["https://gdpr-info.eu/art-23-gdpr/"]
@@ -652,6 +675,7 @@ controls:
       or approved certification mechanisms (Art 42) may be used as an
       element to demonstrate compliance.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-24-controller-responsibility.md" }
     references: ["https://gdpr-info.eu/art-24-gdpr/"]
@@ -683,6 +707,7 @@ controls:
       accessible without the individual's intervention to an indefinite
       number of natural persons.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-25-privacy-by-design.md" }
     references: ["https://gdpr-info.eu/art-25-gdpr/"]
@@ -710,6 +735,7 @@ controls:
       the data subject may exercise rights under this Regulation in
       respect of and against each controller.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-26-joint-controllers.md" }
     references: ["https://gdpr-info.eu/art-26-gdpr/"]
@@ -734,6 +760,7 @@ controls:
       freedoms; nor to public authorities. The representative shall be
       established in one of the Member States where the data subjects are.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-27-representative-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-27-gdpr/"]
@@ -764,6 +791,7 @@ controls:
       or returns personal data after the end of services; and makes
       available all information necessary to demonstrate compliance.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-28-processor-agreement.md" }
     references: ["https://gdpr-info.eu/art-28-gdpr/"]
@@ -785,6 +813,7 @@ controls:
       shall not process those data except on instructions from the
       controller, unless required to do so by Union or Member State law.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-29-authority.md" }
     references: ["https://gdpr-info.eu/art-29-gdpr/"]
@@ -818,6 +847,7 @@ controls:
       a risk to rights and freedoms, is not occasional, or includes
       special categories (Art 9) or criminal-conviction data (Art 10).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-30-ropa.md" }
     references: ["https://gdpr-info.eu/art-30-gdpr/"]
@@ -838,6 +868,7 @@ controls:
       representatives, shall cooperate, on request, with the supervisory
       authority in the performance of its tasks.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-31-cooperation.md" }
     references: ["https://gdpr-info.eu/art-31-gdpr/"]
@@ -922,6 +953,7 @@ controls:
       effectiveness of technical and organisational measures for ensuring
       the security of the processing.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-32-d-testing-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-32-gdpr/"]
@@ -950,6 +982,7 @@ controls:
       controller shall document any personal data breaches, comprising
       the facts, its effects and the remedial action taken.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-33-breach-notification-sa-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-33-gdpr/"]
@@ -978,6 +1011,7 @@ controls:
       disproportionate effort (in which case a public communication or
       similar measure is required instead).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-34-breach-communication-ds-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-34-gdpr/"]
@@ -1007,6 +1041,7 @@ controls:
       criminal-conviction data (Art 10); (c) systematic monitoring of a
       publicly accessible area on a large scale.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-35-a-dpia-threshold-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-35-gdpr/"]
@@ -1033,6 +1068,7 @@ controls:
       to ensure the protection of personal data and to demonstrate
       compliance.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-35-b-dpia-content.md" }
     references: ["https://gdpr-info.eu/art-35-gdpr/"]
@@ -1054,6 +1090,7 @@ controls:
       impact assessment, at least when there is a change of the risk
       represented by the processing operations.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-35-c-dpia-review.md" }
     references: ["https://gdpr-info.eu/art-35-gdpr/"]
@@ -1080,6 +1117,7 @@ controls:
       provide written advice to the controller within eight weeks
       (extendable by six weeks given complexity).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-36-prior-consultation-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-36-gdpr/"]
@@ -1108,6 +1146,7 @@ controls:
       designated on the basis of professional qualities, in particular
       expert knowledge of data protection law and practices.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/04-art-37-dpo-designation-questionnaire.yaml" }
     references: ["https://gdpr-info.eu/art-37-gdpr/"]
@@ -1134,6 +1173,7 @@ controls:
       personal data. The DPO is bound by secrecy or confidentiality
       concerning the performance of the tasks.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-38-dpo-position.md" }
     references: ["https://gdpr-info.eu/art-38-gdpr/"]
@@ -1161,6 +1201,7 @@ controls:
       her tasks have due regard to the risk associated with processing
       operations.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-39-dpo-tasks.md" }
     references: ["https://gdpr-info.eu/art-39-gdpr/"]
@@ -1183,6 +1224,7 @@ controls:
       Regulation. Adherence to an approved code may be used to
       demonstrate compliance with Art 24 / 25 / 28 / 32 / 35 obligations.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-40-codes-of-conduct.md" }
     references: ["https://gdpr-info.eu/art-40-gdpr/"]
@@ -1207,6 +1249,7 @@ controls:
       is transparent. Certification shall be issued for a maximum period
       of three years and may be renewed.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/04-art-42-certification.md" }
     references: ["https://gdpr-info.eu/art-42-gdpr/"]
@@ -1236,6 +1279,7 @@ controls:
       the level of protection of natural persons guaranteed by this
       Regulation is not undermined.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/05-art-44-transfer-principle.md" }
     references: ["https://gdpr-info.eu/art-44-gdpr/"]
@@ -1262,6 +1306,7 @@ controls:
       adequacy decision and shall review the decisions at least every
       four years.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/05-art-45-adequacy-decisions.md" }
     references: ["https://gdpr-info.eu/art-45-gdpr/"]
@@ -1292,6 +1337,7 @@ controls:
       (f) an approved certification mechanism (Art 42) together with
       binding and enforceable commitments.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/05-art-46-appropriate-safeguards.md" }
     references: ["https://gdpr-info.eu/art-46-gdpr/"]
@@ -1322,6 +1368,7 @@ controls:
       cooperation with the supervisory authority, reporting of changes,
       and data protection training.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/05-art-47-bcr.md" }
     references: ["https://gdpr-info.eu/art-47-gdpr/"]
@@ -1347,6 +1394,7 @@ controls:
       Member State, without prejudice to other grounds for transfer
       pursuant to this Chapter.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/05-art-48-foreign-orders.md" }
     references: ["https://gdpr-info.eu/art-48-gdpr/"]
@@ -1381,6 +1429,7 @@ controls:
       has assessed all the circumstances and provided suitable
       safeguards.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/05-art-49-derogations.md" }
     references: ["https://gdpr-info.eu/art-49-gdpr/"]

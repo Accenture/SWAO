@@ -19,6 +19,9 @@ export function isEvidenceNote(ref: string): boolean {
   // #4455: a sentence that starts with a path and goes on in prose
   // ('wsp/inputs/ directory listing shows only terraform/lz-*-snapshot.json and README.md').
   if (isPathLedSentence(v)) return true;
+  // #4508: a sentence with a glob names no single file
+  // ('Chunks ingested: binary/binary-analysis.json and 8 research/*.md and *.json files').
+  if (isGlobSentence(v)) return true;
   // A cited file name with blanks ('Architecture Overview v2.docx') stays a reference.
   if (KNOWN_EVIDENCE_EXT_RE.test(v)) return false;
   const firstBreak = v.search(/[\s:=]/);
@@ -60,4 +63,16 @@ function isPathLedSentence(v: string): boolean {
   const prose = words.filter(w => PROSE_WORD_RE.test(w)).length;
   if (prose < 3) return false;
   return head.endsWith('/') || words.some(w => PATH_SEPARATOR_RE.test(w));
+}
+
+/**
+ * #4508: a text of at least three words with a glob token (`*`, `?` in a word
+ * that also has a path separator or a dot) and at least two prose words. A
+ * glob names no single file, so the text is a note, not a reference.
+ */
+function isGlobSentence(v: string): boolean {
+  const words = v.split(/\s+/);
+  if (words.length < 3) return false;
+  if (!words.some(w => /[*?]/.test(w) && /[\/.]/.test(w))) return false;
+  return words.filter(w => PROSE_WORD_RE.test(w)).length >= 2;
 }

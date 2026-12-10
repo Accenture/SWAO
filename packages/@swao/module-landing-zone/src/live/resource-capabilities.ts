@@ -25,7 +25,8 @@ import { AWS_RESOURCE_CAPABILITY_TAGS } from './aws/aws-resource-capabilities.js
 // Only unambiguous types are mapped. A type whose capability depends on a
 // property the type does not carry (an OTC `rds.instances` can be PostgreSQL,
 // MySQL or SQL Server) is left out, so the caller reports it as unmapped and never guesses
-// (ADR-0041). Sources:
+// (ADR-0041); #4663 maps it by its engine property instead (LIVE_RESOURCE_ENGINE_CAPABILITIES
+// below). Sources:
 // - otc: the 17 RMS resource types of the live operator run of 2026-11-05,
 //   plus the types of the RMS provider directory served by the mock pack;
 // - stackit: the five iaas kinds of the driver (STACKIT_IAAS_KINDS), live
@@ -169,4 +170,59 @@ export function liveResourceCapabilityTags(provider: string, resourceType: strin
   const byType = LIVE_RESOURCE_CAPABILITY_MAPS[provider];
   if (byType === undefined || !Object.prototype.hasOwnProperty.call(byType, resourceType)) return undefined;
   return byType[resourceType];
+}
+
+/** A resource type whose capability follows its engine property (#4663). */
+export interface LiveEngineCapabilityRule {
+  /** Attribute keys that carry the engine, first present wins (dotted paths of `attributes`). */
+  readonly keys: readonly string[];
+  /** Capability tags by normalised engine name (lower case, without spaces, dashes or underscores). */
+  readonly engines: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * #4663 (Design 132 section 7.2, Design 120 section 8.2): types left out of
+ * LIVE_RESOURCE_CAPABILITY_MAPS because one type serves several engines,
+ * mapped by the engine property the read returns. OTC RDS v3 "Querying DB
+ * Instances" returns `datastore.type` `MySQL`, `PostgreSQL` or `SQLServer`
+ * (the posture read keeps it in the item attributes, otc-posture.ts
+ * rdsEncryption); the RMS inventory copy is read from
+ * `properties.datastore.type` when RMS returns it (not observed yet: no RDS
+ * instance in the live test tenant, #4679). The tags are the existing
+ * vocabulary (`sql_server` as STACKIT SQL Server Flex and Azure SQL). An
+ * engine outside the table, or no engine in the read, stays unmapped with the
+ * engine named in the note (ADR-0041), and the service tags of the offering
+ * (`rds`: postgresql, mysql, sql_server) are never used for it: they name
+ * every engine the service offers, not the one the instance runs.
+ */
+export const LIVE_RESOURCE_ENGINE_CAPABILITIES: Readonly<Record<string, Readonly<Record<string, LiveEngineCapabilityRule>>>> = {
+  otc: {
+    'rds.instances': { keys: ['datastore.type', 'properties.datastore.type'], engines: { mysql: ['mysql'], postgresql: ['postgresql'], sqlserver: ['sql_server'] } },
+  },
+};
+
+export interface LiveResourceCapabilities {
+  /** Capability tags; undefined when unmapped. */
+  tags: readonly string[] | undefined;
+  /** True for an engine-dependent type: the caller must not fall back to the service's tags. */
+  byEngine: boolean;
+  /** Why an engine-dependent resource is unmapped (for the detail), else undefined. */
+  note?: string;
+}
+
+const ENGINE_LABEL = /^[A-Za-z0-9 ._-]{1,40}$/;
+
+/**
+ * Capability tags of a resource by type and, for the engine-dependent types
+ * (LIVE_RESOURCE_ENGINE_CAPABILITIES), by its engine attribute.
+ */
+export function liveResourceCapabilities(provider: string, resourceType: string, attributes?: Readonly<Record<string, unknown>>): LiveResourceCapabilities {
+  const rules = LIVE_RESOURCE_ENGINE_CAPABILITIES[provider];
+  const rule = rules !== undefined && Object.prototype.hasOwnProperty.call(rules, resourceType) ? rules[resourceType] : undefined;
+  if (rule === undefined) return { tags: liveResourceCapabilityTags(provider, resourceType), byEngine: false };
+  const raw = rule.keys.map((k) => attributes?.[k]).find((v): v is string => typeof v === 'string' && v.trim() !== '');
+  if (raw === undefined) return { tags: undefined, byEngine: true, note: 'no engine in the read' };
+  const key = raw.toLowerCase().replace(/[\s_-]/g, '');
+  const tags = Object.prototype.hasOwnProperty.call(rule.engines, key) ? rule.engines[key] : undefined;
+  return tags ? { tags, byEngine: true } : { tags: undefined, byEngine: true, note: `engine ${ENGINE_LABEL.test(raw) ? raw : 'unknown'} not mapped` };
 }

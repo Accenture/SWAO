@@ -48,6 +48,7 @@ controls:
       legal basis under SGB X §67a (erheben) or §67b (verarbeiten).
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: data_model
@@ -66,6 +67,7 @@ controls:
       not apply to Sozialdaten -- only statutory permissions suffice (SGB X §35).
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_docs
       - context_input: legal_basis_register
@@ -83,6 +85,7 @@ controls:
       are absent.
     severity_default: medium
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: data_model
@@ -101,6 +104,7 @@ controls:
       of retention period.
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_docs
       - context_input: ops_runbooks
@@ -122,6 +126,7 @@ controls:
       stores.
     severity_default: high
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
 
@@ -137,6 +142,7 @@ controls:
       transmission is required.
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: api_inventory
@@ -153,6 +159,7 @@ controls:
       human review on request.
     severity_default: high
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
 
@@ -169,6 +176,7 @@ controls:
     severity_default: high
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: CRYPTO
       - context_input: solution_arch
 
   # ---------------------------------------------------------------
@@ -187,6 +195,7 @@ controls:
       across all processing systems.
     severity_default: medium
     assessment_type_scope: [app, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_docs
 
@@ -201,6 +210,7 @@ controls:
       trail of every rectification must be kept.
     severity_default: medium
     assessment_type_scope: [app]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
 
@@ -216,6 +226,7 @@ controls:
       data breaches (higher severity classification).
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
 
@@ -231,6 +242,7 @@ controls:
     severity_default: high
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
 
   # ---------------------------------------------------------------
@@ -249,6 +261,7 @@ controls:
       with audit rights. BSI C5 Type 2 attestation is strongly recommended.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     cross_references: [GDPR_Art_44, BSI_C5_SOV_01]
@@ -266,6 +279,7 @@ controls:
     severity_default: high
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: IAM
       - context_input: solution_arch
 
   - id: SGBX_DE_TOM_3
@@ -281,6 +295,7 @@ controls:
     severity_default: high
     assessment_type_scope: [app]
     evidence_basis:
+      - signal_prefix: CRYPTO
       - context_input: solution_arch
     signals_hint:
       - "CRYPTO-* (pass-08 crypto posture signals)"

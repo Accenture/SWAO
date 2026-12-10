@@ -50,6 +50,7 @@ controls:
       The policy shall be reviewed at least annually and communicated to all
       personnel and relevant third parties.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -71,6 +72,7 @@ controls:
       Risk assessments shall be reviewed at least annually and following significant
       changes to the service or threat landscape.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -94,6 +96,7 @@ controls:
       enforced between security operations and audit functions.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -114,6 +117,7 @@ controls:
       accredited third party. Internal audits shall be performed at least annually.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -135,6 +139,7 @@ controls:
       A compliance register shall be maintained and reviewed at least annually.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -154,6 +159,7 @@ controls:
       communicated to customers with advance notice.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -172,6 +178,7 @@ controls:
       suppliers shall be assessed for security posture; an approved vendor list shall
       be maintained for EUCS High-assurance infrastructure components.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -193,6 +200,7 @@ controls:
       security controls. Improvement actions shall be tracked and reported to
       management at least quarterly.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -217,6 +225,7 @@ controls:
       assignment commences.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -236,6 +245,7 @@ controls:
       shall be maintained. Personnel with privileged access shall receive additional
       security training covering the specific risks and responsibilities of their role.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -257,6 +267,7 @@ controls:
       re-signed at least every two years.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -276,6 +287,7 @@ controls:
       every three years or following a significant personal circumstance change.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -298,6 +310,7 @@ controls:
       shall be maintained. The inventory shall record asset owner, classification,
       and location. Updates shall occur within 24 hours of any change.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: cmdb_export
       - context_input: solution_arch
@@ -319,6 +332,7 @@ controls:
       confidential. Classification shall determine encryption, access control, and
       handling requirements for each data category.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -339,6 +353,7 @@ controls:
       Decommissioned assets shall be securely erased or destroyed before disposal,
       with documented evidence retained for at least two years.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
       - context_input: cmdb_export
@@ -360,6 +375,7 @@ controls:
       deviation shall require documented risk acceptance from the CISO.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: cmdb_export
     maps_to:
@@ -378,6 +394,7 @@ controls:
       destroyed. A destruction certificate shall be retained for at least five years.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -401,6 +418,7 @@ controls:
       The policy shall be reviewed at least annually and communicated to all
       personnel with system access.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -628,6 +646,7 @@ controls:
       - signal_prefix: CRYPTO
     maps_to:
       - BSI_C5_CRY-03
+      - BSI_C3A_SOV-3-02-C
     references:
       - "EUCS CRY section -- BYOK/HYOK (High level)"
 
@@ -663,6 +682,7 @@ controls:
       per BSI guidance.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -689,6 +709,7 @@ controls:
       with logged entry). Physical access logs shall be retained for at least 90 days.
     severity_default: high
     csp_inherited: true
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -710,6 +731,7 @@ controls:
       alerts shall be tested at least quarterly.
     severity_default: medium
     csp_inherited: true
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -730,6 +752,7 @@ controls:
       verified monthly.
     severity_default: medium
     csp_inherited: true
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -751,6 +774,7 @@ controls:
     severity_default: high
     csp_inherited: true
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -772,6 +796,7 @@ controls:
     severity_default: critical
     csp_inherited: true
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -794,6 +819,7 @@ controls:
       Emergency changes shall require retrospective approval within 24 hours. Change
       records shall be retained for at least one year.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -938,6 +964,7 @@ controls:
       to the EUCS conformity assessment body.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -962,6 +989,7 @@ controls:
       and communication protocols for service outage scenarios. The BCP shall be
       approved by the CISO and reviewed annually.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -983,6 +1011,7 @@ controls:
       DR exercises. Both primary and DR locations shall reside within the EU.
     severity_default: high
     evidence_basis:
+      - signal_prefix: TF
       - context_input: ops_runbooks
     maps_to:
       - ISO_27001_A.5.30
@@ -1003,6 +1032,7 @@ controls:
       be achieved. Test results shall be documented and deficiencies remediated.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -1023,6 +1053,7 @@ controls:
       workloads). Inter-region traffic shall be encrypted and authenticated.
     severity_default: critical
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.5.30
@@ -1043,6 +1074,7 @@ controls:
       cause report within 72 hours of any major outage.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1088,6 +1120,7 @@ controls:
       remediation steps. A final root cause report shall be provided within 30 days.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -1109,6 +1142,7 @@ controls:
       hours; final report within one month). Reporting channels shall be tested annually.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -1156,6 +1190,7 @@ controls:
       certified services. Security review gates shall be mandatory at design,
       pre-release, and post-deployment stages.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -1196,6 +1231,7 @@ controls:
       provide verifiable security attestations (audit reports, certifications).
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1215,6 +1251,7 @@ controls:
       deployment. Security findings of critical or high severity shall block
       deployment until remediated. Testing results shall be retained for audit.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -1236,6 +1273,7 @@ controls:
       incident response. Firmware update procedures shall be authenticated.
     severity_default: high
     csp_inherited: true
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1260,6 +1298,7 @@ controls:
       request). Data exports shall preserve data integrity and completeness.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1280,6 +1319,7 @@ controls:
       confirmation of deletion, including date, scope, and method used.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1300,6 +1340,7 @@ controls:
       or on-premises systems. API deprecation shall be announced with minimum 12
       months notice.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -1317,6 +1358,7 @@ controls:
       Lock-in assessment shall be conducted annually and disclosed to customers.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1340,6 +1382,7 @@ controls:
       service scope. Attestation reports shall be available to customers under NDA.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1360,6 +1403,7 @@ controls:
       results kept confidential. CSP shall provide documentary evidence on request.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1382,6 +1426,7 @@ controls:
       disclosed to all affected customers and competent authorities within 30 days.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -1401,8 +1446,11 @@ controls:
       every three years.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
       - "EUCS AUD section -- authority access (High level)"
       - "EU Cybersecurity Act Art. 58 -- national cybersecurity certification authorities"
+
+    maps_to: [BSI_C3A_SOV-2-02-C1]

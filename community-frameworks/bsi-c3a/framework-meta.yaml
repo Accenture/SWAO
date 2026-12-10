@@ -1,0 +1,77 @@
+# SWAO community framework metadata (design 029 section 2.3, Design 133).
+# BSI C3A Criteria enabling Cloud Computing Autonomy v1.0 (#4683; owner
+# decisions 2026-12-09).
+#
+# Hand-written input of scripts/generate-bsi-c3a-controls.py, which reads this
+# file plus input.csv and writes controls.yaml and service-controls.yaml.
+# No policy-baseline.yaml: a framework with that file is treated as a Client LZ
+# Policy Baseline (all controls rule-decided, one baseline per live run, Design
+# 123 section 8.4). No sovereignty_requirements (owner decision Q6): C3A
+# presupposes C5 (C3A p. 4, section 1.2), but the BSI_C5 certification fact is
+# too sparse in the bundled LZ catalogues for an AND gate (research
+# passes-improvements.md I-15); select BSI_C5 alongside instead.
+
+framework:
+  id: BSI_C3A
+  name: "BSI C3A Criteria enabling Cloud Computing Autonomy (v1.0)"
+  version: "1.0"
+  authority: "Bundesamt für Sicherheit in der Informationstechnik (BSI)"
+  contributor:
+    name: "SWAO Development Team (Accenture)"
+    email: "https://github.com/Accenture/SWAO/discussions"
+    url: "https://github.com/Accenture/SWAO"
+  applicability_hints:
+    - de_sovereign
+    - eu_sovereign
+    - sovereign_cloud
+    - public_sector
+    - cloud
+    - kritis
+    - german_regulated
+  assessment_type_scope: [app, lz, aud, service]
+  signal_prefix: C3A
+  scoring_mode: binary
+  next_review_date: "2027-04-27"
+  description: >-
+    59 controls, one per requirement of the BSI C3A Criteria enabling Cloud
+    Computing Autonomy v1.0 of 27.04.2026: 43 criteria and 16 additional
+    criteria in six groups, SOV-1 Strategic to SOV-6 Technology Sovereignty.
+    Criterion ids, titles and texts are the BSI's English text, verbatim;
+    supplementary information is part of the description of the requirements
+    of its topic. C3A addresses the cloud service provider and presupposes C5;
+    select BSI_C5 alongside. The EU variants and criteria apply by default;
+    framework_context c3a_localisation de adds the German variants and
+    c3a_additional "true" the additional criteria.
+  references:
+    - "https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/CloudComputing/C3A_Cloud_Computing_Autonomy.html"
+    - "https://www.bsi.bund.de/EN/Themen/Unternehmen-und-Organisationen/Informationen-und-Empfehlungen/Empfehlungen-nach-Angriffszielen/Cloud-Computing/C3A/C3A_node.html"
+    - "https://creativecommons.org/licenses/by-nd/4.0/"
+  catalogue_version: "1.0.0"
+  last_reviewed: "2026-12-09"
+  companion_standards:
+    - "BSI C5:2026 Cloud Computing Compliance Criteria Catalogue (C3A prerequisite; SWAO ships BSI_C5 as C5:2020)"
+    - "EU Cloud Sovereignty Framework (structure and objectives adopted by C3A)"
+
+  replaces: []
+
+  cross_mapping_hints:
+    target_frameworks:
+      - BSI_C5
+      - EC_CSF
+      - SECNUMCLOUD
+      - EUCS
+      - DORA
+      - NIS2
+      - GDPR
+
+  redistribution_note: >-
+    C3A - Criteria enabling Cloud Computing Autonomy, v1.0 (27.04.2026),
+    (c) Federal Office for Information Security (BSI) 2026, licensed under
+    CC BY-ND 4.0 (https://creativecommons.org/licenses/by-nd/4.0/); the
+    licence text is in LICENSE-CC-BY-ND-4.0.txt in this folder. Criterion
+    ids, titles and texts are reproduced verbatim and unmodified. SWAO ids,
+    severities, layers, evidence bindings, scopes,
+    applies_when defaults, tags, cross-mappings, remediation text and the
+    service mapping are SWAO additions and not part of the BSI work. A
+    changed version of the BSI text may not be shared. Not endorsed by the
+    BSI.

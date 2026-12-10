@@ -8,32 +8,7 @@ schema_version: "0.1"
 framework: LLM_SELECTION
 mappings:
   - capability: managed_llm
-    controls: [MT-01, MT-02, SB-02, SB-04, DSR-02]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ml_inference
-    controls: [MT-03, PR-02, SB-04, SB-05]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ml_training
-    controls: [SB-01, MT-04]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ml_nlp
-    controls: [CLF-01, CLF-02, PR-02]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ml_speech
-    controls: [CLF-01]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ml_translation
-    controls: [CLF-01, CLF-02]
+    controls: [DSR-02]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

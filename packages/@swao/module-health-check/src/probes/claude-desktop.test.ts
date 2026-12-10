@@ -502,6 +502,50 @@ describe('runVersionCheck() / buildMcpProbe() -- slow binary (#3333)', () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   }, 60_000);
 
+  // #4614: 'cmd' is the win32 relay (the default there); 'direct' is the posix default.
+  const launches = (process.platform === 'win32' ? ['cmd', 'direct'] : ['direct']) as Array<'cmd' | 'direct'>;
+  for (const launch of launches) {
+    it(`#4614 [${launch}]: the async check answers ok, failed, and slow at its timeout without waiting for the child`, async () => {
+      const { runVersionCheckDetailAsync } = await import('./claude-desktop.js');
+      const ok = fakeBinary({ delayMs: 0 });
+      const bad = fakeBinary({ delayMs: 0, exitCode: 3 });
+      const hang = fakeBinary({ delayMs: 30_000 });
+      try {
+        expect(await runVersionCheckDetailAsync(process.execPath, { launch, argsPrefix: [ok.script], timeoutMs: 10_000 })).toEqual({ outcome: 'ok' });
+        expect(await runVersionCheckDetailAsync(process.execPath, { launch, argsPrefix: [bad.script], timeoutMs: 10_000 })).toEqual({ outcome: 'failed', reason: 'exit_code_3' });
+        const t0 = Date.now();
+        expect(await runVersionCheckDetailAsync(process.execPath, { launch, argsPrefix: [hang.script], timeoutMs: 6_000 })).toEqual({ outcome: 'slow' });
+        expect(Date.now() - t0).toBeLessThan(25_000); // two 6 s attempts, never the 30 s of the binary
+        expect(hang.starts()).toBe(2);
+      } finally {
+        for (const f of [ok, bad, hang]) rmSync(f.dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+  }
+
+  it.skipIf(process.platform !== 'win32')('#4614: the cmd relay keeps paths with spaces and shell characters as data', async () => {
+    const { runVersionCheckDetailAsync, cmdRelayLaunch } = await import('./claude-desktop.js');
+    const parent = mkdtempSync(join(tmpdir(), 'swao-test-relay-'));
+    const dir = join(parent, 'a & b (x) %PATH% ^ c');
+    mkdirSync(dir);
+    const script = join(dir, 'fake-swao.cjs');
+    const marker = join(parent, 'ran.txt');
+    writeFileSync(script, `require('fs').writeFileSync(${JSON.stringify(marker)}, process.argv.slice(2).join('|'));\n`);
+    try {
+      const relay = cmdRelayLaunch(process.execPath, [script]);
+      expect(relay.args.join(' ')).not.toContain(dir);
+      expect(relay.env['PKG_EXECPATH']).toBe('');
+      expect(await runVersionCheckDetailAsync(process.execPath, { launch: 'cmd', argsPrefix: [script], timeoutMs: 10_000 })).toEqual({ outcome: 'ok' });
+      expect(readFileSync(marker, 'utf-8')).toBe('--version');
+    } finally { rmSync(parent, { recursive: true, force: true }); }
+  }, 30_000);
+
+  it('#4614: buildMcpProbeAsync finishes the same plan as buildMcpProbe', async () => {
+    const { buildMcpProbe, buildMcpProbeAsync } = await import('./claude-desktop.js');
+    const opts = { configCandidates: [{ path: join(tmpdir(), `no-such-config-${Date.now()}.json`), kind: 'conventional' as const, effective: true }] };
+    expect(await buildMcpProbeAsync(opts)).toEqual(buildMcpProbe(opts));
+  });
+
   it('a binary that exits non-zero is failed, without a retry', async () => {
     const { runVersionCheck } = await import('./claude-desktop.js');
     const f = fakeBinary({ delayMs: 0, exitCode: 3 });

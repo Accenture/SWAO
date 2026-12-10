@@ -38,18 +38,8 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_protection
-    controls: [SGBX_DE_DAT_3, SGBX_DE_ZWK_4, SGBX_DE_DAT_4]
+    controls: [SGBX_DE_ZWK_4]
     relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: systems_management
-    controls: [SGBX_DE_DAT_1]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: itsm
-    controls: [SGBX_DE_DAT_1]
-    relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vpn
@@ -73,22 +63,22 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: object_storage
-    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: block_storage
-    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: file_storage
-    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: hci_storage
-    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -128,12 +118,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_warehouse
-    controls: [SGBX_DE_DAT_3, SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
+    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: big_data
-    controls: [SGBX_DE_DAT_3, SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
+    controls: [SGBX_DE_ZWK_4, SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -158,7 +148,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: search
-    controls: [SGBX_DE_TOM_2, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -208,22 +198,17 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_migration
-    controls: [SGBX_DE_TOM_3, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_TOM_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_integration
-    controls: [SGBX_DE_TOM_3, SGBX_DE_DAT_3]
+    controls: [SGBX_DE_TOM_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: managed_file_transfer
-    controls: [SGBX_DE_TOM_3, SGBX_DE_DAT_3]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ml_inference
-    controls: [SGBX_DE_ZWK_3]
+    controls: [SGBX_DE_TOM_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -233,12 +218,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_analytics
-    controls: [SGBX_DE_DAT_3, SGBX_DE_TOM_2, SGBX_DE_DAT_4]
+    controls: [SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: bi_analytics
-    controls: [SGBX_DE_DAT_3, SGBX_DE_TOM_2, SGBX_DE_DAT_4]
+    controls: [SGBX_DE_TOM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

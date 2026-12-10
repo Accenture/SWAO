@@ -7,7 +7,7 @@ import { LzLivePostureSchema } from '@swao/core';
 import { createReadOnlyFetch } from '../../http.js';
 import type { ScopeCtx } from '../../types.js';
 import { otcDriver, OTC_POSTURE_ROUTES } from '../otc-driver.js';
-import { backupFacts, elbInTransit, evsEncryption, exposureFacts, identityFacts, ingressRules, loggingTrails, rdsEncryption, tlsFloor } from '../otc-posture.js';
+import { backupFacts, elbInTransit, evsEncryption, exposureFacts, identityFacts, ingressRules, kmsKeyCustody, loggingTrails, rdsEncryption, tlsFloor } from '../otc-posture.js';
 import type { RmsResource } from '../otc-posture.js';
 import { ADMIN_ROLE, MOCK_TEMP_AK, MOCK_TEMP_TOKEN, READONLY_ROLE, makeOtcMock } from './otc-mock.js';
 import type { MockOptions } from './otc-mock.js';
@@ -61,6 +61,37 @@ describe('OTC posture mappings (#3865)', () => {
       { resource_id: 'vol-1', type: 'evs.volumes', service_code: 'evs', region: 'eu-de', layer: 'at_rest', encrypted: true, key_id: 'kms-key-1' },
       { resource_id: 'vol-2', type: 'evs.volumes', service_code: 'evs', region: 'eu-nl', layer: 'at_rest', encrypted: false },
     ]);
+  });
+
+  // #4662 (Design 132 section 7.1): custody from the RMS kms.keys of the same read, shapes of the live RMS documents
+  // (name = alias, properties.origin as a number on 2026-12-07, absent on 2026-11-07); neutral ids.
+  const key = (id: string, name: string, properties: Record<string, unknown>): RmsResource => ({ id, provider: 'kms', type: 'keys', region_id: 'eu-de', name, properties: { key_state: '2', ...properties } });
+  const vol = (id: string, cmk: string | undefined, encrypted = true): RmsResource => ({ id, provider: 'evs', type: 'volumes', region_id: 'eu-de', properties: { encrypted, metadata: cmk ? { __system__cmkid: cmk } : {} } });
+  it('EVS key custody: default key provider-managed, tenant key customer-managed, imported key byok, unresolvable unknown (#4662)', () => {
+    const keys = [
+      key('k-default', 'evs/default', { origin: 'kms' }),
+      key('k-tenant', 'mock-tenant-key', { origin: 'kms' }),
+      key('k-tenant-rms', 'mock-tenant-key-2', { origin: 0 }),
+      key('k-imported', 'mock-imported-key', { origin: 'external' }),
+      key('k-no-origin', 'mock-key-3', {}),
+      key('k-odd-origin', 'mock-key-4', { origin: 1 }),
+    ];
+    const vols = [vol('v1', 'k-default'), vol('v2', 'k-tenant'), vol('v3', 'k-tenant-rms'), vol('v4', 'k-imported'), vol('v5', 'k-no-origin'), vol('v6', 'k-odd-origin'), vol('v7', 'k-not-in-rms'), vol('v8', undefined), vol('v9', 'k-tenant', false)];
+    const out = evsEncryption([...vols, ...keys]);
+    expect(out.map((e) => [e.resource_id, e.encrypted, e.key_custody])).toEqual([
+      ['v1', true, 'provider-managed'], ['v2', true, 'customer-managed'], ['v3', true, 'customer-managed'], ['v4', true, 'byok'],
+      ['v5', true, undefined], ['v6', true, undefined], ['v7', true, undefined], ['v8', true, undefined],
+      // an unencrypted volume carries no custody even when its metadata names a key
+      ['v9', false, undefined],
+    ]);
+    expect(out.find((e) => e.resource_id === 'v7')?.key_id).toBe('k-not-in-rms');
+    expect(() => LzLivePostureSchema.parse({ encryption: { source: { calls: ['GET /x'] }, items: out } })).not.toThrow();
+  });
+  it('kmsKeyCustody: the KMS default flag marks a default key; a key alias with more than one segment is not a default alias (#4662)', () => {
+    expect(kmsKeyCustody(key('k', 'mock-key', { default_key_flag: '1', origin: 'kms' }))).toBe('provider-managed');
+    expect(kmsKeyCustody(key('k', 'team/evs/default', { origin: 'external' }))).toBe('byok');
+    expect(kmsKeyCustody(key('k', 'OBS/Default', {}))).toBe('provider-managed');
+    expect(kmsKeyCustody(key('k', 'mock-key', { default_key_flag: '0', origin: 'kms' }))).toBe('customer-managed');
   });
 
   it('RDS encryption: disk_encryption_id present means encrypted with that key', () => {

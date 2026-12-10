@@ -61,7 +61,7 @@ import {
   type FrameworkSovereigntyDecl,
 } from '../fit/orchestrate-lz.js';
 import type { LzLiveCheckDefinition } from './lz-live-eval.js';
-import { LIVE_RESOURCE_TYPES_WITHOUT_TAGS, liveResourceCapabilityTags } from '../live/resource-capabilities.js';
+import { LIVE_RESOURCE_TYPES_WITHOUT_TAGS, liveResourceCapabilities } from '../live/resource-capabilities.js';
 import {
   evalBackupConfigured,
   evalCredentialAge,
@@ -259,7 +259,9 @@ function joinResources(scan: LzLiveScan, hit: (tags: readonly string[]) => boole
   let matched = 0;
   let unmapped = 0;
   for (const r of scan.estate.resources) {
-    const t = liveResourceCapabilityTags(scan.meta.provider, r.type) ?? (r.service_code ? tags.get(r.service_code) : undefined);
+    // #4663: an engine-dependent type (OTC rds.instances) maps by its engine attribute, never by the service's tags.
+    const own = liveResourceCapabilities(scan.meta.provider, r.type, r.attributes);
+    const t = own.tags ?? (own.byEngine ? undefined : r.service_code ? tags.get(r.service_code) : undefined);
     if (!t || t.length === 0) { unmapped++; continue; }
     if (hit(t)) matched++;
   }

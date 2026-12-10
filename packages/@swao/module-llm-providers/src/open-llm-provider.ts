@@ -98,7 +98,9 @@ type ChatCompletion = {
  * match IP-range CIDR notation (not needed for current deployments).
  */
 function resolveEffectiveProxy(targetBaseUrl: string | undefined): string | undefined {
-  const proxyUrl = process.env['HTTPS_PROXY'] ?? process.env['HTTP_PROXY'];
+  // #3369: the lower-case spellings are the usual ones on Linux (curl, wget);
+  // on Windows process.env is case-insensitive, so both forms already match.
+  const proxyUrl = process.env['HTTPS_PROXY'] ?? process.env['https_proxy'] ?? process.env['HTTP_PROXY'] ?? process.env['http_proxy'];
   if (!proxyUrl || !targetBaseUrl) return proxyUrl;
   const noProxy = process.env['NO_PROXY'] ?? process.env['no_proxy'] ?? '';
   if (!noProxy) return proxyUrl;

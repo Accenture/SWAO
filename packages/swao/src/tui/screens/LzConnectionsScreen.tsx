@@ -43,6 +43,7 @@ import {
   registeredLiveLzProviders,
   reusableCredentialSets,
   awsSsoProfilesForScope,
+  parseAwsSsoRefreshSummary,
   readLandingZones,
   storeScopeAwsProfile,
   type AwsSsoProfile,
@@ -62,6 +63,7 @@ import {
   expiredSessionAt,
   awsSessionKeyScopes,
   buildRefreshArgs,
+  sameSignInCompanions,
   isSignInCodeLine,
   isSignInUrlLine,
   readLzAppLinkApps,
@@ -204,6 +206,8 @@ export function LzConnectionsScreen({ onBack, workspace: wsProp, run: runProp, s
   const [error, setError] = useState('');
   // #4459: the AWS SSO refresh: the scope, the profiles to choose from, the live lines (URL and code) and the abort.
   const [refreshTarget, setRefreshTarget] = useState<{ lzId: string; scopeId: string } | null>(null);
+  // #4618: the other expired scopes of the same landing zone and SSO start URL the same sign-in refreshes.
+  const [refreshCompanions, setRefreshCompanions] = useState<string[]>([]);
   const [ssoChoices, setSsoChoices] = useState<AwsSsoProfile[]>([]);
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const refreshAbort = useRef<AbortController | null>(null);
@@ -338,23 +342,41 @@ export function LzConnectionsScreen({ onBack, workspace: wsProp, run: runProp, s
     setPhase('result');
   }
 
-  async function runRefresh(t: { lzId: string; scopeId: string }, profile: string): Promise<void> {
+  async function runRefresh(t: { lzId: string; scopeId: string }, chosen: AwsSsoProfile): Promise<void> {
+    const profile = chosen.name;
+    // #4618: the other expired scopes of this landing zone that the same sign-in serves.
+    const profilesOf = (lzId: string, scopeId: string): AwsSsoProfile[] => (ssoProfilesProp ? ssoProfilesProp(lzId, scopeId) : workspace ? awsSsoProfilesForScope({ workspaceRoot: workspace, lzId, scopeId }) : []);
+    const companions = sameSignInCompanions(t, refreshScopes, chosen, profilesOf);
+    setRefreshCompanions(companions);
     const ctl = new AbortController();
     refreshAbort.current = ctl;
     setLiveLines([]);
     setPhase('refreshing');
     const out: string[] = [];
-    const code = await run(buildRefreshArgs(t.lzId, t.scopeId, profile), (l) => { out.push(l); setLiveLines((prev) => [...prev, l]); }, undefined, ctl.signal);
+    const code = await run(buildRefreshArgs(t.lzId, t.scopeId, profile, companions), (l) => { out.push(l); setLiveLines((prev) => [...prev, l]); }, undefined, ctl.signal);
     refreshAbort.current = null;
     setLines(out); setProbe([]);
+    const all = [t.scopeId, ...companions].join(', ');
     if (ctl.signal.aborted) {
       setResultOk(true); setResultWarn(true);
-      setResultTitle(`Refresh of ${t.lzId} / ${t.scopeId} stopped before the sign-in; nothing was stored.`);
+      // #4618: with companions a scope may already be stored when Esc comes between two vault writes.
+      setResultTitle(companions.length === 0
+        ? `Refresh of ${t.lzId} / ${all} stopped before the sign-in; nothing was stored.`
+        : `Refresh of ${t.lzId} / ${all} stopped; scopes already stored in this sign-in stay in the vault (the connections list shows them).`);
     } else {
-      setResultOk(code === 0); setResultWarn(false);
+      // #4618: name the refreshed scopes and the sign-ins from the summary line of the CLI.
+      const summary = parseAwsSsoRefreshSummary(out, t.lzId);
+      const refreshed = summary ? summary.refreshed : code === 0 ? [t.scopeId, ...companions] : [];
+      const notRefreshed = summary ? summary.notRefreshed : code === 0 ? [] : [t.scopeId, ...companions];
+      const signIns = summary && summary.signIns > 0 ? ` with ${summary.signIns} sign-in${summary.signIns === 1 ? '' : 's'}` : '';
+      setResultOk(code === 0); setResultWarn(code !== 0 && refreshed.length > 0);
       setResultTitle(code === 0
-        ? `AWS SSO session of ${t.lzId} / ${t.scopeId} refreshed with the profile ${profile}; the new keys are in the SWAO credential vault.`
-        : `Refresh of ${t.lzId} / ${t.scopeId} failed (exit ${code}); nothing was stored.`);
+        ? refreshed.length <= 1
+          ? `AWS SSO session of ${t.lzId} / ${t.scopeId} refreshed with the profile ${profile}; the new keys are in the SWAO credential vault.`
+          : `AWS SSO session of ${t.lzId} / ${refreshed.join(', ')} refreshed${signIns} (profile ${profile} for ${t.scopeId}); the new keys are in the SWAO credential vault.`
+        : refreshed.length > 0
+          ? `AWS SSO session of ${t.lzId} / ${refreshed.join(', ')} refreshed${signIns}; not refreshed: ${notRefreshed.join(', ')} (exit ${code}, see the lines below).`
+          : `Refresh of ${t.lzId} / ${notRefreshed.join(', ')} failed (exit ${code}); nothing was stored.`);
       // #4496: a profile chosen in the picker that the scope does not name yet: ask to keep it.
       if (code === 0 && workspace && storedAwsProfile(workspace, t.lzId, t.scopeId) !== profile) {
         setProfileOffer({ lzId: t.lzId, scopeId: t.scopeId, profile });
@@ -546,14 +568,14 @@ export function LzConnectionsScreen({ onBack, workspace: wsProp, run: runProp, s
       setPhase('result');
       return;
     }
-    if (profiles.length === 1) { void runRefresh(t, profiles[0]!.name); return; }
+    if (profiles.length === 1) { void runRefresh(t, profiles[0]!); return; }
     setSsoChoices(profiles);
     setPhase('pick-sso-profile');
   };
   const pickSsoProfile = (i: number): void => {
     const p = ssoChoices[i];
     if (!p || !refreshTarget) return;
-    void runRefresh(refreshTarget, p.name);
+    void runRefresh(refreshTarget, p);
   };
   const pickRemove = (i: number): void => {
     setRemoveScope([undefined, ...draft.existingScopes.map((s) => s.id)][i]);
@@ -831,7 +853,7 @@ export function LzConnectionsScreen({ onBack, workspace: wsProp, run: runProp, s
       )}
       {phase === 'refreshing' && (
         <Box flexDirection="column">
-          <Text {...tone('muted')}>{`Refreshing the AWS SSO session of ${refreshTarget?.lzId ?? ''} / ${refreshTarget?.scopeId ?? ''}; Esc stops waiting.`}</Text>
+          <Text {...tone('muted')}>{`Refreshing the AWS SSO session of ${refreshTarget?.lzId ?? ''} / ${[refreshTarget?.scopeId ?? '', ...refreshCompanions].join(', ')}${refreshCompanions.length > 0 ? ' (one sign-in for the same SSO start URL)' : ''}; Esc stops waiting.`}</Text>
           {/* #4496: the sign-in URL and the code on full-width lines of their own, no indent, no frame: the URL copies as one piece. */}
           {liveLines.map((l, i) => (isSignInUrlLine(l)
             ? <Box key={i} marginTop={1}><Text bold>{l.trim()}</Text></Box>

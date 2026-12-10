@@ -50,6 +50,7 @@ controls:
       clear hierarchy, and minutes showing that the governing body reviews the
       arrangement.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/edm-01-governance-framework.md" }
     references: []
@@ -68,6 +69,7 @@ controls:
       value dashboard, and post-implementation reviews that compare planned
       and achieved results.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/edm-02-benefits-delivery.md" }
     references: []
@@ -86,6 +88,7 @@ controls:
       and evidence that material IT risks are reported against those
       thresholds.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/edm-03-risk-optimisation.md" }
     references: []
@@ -103,6 +106,7 @@ controls:
       strategy, periodic reviews of demand against capacity, and decisions
       that move staff or budget when priorities shift.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/edm-04-resource-optimisation.md" }
     references: []
@@ -121,6 +125,7 @@ controls:
       reporting schedule, audience-specific reports or scorecards, and records
       of how feedback was handled.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/edm-05-stakeholder-transparency.md" }
     references: []
@@ -142,6 +147,7 @@ controls:
       documented process model, and evidence that these are reviewed when the
       organisation changes.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-01-it-management-framework.md" }
     references: []
@@ -159,6 +165,7 @@ controls:
       look for a current IT strategy document linked to business objectives, a
       roadmap with owners and dates, and a record of the last refresh.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-02-strategy.md" }
     references: []
@@ -177,6 +184,7 @@ controls:
       principles, a standards catalogue, and records of architecture reviews
       on recent projects.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-03-enterprise-architecture.md" }
     references: []
@@ -194,6 +202,7 @@ controls:
       experiments, pilot plans with stop or continue criteria, and follow-up
       on what pilots delivered.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/apo-04-innovation-questionnaire.yaml" }
     references: []
@@ -212,6 +221,7 @@ controls:
       decisions, and evidence that underperforming items are reshaped or
       retired.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-05-portfolio.md" }
     references: []
@@ -229,6 +239,7 @@ controls:
       against-plan reporting with variance explanations, and a cost allocation
       or showback model.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-06-budget-costs.md" }
     references: []
@@ -246,6 +257,7 @@ controls:
       Assessors look for a skills inventory for critical roles, workforce
       plans, training records, and succession arrangements for key positions.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/apo-07-human-resources-questionnaire.yaml" }
     references: []
@@ -263,6 +275,7 @@ controls:
       or review meetings, and satisfaction or feedback measures that lead to
       action.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-08-relationships.md" }
     references: []
@@ -280,6 +293,7 @@ controls:
       catalogue, approved service level agreements, regular service level
       reports, and records of review meetings with service consumers.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-09-service-agreements.md" }
     references: []
@@ -298,6 +312,7 @@ controls:
       ratings, contracts with service levels and audit and exit terms,
       performance reviews, and a view of concentration risk.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-10-suppliers.md" }
     references: []
@@ -332,6 +347,7 @@ controls:
       with owners and ratings, a repeatable assessment method, treatment plans
       tracked to closure, and periodic risk reports.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/apo-12-risk.md" }
     references: []
@@ -377,6 +393,7 @@ controls:
       delivery method, status and risk reporting, stage-gate approvals and
       closure reports.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/bai-01-programmes-projects.md" }
     references: []
@@ -395,6 +412,7 @@ controls:
       compliance needs, traceability to design and tests, and a controlled
       route for changing requirements.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/bai-02-requirements-definition.md" }
     references: []
@@ -447,6 +465,7 @@ controls:
       change impact assessments, communication and training plans, and
       adoption or usage measures after go-live.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/bai-05-organisational-change.md" }
     references: []
@@ -464,6 +483,7 @@ controls:
       change record for each production change, approval evidence, rollback
       plans, an emergency change procedure, and post-implementation reviews.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/bai-06-changes.md" }
     references: []
@@ -481,6 +501,7 @@ controls:
       off, go-live readiness criteria, operational handover documentation, and
       a defined early-life support period.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/bai-07-change-acceptance.md" }
     references: []
@@ -498,6 +519,7 @@ controls:
       base or runbook library, owners and review dates for key articles, and
       evidence that critical knowledge is held by more than one person.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/bai-08-knowledge.md" }
     references: []
@@ -571,6 +593,7 @@ controls:
       with response and resolution targets, escalation rules, and service
       level reports on request and incident handling.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/dss-02-service-requests-incidents.md" }
     references: []
@@ -588,6 +611,7 @@ controls:
       analyses, a known-error list, and tracking of permanent fixes through to
       release.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/dss-03-problems.md" }
     references: []
@@ -648,6 +672,7 @@ controls:
       enforced by the system, reconciliation evidence, and independent test
       results.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/dss-06-business-process-controls-questionnaire.yaml" }
     references: []
@@ -686,6 +711,7 @@ controls:
       register, a control testing plan, design and operating effectiveness
       results, and a deficiency log with owners and due dates.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/mea-02-internal-control-questionnaire.yaml" }
     references: []
@@ -703,6 +729,7 @@ controls:
       register mapped to internal controls, periodic compliance assessments,
       reports to an oversight body, and remediation tracking for findings.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/mea-03-external-compliance.md" }
     references: []

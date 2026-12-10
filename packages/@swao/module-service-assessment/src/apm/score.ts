@@ -27,7 +27,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dump, load } from 'js-yaml';
-import { PortfolioSummarySchema, RunContextSchema, readLatestLzLivePortfolio, lzLivePortfolioSummaryEntries, lzLivePortfolioAppFitEntries, type LzLivePortfolio, TIME_QUADRANTS, countSignalsBySeverity, countBlockerSignals, sortSignalsBySeverity, summariseRegimeCompliance, summariseRiskRegister, countLzFitBlockers, listLzCatalogueFitFiles, resolveSevenRVerdict, type PortfolioApp, type PortfolioAssessmentType, type PortfolioSummary, type SevenRSource, type TimeQuadrant } from '@swao/core';
+import { normalizeDashes, PortfolioSummarySchema, RunContextSchema, readLatestLzLivePortfolio, lzLivePortfolioSummaryEntries, lzLivePortfolioAppFitEntries, type LzLivePortfolio, TIME_QUADRANTS, countSignalsBySeverity, countBlockerSignals, sortSignalsBySeverity, summariseRegimeCompliance, summariseRiskRegister, countLzFitBlockers, listLzCatalogueFitFiles, resolveSevenRVerdict, type PortfolioApp, type PortfolioAssessmentType, type PortfolioSummary, type SevenRSource, type TimeQuadrant } from '@swao/core';
 import { readStub } from '../research/stub-file.js';
 import { APM_DOMAINS, loadApmFramework, type ApmDomain, type ApmFramework } from './framework.js';
 import { APM_RULES, RESEARCHED, type ApmEvidence, type ApmSignal } from './rules.js';
@@ -42,6 +42,30 @@ export interface ControlScore { id: string; rule: string | null; score: number |
  *  llm_model) from the run's manifest. `run` is the wsp-relative run path
  *  (`runs/<id>`) used by both assessment types. Best-effort: a missing or
  *  unreadable manifest yields nulls. */
+
+/**
+ * #4548: the per-target estimates of a service app's cost block (Azure, AWS and, since v1.7.1, the
+ * sovereign targets OTC and STACKIT), for the engagement hub's cost comparison per target.
+ */
+export function costByTarget(cost: unknown): { est_cloud_cost_by_target?: {
+  currency: string; azure?: number | null; aws?: number | null; otc?: number | null; stackit?: number | null; no_price_source?: string[];
+} } {
+  if (!cost || typeof cost !== 'object') return {};
+  const c = cost as Record<string, unknown>;
+  if (typeof c['currency'] !== 'string' || typeof c['skipped_reason'] === 'string') return {};
+  const monthly = (k: string): number | null | undefined => {
+    if (!(k in c)) return undefined;
+    const v = c[k];
+    if (v === null) return null;
+    const m = v && typeof v === 'object' ? (v as Record<string, unknown>)['monthly'] : undefined;
+    return typeof m === 'number' && Number.isFinite(m) ? m : null;
+  };
+  const out: { currency: string; azure?: number | null; aws?: number | null; otc?: number | null; stackit?: number | null; no_price_source?: string[] } = { currency: c['currency'] };
+  for (const k of ['azure', 'aws', 'otc', 'stackit'] as const) { const v = monthly(k); if (v !== undefined) out[k] = v; }
+  if (Array.isArray(c['no_price_source'])) out.no_price_source = (c['no_price_source'] as unknown[]).filter((x): x is string => typeof x === 'string');
+  return { est_cloud_cost_by_target: out };
+}
+
 export function readRunProvenance(
   workspacePath: string,
   appId: string,
@@ -186,25 +210,22 @@ export function readAppTags(app: Record<string, unknown>): string[] | undefined 
 }
 
 /**
- * Design 113 section 8: resolve an app's 7R label and its provenance. The analyst
- * override (`disposition.seven_r` in the app `.swao.yml`) wins for either type;
- * otherwise application apps use the synthesis verdict (`synthesis`) and service
- * apps map from TIME (`derived_from_time`). The hub renders the source beside the
- * badge so a derived label is never read as an assessed one.
+ * Design 113 section 8: resolve an app's 7R label and its provenance. Application
+ * apps use the synthesis verdict (`synthesis`) and service apps map from TIME
+ * (`derived_from_time`). The hub renders the source beside the badge so a derived
+ * label is never read as an assessed one.
  * #4287 (D-9): a service synthesis verdict that matches the TIME quadrant
  * (`sevenRMatchesTime`) is kept with source `synthesis`.
+ * #3451 (owner decision 2026-12-01): SWAO sets the 7R; the former analyst override
+ * (`disposition.seven_r` in the app `.swao.yml`) is ignored (`swao assess` warns,
+ * removedDispositionWarnings in @swao/core). `app` stays in the signature for callers.
  */
 export function resolveSevenR(
   type: PortfolioAssessmentType,
   time: TimeQuadrant,
-  app: Record<string, unknown>,
+  _app: Record<string, unknown>,
   synthesisLabel: string | null,
 ): { label: string | null; source: SevenRSource | undefined; synthesis?: string } {
-  const disp = app['disposition'];
-  const override = disp && typeof disp === 'object' ? (disp as Record<string, unknown>)['seven_r'] : undefined;
-  if (typeof override === 'string' && override.trim().length > 0) {
-    return { label: override.trim(), source: 'analyst' };
-  }
   if (type === 'application') {
     return synthesisLabel ? { label: synthesisLabel, source: 'synthesis' } : { label: null, source: undefined };
   }
@@ -492,7 +513,8 @@ export function scoreServiceAppInputs(inputs: ServiceAppInputs, appId: string, a
     controls: score.controls,
     entry: {
       id: appId,
-      name: appName,
+      // #4505: intake names can carry en or em dashes (CLAUDE.md section 5.1); every report reads this field.
+      name: appName === null ? null : normalizeDashes(appName),
       time_quadrant: time.quadrant,
       time_reason: time.reason,
       analyst_time: typeof app['disposition']?.['gartner_time'] === 'string' ? app['disposition']['gartner_time'] : null,
@@ -514,6 +536,7 @@ export function scoreServiceAppInputs(inputs: ServiceAppInputs, appId: string, a
       migration_candidate: typeof app['disposition']?.['migration_candidate'] === 'boolean' ? app['disposition']['migration_candidate'] : null,
       cve_high_count: num(evidence.cve?.['high_count']),
       est_cloud_cost_eur_mo: num(app['hardware']?.['est_cloud_cost_eur_mo']),
+      ...costByTarget(app['cost']),
       assessed: run !== null,
       // #3241: an app without a run is labelled not_assessed whatever its research shows.
       evidence: run === null ? 'not_assessed' : insufficient ? 'insufficient' : 'sufficient',
@@ -708,7 +731,7 @@ export function buildPortfolioSummary(workspacePath: string, opts: BuildPortfoli
       type: 'application',
       entry: {
         id: a.appId,
-        name: a.appName,
+        name: a.appName === null ? null : normalizeDashes(a.appName), // #4505
         time_quadrant: time.quadrant,
         time_reason: insufficient ? `insufficient evidence (${gaps.join(', ').replace(/_/g, ' ')} unknown); ${time.reason}` : time.reason,
         analyst_time: typeof app['disposition']?.['gartner_time'] === 'string' ? app['disposition']['gartner_time'] : null,
@@ -731,12 +754,13 @@ export function buildPortfolioSummary(workspacePath: string, opts: BuildPortfoli
         migration_candidate: typeof app['disposition']?.['migration_candidate'] === 'boolean' ? app['disposition']['migration_candidate'] : null,
         cve_high_count: null,
         est_cloud_cost_eur_mo: num(app['hardware']?.['est_cloud_cost_eur_mo']),
+        // #4548: an application assessment reads source code, not server sizes; it states why it has no estimate.
+        ...(num(app['hardware']?.['est_cloud_cost_eur_mo']) === null ? { cost_not_estimated_reason: 'no_sizing_inputs' as const } : {}),
         assessed,
         evidence: !assessed ? 'not_assessed' : insufficient ? 'insufficient' : 'sufficient',
         evidence_missing: gaps,
         assessment_type: 'application',
-        // Design 113 section 8: application apps carry the synthesis 7R verdict;
-        // the analyst override (disposition.seven_r) wins for either type.
+        // Design 113 section 8: application apps carry the synthesis 7R verdict (#3451: no analyst override).
         ...(() => { const sr = resolveSevenR('application', time.quadrant, app, ae.sevenR); return { seven_r_label: sr.label, seven_r_source: sr.source }; })(),
         // Design 113 section 6.2: application-only readiness scores (0..1) and tags.
         coverage_score: ae.coverageScore,
@@ -886,7 +910,8 @@ export function buildPortfolioSummary(workspacePath: string, opts: BuildPortfoli
     const wavesStart = clock();
     const date = now.toISOString().slice(0, 10).replace(/-/g, '');
     const report = renderWaveReport(plan, apps, now.toISOString().slice(0, 10));
-    writeFileSync(join(workspacePath, 'wsp', 'reports', `migration-waves-${date}.md`), report.md, 'utf-8');
+    // #4505: the report carries intake text; dashes normalised at write time (CLAUDE.md section 5.1).
+    writeFileSync(join(workspacePath, 'wsp', 'reports', `migration-waves-${date}.md`), normalizeDashes(report.md), 'utf-8');
     writeFileSync(join(workspacePath, 'wsp', 'reports', `migration-waves-${date}.csv`), report.csv, 'utf-8');
     stepsMs['wave_reports'] = clock() - wavesStart;
   }

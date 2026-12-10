@@ -784,3 +784,35 @@ describe('buildEvidenceCatalogue normalises refs (#4463, #4465)', () => {
     expect(index['portability_score=0.84']).toBeUndefined();
   });
 });
+
+// #4480: a ref that is a signal or control id of the same run is an in-page cross reference,
+// not an evidence file; the catalogue gets no entry for it.
+describe('#4480 evidence catalogue: run ids are no files', () => {
+  it('skips refs naming a signal or control of the run, keeps file refs', () => {
+    const signals = [
+      { id: 'TF-03', evidence: ['package.json'] },
+      { id: 'DATA-02', evidence: ['TF-03', 'SBOM-01: OSV batch query of 3 dependencies', 'src/db.ts:12'] },
+      { id: 'SBOM-01', evidence: ['package-lock.json'] },
+    ];
+    const plan = { compliance: { regimes: [{ controls: [{ id: 'GDPR_ART32', evidence_ids: ['GDPR_ART32', 'docs/security.md'] }] }] } };
+    const { catalogue, index } = buildEvidenceCatalogue(signals as never, plan, '2026-12-01T00:00:00Z');
+    const refs = Object.values(catalogue).flatMap((e) => e.refs);
+    expect(refs).toEqual(expect.arrayContaining(['package.json', 'src/db.ts:12', 'package-lock.json', 'docs/security.md']));
+    for (const id of ['TF-03', 'SBOM-01: OSV batch query of 3 dependencies', 'GDPR_ART32']) {
+      expect(index[id], id).toBeUndefined();
+      expect(refs).not.toContain(id);
+    }
+  });
+});
+
+describe('#3450 evidence catalogue: risk-only refs', () => {
+  it('gives a ref cited only by a risk register entry a catalogue entry', () => {
+    const signals = [{ id: 'TF-03', evidence: ['package.json'] }];
+    const plan = { risk_register: [{ evidence_ids: ['docs/risk/dpia.md', 'TF-03'] }, { evidence_ids: 'not-a-list' }] };
+    const { catalogue, index } = buildEvidenceCatalogue(signals as never, plan, '2026-12-01T00:00:00Z');
+    const refs = Object.values(catalogue).flatMap((e) => e.refs);
+    expect(refs).toContain('docs/risk/dpia.md');
+    expect(index['docs/risk/dpia.md']).toBeDefined();
+    expect(index['TF-03']).toBeUndefined();
+  });
+});

@@ -422,3 +422,50 @@ describe('CTX evidence notes and key-prefixed URLs (#4455, #4445)', () => {
     }
   });
 });
+
+// #2672 (owner decision 2026-11-30): chunks the prompt budget leaves out are analysed in follow-up
+// batches (lossless) instead of being dropped; a workspace within the budget makes one call.
+describe('#2672 Pass 04 follow-up batches for chunks over the prompt budget', () => {
+  const sig = (id: string, derivation: string) => ({
+    id, source: 'llm', category: 'context', severity: 'low', derivation, evidence: ['docs/a.md'], confidence: 'medium',
+  });
+
+  it('analyses the left-out chunks in follow-up batches, renumbers their signals and keeps the first assessment', async () => {
+    const big = (tag: string) => `${tag} `.repeat(1500); // about 7,500 chars: three chunks of 3,000
+    const ws = makeWorkspace({ 'docs/a.md': big('alpha'), 'docs/b.md': big('beta'), 'docs/c.md': big('gamma') });
+    const prompts: string[] = [];
+    const llm: LlmProvider = {
+      complete: async (prompt: string) => {
+        prompts.push(prompt);
+        const n = prompts.length;
+        return JSON.stringify({ signals: [sig('CTX-01', `batch ${n} finding`)], assessment: { context_inputs_found: 3, contradictions_detected: n }, context_overrides: [] });
+      },
+    };
+    try {
+      const r = await runCtxPass({ ...makeCtx(ws, llm), ctxPromptBudget: 12_000 } as PassContext);
+      expect(prompts.length).toBeGreaterThan(1);
+      expect(prompts.length).toBeLessThanOrEqual(3);
+      expect(prompts[1]).toContain('FOLLOW-UP BATCH 2');
+      expect(prompts[1]).toContain('Do not report that information is missing');
+      expect(prompts[0]).not.toContain('FOLLOW-UP BATCH');
+      const ids = r.signals.map((s) => s.id);
+      expect(new Set(ids).size).toBe(ids.length); // no duplicate CTX ids after the merge
+      expect(r.signals.some((s) => s.derivation.startsWith('batch 2 finding'))).toBe(true);
+      expect(ids).toEqual(['CTX-01', 'CTX-02', 'CTX-03'].slice(0, prompts.length));
+      expect(r.assessment['llm_batches']).toBe(prompts.length);
+      expect(r.assessment['contradictions_detected']).toBe(1); // first batch's assessment block
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+
+  it('a workspace within the budget makes exactly one call with no follow-up wording', async () => {
+    const ws = makeWorkspace({ 'docs/a.md': 'Small architecture note.' });
+    const { llm, captured } = makeLlmCapture();
+    try {
+      const r = await runCtxPass(makeCtx(ws, llm));
+      expect(captured.prompts).toHaveLength(1);
+      expect(captured.prompts[0]).not.toContain('FOLLOW-UP BATCH');
+      expect(r.assessment['llm_batches']).toBe(1);
+      expect(r.assessment['chunks_excluded']).toBe(0);
+    } finally { rmSync(ws, { recursive: true, force: true }); }
+  });
+});

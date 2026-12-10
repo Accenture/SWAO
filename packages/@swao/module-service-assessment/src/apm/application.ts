@@ -128,11 +128,15 @@ export function worseRuntimeEol(a: RuntimeEol | null, b: RuntimeEol | null): Run
  * Pass 05 already dated the release against the runtime catalogue at assessment
  * time, so `supported` maps to active_lts and `eol` to eol; `unknown` or a missing
  * block yields null (no score, reported as an evidence gap).
+ * #3460: `near_eol` (EOL date within 12 months) maps to maintenance_lts (70).
  */
 export function javaRuntimeEol(javaRuntime: unknown): RuntimeEol | null {
   if (!javaRuntime || typeof javaRuntime !== 'object') return null;
   const status = (javaRuntime as Rec)['eol_status'];
-  return status === 'supported' ? 'active_lts' : status === 'eol' ? 'eol' : null;
+  return status === 'supported' ? 'active_lts'
+    : status === 'near_eol' ? 'maintenance_lts'
+    : status === 'eol' ? 'eol'
+    : null;
 }
 
 /** Everything the application rules read, from one application run plus the app `.swao.yml`. */

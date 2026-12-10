@@ -6,7 +6,7 @@ Wählen Sie Option 6 im Hauptmenü (oder führen `swao export` aus), um ein stru
 
 | Format | Inhalt | Anwendungsfall |
 |---|---|---|
-| CSV (Sternschema) | 17 Fakten- und Dimensionstabellen | Power BI Desktop, Tableau, Excel |
+| CSV (Sternschema) | 26 Fakten-, Dimensions- und Verknüpfungstabellen | Power BI Desktop, Tableau, Excel |
 | NDJSON | Zeilengetrennte JSON-Spiegelung der CSV-Tabellen | Datenpipelines, dbt, eigene Werkzeuge |
 | XLSX | Einzelne Arbeitsmappe als Rollup | Schnelle Überprüfung, Stakeholder-Weitergabe |
 
@@ -18,10 +18,12 @@ In Consultant und Enterprise sind zwei `.pbit`-Vorlagen in Ihrem Workspace unter
 
 | Vorlage | Edition | Seiten |
 |---|---|---|
-| `swao-report.pbit` | Consultant und Enterprise | Übersicht, Compliance, Signale, Risiken, Prüfer, Laufstatistiken |
-| `swao-portfolio.pbit` | Consultant und Enterprise (Portfolio-Daten erfordern Enterprise) | Portfolio-Übersicht, Heatmap, Compliance, Risiko & 7R, Wellensequenzierung |
+| `swao-report.pbit` | Consultant und Enterprise | Übersicht, Compliance, Signale, Risiken, Prüfer, Laufstatistiken, Code Health Trend |
+| `swao-portfolio.pbit` | Consultant und Enterprise (Portfolio-Daten erfordern Enterprise) | Portfolio-Übersicht, Heatmap, Compliance, Risiko & 7R, Wellensequenzierung, Code Health Trend |
 
 Öffnen Sie die `.pbit`-Datei in Power BI Desktop, setzen Sie `SWAOExportPath` auf Ihren `star/`-Ordner und klicken Sie **Laden**.
+
+Beide Vorlagen laden jede Tabelle, die der Export schreibt, auch die Tabellen der Landing-Zone-Bewertung (`fact_lz_assessment`, `dim_landing_zone`, `link_lz_gap`) und den Code-Health-Verlauf (`fact_code_health_run`). Sie lesen die Zahlen der CSV-Dateien mit der Kultur en-US, daher lädt ein Power BI Desktop mit deutschen Regionaleinstellungen einen Wert von 0.85 als 0,85 und nicht als 85.
 
 ![Power-BI-Seite Auditor mit Begründungsabdeckung, Bewertungen je Block und der Falsch-Positiv-Prüfung je Signal](../samples/07-powerbi-auditor.png)
 *Die Seite Auditor von `swao-report.pbit` für die Demo-Anwendung Sovereign Health: Jedes Signal trägt seine Begründung und den Bewerter.*
@@ -39,7 +41,7 @@ duplication,configuration_hygiene,files,nloc,hardcoded_urls,hardcoded_ips,
 duplication_pct,settings_hash
 ```
 
-Die mitgelieferten `.pbit`-Vorlagen laden diese Tabelle ab ihrer nächsten Aktualisierung; bis dahin fügen Sie sie in Power BI Desktop als CSV-Abfrage auf `fact_code_health_run.csv` hinzu, verknüpft mit `dim_app` über `app_id`.
+Beide `.pbit`-Vorlagen laden diese Tabelle, verknüpft mit `dim_app` über `app_id`. Ihre Seite **Code Health Trend** zeigt den Gesamtwert und die vier Kennzahlen über `run_date`, mit einem Datenschnitt je App und dem `settings_hash` im Tooltip, sodass ein Sprung durch eine geänderte Einstellung nicht als Codeänderung gelesen wird.
 
 ## Portfolio-Export (Anwendungs- und Service-Apps)
 
@@ -48,7 +50,7 @@ Die mitgelieferten `.pbit`-Vorlagen laden diese Tabelle ab ihrer nächsten Aktua
 - `dim_service_app.assessment_type` ist `application` oder `service`; verbinden Sie die anderen Portfolio-Tabellen über `app_id`, um nach Typ zu filtern.
 - Die Blätter Portfolio Overview, Migration Waves, Migration Candidates und Cost vs Risk enden mit der Spalte `Assessment Type`; Source Data enthält `computed.assessment_type` (und `computed.seven_r_label`, sobald eine Anwendungs-App vorhanden ist).
 
-Ein reiner Service-Workspace erzeugt dieselben Tabellen und Blätter wie bisher, abgesehen von der neuen Spalte. Die `.pbit`-Vorlagen oben lesen den Anwendungsexport (`swao export`) und bleiben unverändert; ein Power-BI-Modell über die Portfolio-Tabellen filtert über `dim_service_app.assessment_type`.
+Ein reiner Service-Workspace erzeugt dieselben Tabellen und Blätter wie bisher, abgesehen von der neuen Spalte. Die `.pbit`-Vorlagen oben lesen den Anwendungsexport (`swao export`); ein Power-BI-Modell über die Portfolio-Tabellen filtert über `dim_service_app.assessment_type`.
 
 ## CLI
 

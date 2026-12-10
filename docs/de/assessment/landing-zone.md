@@ -321,17 +321,28 @@ beschrieben.
 
 ## Schritt für Schritt (TUI)
 
-1. Starten Sie `swao`, wählen Sie **3 Run Assessment** und dann
+1. Starten Sie `swao menu`, wählen Sie **3 Run Assessment** und dann
    **[3] Landing Zone Catalog Assessment**.
 2. Wählen Sie die Anwendung.
 3. Wählen Sie den **Cloud Service Provider**.
-4. Nutzen Sie bei vielen Regionen **Filter regions** und markieren Sie eine oder mehrere
-   **Target Regions**.
-5. Bestätigen Sie. SWAO schreibt die gewählten Ziele nach `assessment.landing_zone.targets`
-   in der `.swao.yml` der App (der Schlüssel, den die CLI liest) und führt die Bewertung
-   aus; der Abschlussbildschirm zeigt das Urteil je Ziel. Sind bereits Ziele konfiguriert
-   (`.swao.yml` der App oder des Workspace), sind sie in der Anbieter- und
-   Regionsauswahl vorausgewählt.
+4. Markieren Sie optional **Sovereignty frameworks** als Prüfkriterium für die Bewertung.
+5. Nutzen Sie bei vielen Regionen **Filter regions** und markieren Sie eine oder mehrere
+   **Target Regions**. Sind bereits Ziele konfiguriert (`.swao.yml` der App oder des
+   Workspace), sind sie in der Anbieter- und Regionsauswahl vorausgewählt. Der Bildschirm
+   schreibt die Ziele nicht in die `.swao.yml`; der Laufdatensatz merkt sie für den nächsten
+   Lauf.
+6. Markieren Sie in einem Workspace ein Ziel als **Primary landing zone** oder behalten Sie den
+   aktuellen Stand. Eine Markierung oder ein Entfernen wird in diesem Schritt gespeichert; der
+   Lauf startet dadurch nicht.
+7. Prüfen Sie den Lauf: Der Schritt **Review** nennt App, Ziele, die primäre Landing Zone, die
+   Frameworks und die LLM-Nutzung. Die LZ-Catalog-Bewertung ist deterministisch und ruft kein
+   LLM auf, daher steht dort "no LLM call". Ist ein LLM-Connector eingerichtet, nennt der Schritt
+   außerdem, dass eine Connector-Prüfung vorher eine kurze Anfrage an Connector und Modell sendet.
+   Enter startet den Lauf (Tastenhinweis `Enter start the run`), die Pfeiltaste nach links führt
+   zurück, um eine Auswahl zu ändern, Esc bricht ab. Während des Laufs bricht Esc ihn ab
+   und führt zurück zum Schritt vor dem Review (in einem Workspace der Schritt der primären
+   Landing Zone), sodass ein zweites Enter nie versehentlich einen neuen Lauf startet. Der
+   Abschlussbildschirm zeigt das Urteil je Ziel.
 
 Der Bildschirm der Anwendungsbewertung bietet dieselbe Auswahl von Anbieter und Region
 als optionalen Schritt **Target Landing Zone** für die integrierte Bewertung.
@@ -499,10 +510,10 @@ Clouds anlegen) beschreibt das Runbook
 Eine Publikation der Landing-Zone-Katalogbewertung für den Demo-Workspace
 Sovereign Health:
 
-[Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-24T11-36-12-sovereign-health-lz.html)
+[Live-Bericht öffnen](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-27-53-sovereign-health-lz.html)
 
-Er zeigt die Fit/Gap-Analyse über europäische souveräne Anbieter und Hyperscaler hinweg,
-mit einem Urteil je Anbieter.
+Sie wurde mit SWAO 1.7.0 erzeugt und zeigt die Fit/Gap-Analyse für vier Regionen
+europäischer souveräner Anbieter und Hyperscaler, mit einem Urteil je Region.
 
 ---
 

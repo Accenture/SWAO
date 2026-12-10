@@ -61,10 +61,10 @@ or runs by default in full sweeps (skip with `--no-crawl`).
 (`gpt-4o-mini` default; `gpt-5-mini` / `gpt-5` configurable), Ollama
 (air-gapped, local models), stub (CI / offline).
 
-**Community Frameworks:** 22 community frameworks ship bundled and free (GDPR,
+**Community Frameworks:** 30 community frameworks ship bundled and free (GDPR,
 ISO 27001, DORA, NIS2, EU AI Act, EUCS, EU CRA, BSI C5, KRITIS-DE, SecNumCloud,
 EC Cloud Sovereignty Framework, SOC 2, OpenSSF Scorecard, PCI-DSS, SAMA CSF,
-NCA CCC, NCA ECC, BSI IT-Grundschutz, HIPAA/NIST, AI 10 Pillars, LLM Selection,
+NCA CCC, NCA ECC, BSI IT-Grundschutz, BSI C3A, MITRE ATT&CK, HIPAA/NIST, AI 10 Pillars, LLM Selection,
 and more). Copy a framework folder from
 [community-frameworks](https://github.com/Accenture/SWAO/tree/main/community-frameworks)
 into the workspace (`wsp/inputs/catalogs/community/<folder>/`), or download
@@ -237,22 +237,29 @@ cross-compiled for `linux/amd64` and `linux/arm64`; pull either via
 
 ## Community Frameworks
 
-SWAO ships 22 bundled community frameworks (Apache-2.0, free to use):
+SWAO ships 30 bundled community frameworks, free to use (Apache-2.0 unless a framework folder names its own
+terms: `MITRE_ATTACK` carries the MITRE ATT&CK terms of use, `BSI_C3A` the BSI text under CC BY-ND 4.0):
 
 | ID | Framework | Sector |
 |---|---|---|
 | `AI_10_PILLARS` | AI 10 Pillars -- Accenture responsible AI framework | AI/ML, cross-sector |
+| `BSI_C3A` | BSI C3A Criteria enabling Cloud Computing Autonomy v1.0 (CC BY-ND 4.0) | Sovereign cloud, Germany |
 | `BSI_C5` | BSI Cloud Computing Compliance Criteria Catalogue 2020 | Cloud, Germany |
+| `BSI_GRUNDSCHUTZ_PP` | BSI Grundschutz++ (Anwenderkatalog, BSI-Standard 300-1) | IT security, Germany |
 | `BSI_IT_GRUNDSCHUTZ_2023` | BSI IT-Grundschutz 2023 | IT security, Germany |
+| `BSI_TR_03107` | BSI-TR-03107 Electronic Identities and Trust Services in E-Government | E-government, Germany |
+| `CLIENT_LZ_POLICY_BASELINE` | Client LZ Policy Baseline (German public agency default) | Landing zones, Germany |
+| `COBIT_5` | COBIT 5 governance and management of enterprise IT | IT governance, global |
 | `DORA` | Digital Operational Resilience Act (EU 2022/2554) | Financial, EU |
 | `EC_CSF` | EC Cloud Sovereignty Framework v1.2.1 | Sovereign cloud, EU |
+| `EUCS` | EU Cloud Security Certification Scheme (ENISA) | Cloud, EU |
 | `EU_AI_ACT` | EU Artificial Intelligence Act (EU 2024/1689) | AI/ML, EU |
 | `EU_CRA` | EU Cyber Resilience Act (EU 2024/2847) | Product security, EU |
-| `EUCS` | EU Cloud Security Certification Scheme (ENISA) | Cloud, EU |
 | `GDPR` | General Data Protection Regulation 2016/679 | Cross-sector, EU |
 | `ISO_27001` | ISO/IEC 27001:2022 Information Security Management | Cross-sector, global |
 | `KRITIS_DE` | KRITIS-DE German Critical Infrastructure IT Security | Critical infrastructure, DE |
 | `LLM_SELECTION` | LLM Selection -- sovereignty benchmarking for AI providers | AI/ML, cross-sector |
+| `MITRE_ATTACK` | MITRE ATT&CK Enterprise Mitigations v20.1 | Threat-informed defence, global |
 | `NCA_CCC_2_2024_CSP` | NCA Cloud Cybersecurity Controls 2.0 (Cloud Service Provider) | Cloud, Saudi Arabia |
 | `NCA_CCC_2_2024_CST` | NCA Cloud Cybersecurity Controls 2.0 (Cloud Service Tenant) | Cloud, Saudi Arabia |
 | `NCA_ECC_2_2024` | NCA Essential Cybersecurity Controls 2.0 | Cybersecurity, Saudi Arabia |
@@ -262,7 +269,9 @@ SWAO ships 22 bundled community frameworks (Apache-2.0, free to use):
 | `PCI_DSS` | PCI DSS 4.0.1 -- Payment Card Industry Data Security Standard | Financial, global |
 | `SAMA_CSF_V1` | SAMA Cyber Security Framework v1.0 | Financial, Saudi Arabia |
 | `SECNUMCLOUD` | SecNumCloud v3.2 -- ANSSI Sovereign Cloud Certification | Sovereign cloud, FR/EU |
+| `SGBX_DE` | SGBX-DE German Social Code data protection (Sozialdatenschutz) | Public sector, Germany |
 | `SOC_2` | SOC 2 Trust Services Criteria (AICPA 2017-revised) | SaaS/cloud, US |
+| `SWAO_APM` | SWAO Application Portfolio Management | Portfolio management, cross-sector |
 
 `swao init` seeds the demo frameworks. Copy any other framework folder from the
 [GitHub repository](https://github.com/Accenture/SWAO/tree/main/community-frameworks) into

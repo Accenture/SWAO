@@ -102,7 +102,11 @@ function readAllActiveConnectors(workspaceRoot?: string | null): ActiveConnector
 /** Map a raw driver error onto an actionable operator hint. Never echoes
  *  credential values; only the credential KEY name may appear. */
 export function classifyPingFailure(rawMessage: string, opts: { credentialKey?: string; model: string; baseUrl?: string }): string {
-  const msg = rawMessage.toLowerCase();
+  // #4572: status codes are matched as whole numbers in the message with every
+  // URL removed. The auth failure message names the completions URL, and a port
+  // such as 14049 made a 401 read as a 404 (model rejected).
+  const msg = rawMessage.split(' ').map((t) => (t.includes('://') ? '<url>' : t)).join(' ').toLowerCase();
+  const status = (code: number): boolean => new RegExp(`(^|[^0-9])${code}([^0-9]|$)`).test(msg);
   const keyHint = opts.credentialKey ? ` (credential key: ${opts.credentialKey})` : '';
 
   // AWS SDK semantic exception names (#2160): checked before generic HTTP patterns
@@ -122,18 +126,18 @@ export function classifyPingFailure(rawMessage: string, opts: { credentialKey?: 
 
   // #2751: 503 classified before the generic timeout check. 503 appears in the
   // LlmConnectivityError message when all retries exhaust on a transient HTTP error.
-  if (msg.includes('503') || msg.includes('service unavailable')) {
+  if (status(503) || msg.includes('service unavailable')) {
     return 'endpoint returned HTTP 503 Service Unavailable; model may be loading, under maintenance, or overloaded; retry in a few minutes or check with the platform team';
   }
-  if (msg.includes('402') || msg.includes('payment required') || msg.includes('insufficient credits')) {
+  if (status(402) || msg.includes('payment required') || msg.includes('insufficient credits')) {
     return `platform reports no credits (HTTP 402); add prepaid credits on the provider account${keyHint}`;
   }
   // Check 404 before auth keywords: an OpenRouter 404 "No endpoints found" response
   // can contain "authentication" in its body, causing misclassification (#1816).
-  if (msg.includes('404') || msg.includes('no endpoints found') || (msg.includes('model') && (msg.includes('not found') || msg.includes('invalid') || msg.includes('unknown')))) {
+  if (status(404) || msg.includes('no endpoints found') || (msg.includes('model') && (msg.includes('not found') || msg.includes('invalid') || msg.includes('unknown')))) {
     return `model '${opts.model}' rejected by the platform; check the model id`;
   }
-  if (msg.includes('401') || msg.includes('403') || msg.includes('unauthorized') || msg.includes('invalid api key') || msg.includes('authentication')) {
+  if (status(401) || status(403) || msg.includes('unauthorized') || msg.includes('invalid api key') || msg.includes('authentication')) {
     // #2897: ADFS/JWT token expiry -- distinct from a wrong key; re-login is the fix.
     const lc = rawMessage.toLowerCase();
     if (/jwt is expired|token is expired|jwt expired/i.test(rawMessage) ||

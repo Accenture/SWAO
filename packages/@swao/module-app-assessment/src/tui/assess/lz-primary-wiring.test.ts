@@ -48,20 +48,21 @@ describe('#4564 LZ Catalog flow: the primary landing zone step', () => {
 
   it('the region picker, the gap confirmation and the manual region entry go to the step, never straight to the run', () => {
     const region = phaseBranch(lzScreen, 'input-lz-region');
-    expect(region).toContain('toPrimaryStep(); // #4564');
-    expect(region).toContain('toPrimaryStep(); // #4564: the manual entry path');
+    expect(region).toContain("toPrimaryStep('input-lz-region'); // #4564");
+    expect(region).toContain("toPrimaryStep('input-lz-region'); // #4564: the manual entry path");
     expect(region).not.toMatch(/beginRun\(\)/);
-    expect(phaseBranch(lzScreen, 'input-lz-gap')).toContain('onConfirm={toPrimaryStep}');
-    // Without a workspace there is no app .swao.yml, so the run starts directly.
-    expect(lzScreen).toMatch(/const toPrimaryStep = \(\): void => \{\s*if \(workspace\) \{ setLzPrimaryError\(null\); setPhase\('input-lz-primary'\); return; \}\s*beginRun\(\);/);
+    expect(phaseBranch(lzScreen, 'input-lz-gap')).toContain("onConfirm={() => toPrimaryStep('input-lz-gap')}");
+    // Without a workspace there is no app .swao.yml, so the Review opens directly (#4623).
+    expect(lzScreen).toContain("if (workspace) { setLzPrimaryError(null); setPhase('input-lz-primary'); return; }" + String.fromCharCode(10) + '    toReview(from);');
   });
 
-  it('the step reuses lz-primary-step.ts and writes before the run starts', () => {
+  it('the step reuses lz-primary-step.ts and writes before the Review opens (#4623: it never starts the run)', () => {
     const step = phaseBranch(lzScreen, 'input-lz-primary');
     expect(lzScreen).toContain("from './lz-primary-step.js'");
     expect(step).toContain('lzPrimaryOptions(appLzCatTargets, state, setupLz.resolved)');
     expect(step).toContain('saveAppLzPrimary(workspace, app, lzPrimaryEdits(v, appLzCatTargets, state, setupLz.resolved))');
-    expect(step.indexOf('saveAppLzPrimary')).toBeLessThan(step.indexOf('beginRun()'));
+    expect(step.indexOf('saveAppLzPrimary')).toBeLessThan(step.indexOf("toReview('input-lz-primary')"));
+    expect(step).not.toContain('beginRun()');
     expect(step).toContain('if (err) { setLzPrimaryError(err); return; }');
     // #4245: no worded key hint in the TUI text (key hints go through KeyHints only).
     expect(step).not.toMatch(/\bEnter\b|\bEsc\b/);

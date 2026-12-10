@@ -180,7 +180,7 @@ policies:
     control: CPB-BCK-01
     state: enabled
     params:
-      applies_to: [block_storage, postgresql, mysql, nosql_database, file_storage]
+      applies_to: [vm_compute, block_storage, postgresql, mysql, nosql_database, file_storage]
     default_source: "BSI_C5_AVL-04 backup (frameworks/bsi-c5/controls.yaml:763); BSI_CON3_A2 backup concept (frameworks/bsi-grundschutz-2023/controls.yaml:378); DORA for financial entities (#4058): DORA_Art_12_1 backup (frameworks/dora/controls.yaml:729, Regulation (EU) 2022/2554 Art. 12(1), 12(2))"
   # ---------------------------------------------------------------- cost
   - id: CPB-COST-01

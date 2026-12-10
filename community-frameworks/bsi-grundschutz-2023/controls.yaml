@@ -59,6 +59,7 @@ controls:
       provided for information security. This is the foundational Basis
       requirement for any IT-Grundschutz implementation.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a1-management-responsibility.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -75,6 +76,7 @@ controls:
       the programme, and the organisational framework. The policy must be
       reviewed at defined intervals and following significant changes.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a3-security-policy.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -91,6 +93,7 @@ controls:
       adequate time and support and must be able to escalate to management
       without obstruction. The appointment must be formally documented.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a4-security-officer.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -108,6 +111,7 @@ controls:
       measures must be tracked in a remediation plan with owners and target
       dates.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a6-security-measures.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -124,6 +128,7 @@ controls:
       of the escalation path for security incidents and of their
       responsibilities during the incident response process.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a8-staff-awareness.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -142,6 +147,7 @@ controls:
       must know their information security obligations. Responsibilities must
       cover normal operations, incidents, and continuity events.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp1-a1-roles-responsibilities.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-1']
@@ -158,6 +164,7 @@ controls:
       least privilege and must be periodically reviewed to detect and remove
       accumulation of rights.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp1-a2-task-assignment.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-1']
@@ -174,6 +181,7 @@ controls:
       responsible staff and must be kept current. A review cycle must be
       defined for each procedure.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp1-a4-procedures.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-1']
@@ -190,6 +198,7 @@ controls:
       provisioned only after identity verification and role assignment are
       complete. The process must be documented and applied consistently.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp2-a1-onboarding.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-2']
@@ -206,6 +215,7 @@ controls:
       apply equally to permanent and temporary staff and must be tested
       periodically.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp2-a2-offboarding.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-2']
@@ -222,6 +232,7 @@ controls:
       granted. Access must be limited to the minimum necessary for the
       contracted task and must be reviewed regularly.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp2-a4-external-staff.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-2']
@@ -238,6 +249,7 @@ controls:
       management, privileged access, authentication strength requirements, and
       the handling of service accounts.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp4-a1-iam-policy.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-4']
@@ -270,6 +282,7 @@ controls:
       obligations, sector-specific regulations, and contractual obligations
       from customer and partner agreements.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp5-a1-legal-requirements.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-5']
@@ -285,6 +298,7 @@ controls:
       tracked and remediated within defined timescales. Results must be
       reported to management at appropriate intervals.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp5-a2-compliance-monitoring.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-5']
@@ -353,6 +367,7 @@ controls:
       the consequences of non-compliance. A data protection officer must be
       appointed where required by law, and their independence must be ensured.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/con2-a1-data-protection-questionnaire.yaml" }
     references: ['https://www.bsi.bund.de/dok/CON-2']
@@ -369,6 +384,7 @@ controls:
       the system or its data classification changes. Results must inform the
       backup concept (CON.3.A2).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con3-a1-backup-requirements.md" }
     references: ['https://www.bsi.bund.de/dok/CON-3']
@@ -385,6 +401,7 @@ controls:
       required to recover to the agreed RPO. Backup of configuration data must
       be included.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con3-a2-backup-concept.md" }
     references: ['https://www.bsi.bund.de/dok/CON-3']
@@ -417,6 +434,7 @@ controls:
       residency. Security requirements must be included as contractual
       criteria and verified before contract signature.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con6-a1-procurement-security.md" }
     references: ['https://www.bsi.bund.de/dok/CON-6']
@@ -433,6 +451,7 @@ controls:
       they introduce security regressions. Deployment logs must be retained
       for a defined minimum period.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con6-a2-secure-deployment.md" }
     references: ['https://www.bsi.bund.de/dok/CON-6']
@@ -450,6 +469,7 @@ controls:
       protection of sensitive data. Requirements must be verified at each
       development gate.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con8-a1-dev-security-requirements.md" }
     references: ['https://www.bsi.bund.de/dok/CON-8']
@@ -466,6 +486,7 @@ controls:
       criteria must be risk-accepted by a named authority and documented
       before release.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con8-a2-acceptance.md" }
     references: ['https://www.bsi.bund.de/dok/CON-8']
@@ -502,6 +523,7 @@ controls:
       implementation review. Emergency change procedures must be defined and
       applied only in genuine emergencies.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops112-a1-change-management.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-2']
@@ -518,6 +540,7 @@ controls:
       changes must be rehearsed in a non-production environment representative
       of production.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops112-a2-change-operations.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-2']
@@ -534,6 +557,7 @@ controls:
       security-relevant components. Test results must be documented and linked
       to the change record.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops112-a3-change-testing.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-2']
@@ -598,6 +622,7 @@ controls:
       requirements from the backup requirements analysis (CON.3.A1) and
       reviewed at defined intervals.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops115-a1-backup-recovery.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-5']
@@ -615,6 +640,7 @@ controls:
       from application data and stored securely. Configuration backup must be
       tested as part of recovery drills.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops115-a3-config-backup.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-5']
@@ -631,6 +657,7 @@ controls:
       recovered data. Failures must be tracked and remediated before the next
       test cycle.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops115-a4-restore-testing.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-5']
@@ -647,6 +674,7 @@ controls:
       and which data residency and sovereignty requirements must be satisfied.
       The strategy must be approved by management.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops22-a1-cloud-strategy.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-2-2']
@@ -663,6 +691,7 @@ controls:
       due diligence requirements, and contractual obligations for each
       service.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops22-a2-cloud-classification.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-2-2']
@@ -679,6 +708,7 @@ controls:
       commitments, subprocessor transparency, audit rights, and incident
       notification obligations.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops22-a3-cloud-provider-requirements.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-2-2']
@@ -695,6 +725,7 @@ controls:
       obligations, audit rights, and exit provisions. The agreement must be
       reviewed before each contract renewal.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops22-a4-cloud-contract.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-2-2']
@@ -782,6 +813,7 @@ controls:
       and to supervisory authorities), and criteria for incident closure. The
       concept must be tested through tabletop exercises.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der21-a1-incident-management.md" }
     references: ['https://www.bsi.bund.de/dok/DER-2-1']
@@ -798,6 +830,7 @@ controls:
       distinct incident class that triggers data protection notification
       obligations under applicable law.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der21-a2-incident-classification.md" }
     references: ['https://www.bsi.bund.de/dok/DER-2-1']
@@ -814,6 +847,7 @@ controls:
       must be conducted for significant incidents and findings fed back into
       the security programme.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der21-a3-incident-docs.md" }
     references: ['https://www.bsi.bund.de/dok/DER-2-1']
@@ -829,6 +863,7 @@ controls:
       IT-Grundschutz modelling. Audit findings must be tracked with assigned
       owners and remediated within defined timeframes.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der31-a1-audit-planning.md" }
     references: ['https://www.bsi.bund.de/dok/DER-3-1']
@@ -845,6 +880,7 @@ controls:
       information security programme. Technical test findings must be fed into
       the remediation workflow.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der31-a2-audit-effectiveness.md" }
     references: ['https://www.bsi.bund.de/dok/DER-3-1']
@@ -861,6 +897,7 @@ controls:
       procedures for major incidents. The plan must be aligned with the RTO
       objectives defined in the backup requirements analysis.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der4-a1-bcp.md" }
     references: ['https://www.bsi.bund.de/dok/DER-4']
@@ -877,6 +914,7 @@ controls:
       must be trained on their continuity roles and the current contact list
       must be maintained.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der4-a2-bcp-testing.md" }
     references: ['https://www.bsi.bund.de/dok/DER-4']
@@ -1010,6 +1048,7 @@ controls:
       secrets management. Default orchestration configurations that are
       insecure must be overridden before workload deployment.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/app44-a1-container-policy.md" }
     references: ['https://www.bsi.bund.de/dok/APP-4-4']
@@ -1045,6 +1084,7 @@ controls:
       and management interfaces must be accessible only from defined
       management networks. Access must be logged.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/sys11-a1-server-access.md" }
     references: ['https://www.bsi.bund.de/dok/SYS-1-1']
@@ -1095,6 +1135,7 @@ controls:
       management. The concept must be reviewed when the platform or base
       images change significantly.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/sys16-a1-container-security.md" }
     references: ['https://www.bsi.bund.de/dok/SYS-1-6']
@@ -1147,6 +1188,7 @@ controls:
       balancers. The architecture must follow the principle of need-to-
       connect. The concept must be kept current as the infrastructure evolves.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/net11-a1-network-architecture.md" }
     references: ['https://www.bsi.bund.de/dok/NET-1-1']
@@ -1180,6 +1222,7 @@ controls:
       periodically.
     severity_default: high
     evidence_basis:
+      - { signal_prefix: LZ }
       - { context_input: "evidence/net11-a3-network-management.md" }
     references: ['https://www.bsi.bund.de/dok/NET-1-1']
     maps_to: [ISO_27001_A.8.20]
@@ -1196,6 +1239,7 @@ controls:
       must be audited for redundant or overly permissive rules at least
       annually.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/net32-a1-firewall-policy.md" }
     references: ['https://www.bsi.bund.de/dok/NET-3-2']
@@ -1253,6 +1297,7 @@ controls:
       review. Role holders must re-confirm acceptance of their responsibilities
       in writing following any significant change.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a2-security-roles-review.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -1270,6 +1315,7 @@ controls:
       from the standard recommendations. The concept must be maintained and
       reviewed when the system changes significantly.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a5-system-security-concepts.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -1287,6 +1333,7 @@ controls:
       approach at key decision points. The ISO's involvement and assessment
       must be documented.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/isms1-a7-security-advice.md" }
     references: ['https://www.bsi.bund.de/dok/ISMS-1']
@@ -1307,6 +1354,7 @@ controls:
       documented. Supervisors must themselves participate in security
       awareness activities.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp1-a3-supervisory-responsibility.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-1']
@@ -1323,6 +1371,7 @@ controls:
       acknowledge receipt and confirm their understanding. Acknowledgements
       must be retained and refreshed at defined intervals.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp1-a5-staff-obligations.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-1']
@@ -1340,6 +1389,7 @@ controls:
       escalated to the information security officer within 24 hours of the
       departure date.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/orp2-a3-equipment-return.md" }
     references: ['https://www.bsi.bund.de/dok/ORP-2']
@@ -1377,6 +1427,7 @@ controls:
       destruction events must be documented, including the data class, method
       used, and the authorising person.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con1-a5-secure-deletion.md" }
     references: ['https://www.bsi.bund.de/dok/CON-1']
@@ -1394,6 +1445,7 @@ controls:
       be protected by additional measures equivalent to the sensitivity of the
       data backed up.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con3-a4-backup-storage.md" }
     references: ['https://www.bsi.bund.de/dok/CON-3']
@@ -1410,6 +1462,7 @@ controls:
       environmental security equivalent to the primary backup storage. The
       rotation schedule and off-site location must be documented and tested.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/con3-a5-backup-rotation.md" }
     references: ['https://www.bsi.bund.de/dok/CON-3']
@@ -1430,6 +1483,7 @@ controls:
       components must include a specific security verification step as part
       of the post-change evaluation.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops112-a4-change-evaluation.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-2']
@@ -1463,6 +1517,7 @@ controls:
       the backup capability is restored. The failure response plan must be
       tested as part of the annual business continuity test.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops115-a2-backup-plans.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-1-1-5']
@@ -1480,6 +1535,7 @@ controls:
       contract termination requirements. The exit plan must be reviewed
       annually and at each contract renewal.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/ops22-a5-cloud-exit.md" }
     references: ['https://www.bsi.bund.de/dok/OPS-2-2']
@@ -1534,6 +1590,7 @@ controls:
       who may be the first to respond to an incident must be trained in
       evidence preservation principles.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der21-a4-forensics.md" }
     references: ['https://www.bsi.bund.de/dok/DER-2-1']
@@ -1550,6 +1607,7 @@ controls:
       independent of the team that performed the remediation. Findings that
       remain open beyond their target date must be escalated to management.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der31-a3-audit-followup.md" }
     references: ['https://www.bsi.bund.de/dok/DER-3-1']
@@ -1567,6 +1625,7 @@ controls:
       simulated disruption conditions. Test results must be documented and
       findings shared with the third party.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/der4-a3-bcp-third-party.md" }
     references: ['https://www.bsi.bund.de/dok/DER-4']
@@ -1693,6 +1752,7 @@ controls:
       continuous availability is required. UPS capacity and failover must be
       tested at defined intervals.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/sys11-a5-physical-environment.md" }
     references: ['https://www.bsi.bund.de/dok/SYS-1-1']
@@ -1747,6 +1807,7 @@ controls:
       tested at defined intervals to verify that they operate correctly
       under realistic disruption conditions.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/net11-a4-network-redundancy.md" }
     references: ['https://www.bsi.bund.de/dok/NET-1-1']
@@ -1798,6 +1859,7 @@ controls:
       exist. Test results must be reviewed and all critical and high-severity
       findings remediated within the defined patch management SLA timeframes.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/net32-a4-firewall-pentest.md" }
     references: ['https://www.bsi.bund.de/dok/NET-3-2']

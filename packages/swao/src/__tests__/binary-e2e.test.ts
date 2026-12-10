@@ -131,12 +131,15 @@ afterAll(() => {
 // pays a one-time cost when it first opens freshly written files (measured 37
 // to 63 s; the same files already opened once: 1 s; the source build on a fresh
 // clone: 6 s). Whichever assess test runs first pays it, so every assess call
-// gets a 180 s ceiling; other commands keep 60 s.
+// gets a 180 s ceiling; other commands keep 60 s. The first start of a freshly
+// built exe pays a similar one-time cost (most likely the scan of the 288 MB file on
+// first open; 60 s was exceeded twice on 2026-12-03), so `--version`, the first
+// command of the file, gets the same ceiling.
 function run(args: string[], cwd: string = WORKSPACE): { stdout: string; stderr: string; status: number } {
   return runBinary(BIN_WIN, args, cwd, {
     ...process.env, HOME: SANDBOX_HOME, USERPROFILE: SANDBOX_HOME, HOMEDRIVE: '', HOMEPATH: '',
     LOCALAPPDATA: SANDBOX_HOME, APPDATA: SANDBOX_HOME,
-  }, args[0] === 'assess' ? 180_000 : 60_000);
+  }, args[0] === 'assess' || args[0] === '--version' ? 180_000 : 60_000);
 }
 
 describe.skipIf(!hasBinary)('binary E2E -- swao-enterprise-win-x64.exe', () => {
@@ -153,7 +156,7 @@ describe.skipIf(!hasBinary)('binary E2E -- swao-enterprise-win-x64.exe', () => {
     const { stdout, status } = run(['--version']);
     expect(status).toBe(0);
     expect(stdout).toMatch(/SWAO.*v\d+\.\d+\.\d+.*(Community|Consultant|Enterprise)/);
-  });
+  }, 190_000);
 
   it('--help shows banner and subcommands', () => {
     const { stdout, status } = run(['--help']);

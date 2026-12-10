@@ -74,6 +74,13 @@ export interface AppBaselineRulesInput {
     sha256: string;
     stale: boolean;
   };
+  /**
+   * #4643 (Design 120 section 8.5): the LZ Live Assessment decides its own
+   * baseline from the tenant estate only. A landing zone run has no app, so
+   * `service_deny` and `service_allow_list` take the estate result of the
+   * live run (a deployed forbidden capability fails) instead of the app needs.
+   */
+  estateOnly?: boolean;
 }
 
 const worst = (a: BaselineControlOutcome, b: BaselineControlOutcome): BaselineControlOutcome => (BASELINE_OUTCOME_RANK[b] > BASELINE_OUTCOME_RANK[a] ? b : a);
@@ -184,7 +191,7 @@ function catalogueDecision(p: Policy, input: AppBaselineRulesInput): BaselineCon
 const ESTATE: Record<LzLiveCheckStatus, BaselineControlOutcome> = { pass: 'SATISFIED', fail: 'GAP', warn: 'PARTIAL', na: 'N_A', unverified: 'UNKNOWN' };
 
 function liveDecision(p: Policy, input: AppBaselineRulesInput): BaselineControlDecision {
-  const needs = needsBased(p, input.needs);
+  const needs = input.estateOnly === true ? null : needsBased(p, input.needs);
   if (needs) return needs;
   const live = input.live;
   if (!live) return decide(p, 'UNKNOWN', 'no live run in this assessment');

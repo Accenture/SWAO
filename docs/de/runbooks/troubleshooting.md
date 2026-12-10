@@ -257,3 +257,121 @@ NODE_OPTIONS="--max-old-space-size=4096" swao assess --app my-app
 ```
 
 Tritt das Problem bei einer bestimmten App weiterhin auf, große Kontextimportdateien (`imports/*.csv`) vor dem Assessment-Lauf auf ihre Größe prüfen und bei Bedarf reduzieren.
+
+---
+
+## Windows: leerer Bildschirm beim ersten Start oder TUI startet nicht
+
+**Symptom:** Ein Doppelklick auf `swao-enterprise-win-x64.exe` im Explorer öffnet ein Fenster, das einige Sekunden
+leer bleibt und sich dann schließt, oder die TUI erscheint, aber die Navigationstasten funktionieren nicht.
+
+**Ursache:** SWAO ist ein Kommandozeilenprogramm. Ohne Befehl gestartet, gibt es seine Hilfe aus und beendet sich;
+ein per Doppelklick geöffnetes Fenster schließt sich deshalb, sobald die Hilfe geschrieben ist. Die interaktive TUI ist
+der Befehl `menu`, und sie braucht ein Terminal mit Unterstützung für VT100-Escape-Sequenzen (Ink/React); Windows
+Terminal und PowerShell bieten das.
+
+**Behebung:** Öffnen Sie Windows Terminal oder PowerShell, wechseln Sie in den Ordner der Binary und starten Sie die
+TUI mit `menu`:
+
+```powershell
+# Interaktive TUI
+cd C:\Tools\swao
+.\swao-enterprise-win-x64.exe menu
+
+# Skriptgesteuerte, nicht interaktive Nutzung (CI, MCP-Konfiguration): der Befehl mit seinen Optionen
+.\swao-enterprise-win-x64.exe mcp --help
+.\swao-enterprise-win-x64.exe assess --app my-app --skip-llm
+```
+
+Wenn Sie `swao` statt des Dateinamens tippen möchten, legen Sie in Ihrem PowerShell-Profil (`notepad $PROFILE`) einen
+Alias an:
+
+```powershell
+Set-Alias swao C:\Tools\swao\swao-enterprise-win-x64.exe
+```
+
+Danach öffnet `swao menu` die TUI und `swao <Befehl>` führt einen Befehl aus. Verwenden Sie den Dateinamen Ihrer
+Edition (`swao-community-win-x64.exe`, `swao-consultant-win-x64.exe` oder `swao-enterprise-win-x64.exe`). Benennen Sie
+die Binary nicht um. Funktionieren die Navigationstasten im alten Konsolenhost (`cmd.exe`) weiterhin nicht, verwenden
+Sie Windows Terminal.
+
+**Hinweis zur Startverzögerung:** Der erste Start nach dem Download (oder nach einem Windows-Update) kann 5 bis 20
+Sekunden lang ein leeres Terminal zeigen. Das ist normal: Die pkg-Laufzeit entpackt den V8-Snapshot. Spätere Starts
+sind schneller.
+
+---
+
+## Support-Bundle
+
+Wenn Sie ein Problem mit den Hinweisen oben nicht lösen können, erzeugen Sie ein Support-Bundle und senden Sie es an
+das SWAO-Team. Das Bundle sammelt mit einem Befehl alle Diagnosedaten, die das Team zum Nachstellen und Untersuchen
+des Problems braucht.
+
+### Was das Bundle enthält
+
+| Inhalt | Beschreibung |
+|---|---|
+| `manifest.json` | Bundle-Version, Schwärzungsstufe, Attestierung und Zahl der Schwärzungen (nie die Werte) |
+| `execution-trace.ndjson` | Geschwärzte Ereignisspur der letzten Läufe |
+| `environment.json` | Version der Binary, Edition, Plattform, Node.js-Version und Betriebssystem |
+| `workspace-config.json`, `workspace-structure.json` | Workspace-Konfiguration mit geschwärzten geheimnisähnlichen Werten und die Form der Workspace-Ordner |
+| `run-manifests.json`, `pass-inventory.json` | Run-Manifeste und Passes der letzten Läufe |
+| `health-check.json` | Ergebnis der Health-Check-Prüfungen |
+| `licence-state.json` | Lizenzstufe und Ablaufdatum (der Schlüsselwert ist maskiert) |
+| `frameworks-used.json`, `lz-catalogue-meta.json`, `connector-meta.json` | Verwendete Frameworks, Landing-Zone-Kataloge und LLM-Connectoren (nur Metadaten) |
+| `llm-legs-summary.json`, `challenge-agents.json`, `agent-runs-index.json` | Legs der LLM-Bewertung und Challenge-Agenten (Zusammenfassungen) |
+| `chat-transcripts.ndjson`, `chat-session-stats.json` | Chat-Beiträge nur mit ihrer Länge, ohne Prompt- oder Antworttext |
+| `error-context.json` | Nur wenn ein Lauf Fehler aufgezeichnet hat |
+
+Das Bundle enthält **keine** API-Schlüssel, keine Inhalte des Credential Vault, keine Details der Bewertungsbefunde,
+keinen Quellcode der Anwendung und keine Daten aus `portfolio/apps/`.
+
+Seit Bundle v2.4 (#3437) werden interne Hostnamen, URLs, absolute Pfade und Dateinamen in Log-Meldungen und
+Werkzeugausgaben durch Platzhalter je Bundle ersetzt, Chat-Beiträge tragen nur ihre Länge (keinen Prompt- oder
+Antworttext), und Schlüsselsuffixe entfallen. `manifest.json` hält die Attestierung und die Zahl der Schwärzungen fest
+(nie die Werte).
+
+Seit Bundle v2.5 (#3517) enthält das Bundle keine IDs oder Namen von Kundenanwendungen und keine Kundendateinamen.
+App-IDs und App-Namen werden in jeder Datei und jedem Dateinamen des Bundles durch Pseudonyme je Bundle ersetzt (zum
+Beispiel `<app-1a2b3c>`); die Namen von Eingabedokumenten, Intake-Arbeitsmappen und Quelldateien werden zu
+`<file-...>`-Platzhaltern, die nur die Endung behalten; `workspace-structure.json` behält Form, Größen und Endungen der
+Kundenordner, nicht ihre Namen. Blatt- und Spaltennamen einer Service-Intake-Arbeitsmappe entfallen:
+`workspace-config.json` behält nur `sheet_count` und `column_counts`, und Blatt- oder Spaltennamen in anderen Dateien
+werden zu `<sheet-...>` / `<column-...>`-Platzhaltern. Jeder Wert durchläuft eine abschließende Prüfung auf
+E-Mail-Adressen, IP-Adressen und Zugangsdaten, und jeder geheime Wert, den SWAO in den Workspace-Eingaben, Läufen oder
+im Chat-Verlauf findet, wird maskiert; wäre ein solcher Wert noch vorhanden, schreibt SWAO das Bundle nicht. Die
+Zuordnung der Pseudonyme zu den echten Namen wird im Workspace unter
+`wsp/support-diag/local/<timestamp>.pseudonyms.json` abgelegt, nie im Bundle: Bewahren Sie sie auf, senden Sie sie
+nicht mit. Mit ihr beantworten Sie Rückfragen des SWAO-Teams zu einer pseudonymisierten App. `manifest.json` nennt
+`bundle_version: 2.5` und `redaction_level`.
+
+Bundles aus Versionen vor SWAO 1.5 (Bundle v2.3 und älter) enthalten den vollständigen Text von Chat-Antworten, der
+Kundendaten wiederholen kann. Löschen Sie solche Bundles und erzeugen Sie ein neues mit der aktuellen Version.
+
+### Bundle erzeugen
+
+```bash
+swao support-bundle
+```
+
+Das erzeugt ein Archiv mit Zeitstempel im Workspace-Ordner `wsp/support-diag/`, zum Beispiel:
+
+```
+wsp/support-diag/2026-09-22T14-30-00-123Z.tar.gz
+```
+
+Ein anderes Ausgabeverzeichnis geben Sie so an:
+
+```bash
+swao support-bundle --out /tmp/support
+```
+
+### Bundle senden
+
+Senden Sie das Archiv per E-Mail an [swao-tool@accenture.com](mailto:swao-tool@accenture.com?subject=SWAO%20Support%20Bundle) mit einer kurzen Beschreibung:
+
+- Der fehlgeschlagene Befehl und die genaue Fehlermeldung
+- Die Plattform (Windows / macOS / Linux) und ob Sie die Binary oder den Quellcode-Modus verwenden
+- Ob das Problem reproduzierbar ist oder nur gelegentlich auftritt
+
+Das SWAO-Team antwortet in der Regel innerhalb von zwei Arbeitstagen.

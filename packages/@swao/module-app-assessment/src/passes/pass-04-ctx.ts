@@ -237,12 +237,16 @@ function buildCtxPrompt(
   importsDir: string,
   chunks: Chunk[],
   filesExcluded: string[],
-  opts?: { budgetOverride?: number; userCategories?: Record<string, number> },
+  opts?: { budgetOverride?: number; userCategories?: Record<string, number>; batch?: { index: number; previousChunks: number } },
 ): {
   prompt: string;
   chunksIncluded: number;
   chunksExcluded: number;
   budgetExcludedFiles: Set<string>;
+  /** #2672: the chunks left out by the budget, for a follow-up batch. */
+  excludedChunks: Chunk[];
+  /** #2672: the chunks this prompt carries. */
+  includedChunks: Chunk[];
 } {
   const effectiveBudget = opts?.budgetOverride != null
     ? Math.min(opts.budgetOverride, 110_000)
@@ -257,6 +261,8 @@ function buildCtxPrompt(
     // #3429: role guidance only when infrastructure inputs are present, so the
     // prompt (and its cassette hash) is unchanged for document-only workspaces.
     ...(chunks.some((c) => c.infraRole !== undefined) ? INFRA_ROLE_PROMPT_LINES : []),
+    // #2672: a follow-up batch sees only the chunks the earlier batches could not carry.
+    ...(opts?.batch ? followUpBatchLines(opts.batch.index, opts.batch.previousChunks) : []),
     '',
     SIGNAL_SCHEMA_HINT,
     '',
@@ -268,6 +274,8 @@ function buildCtxPrompt(
       chunksIncluded: 0,
       chunksExcluded: 0,
       budgetExcludedFiles: new Set(),
+      excludedChunks: [],
+      includedChunks: [],
     };
   }
 
@@ -286,7 +294,7 @@ function buildCtxPrompt(
     parts.push('');
   }
 
-  if (excluded.length > 0) {
+  if (excluded.length > 0 && !opts?.batch) {
     const excludedByFile = new Map<string, number>();
     for (const c of excluded) {
       excludedByFile.set(c.relativePath, (excludedByFile.get(c.relativePath) ?? 0) + 1);
@@ -297,11 +305,11 @@ function buildCtxPrompt(
     const first = excluded[0];
     const firstWeight = PASS_WEIGHTS['04']?.[first.category] ?? 1.0;
     console.warn(
-      `[warn] CTX: ${excluded.length} chunk(s) from ${excludedByFile.size} file(s) excluded, prompt budget exhausted` +
+      `[warn] CTX: ${excluded.length} chunk(s) from ${excludedByFile.size} file(s) left out of the first prompt (budget)` +
       ` (${effectiveBudget} chars max).` +
       ` First excluded: ${first.relativePath}, category=${first.category}, weight=${firstWeight} for pass 04.` +
       ` Excluded: ${excludedSummary}.` +
-      ` Set SWAO_CTX_PROMPT_MAX_CHARS=<chars> (max 110000) or context.allocations.ctx in .swao.yml to increase the cap.`,
+      ` Up to ${CTX_MAX_BATCHES - 1} follow-up batch(es) analyse them (#2672).`,
     );
   }
 
@@ -310,7 +318,24 @@ function buildCtxPrompt(
     chunksIncluded: included.length,
     chunksExcluded: excluded.length,
     budgetExcludedFiles: new Set(excluded.map((c) => c.relativePath)),
+    excludedChunks: excluded,
+    includedChunks: included,
   };
+}
+
+/**
+ * #2672 (owner decision 2026-11-30, lossless): chunks the prompt budget leaves
+ * out are analysed in follow-up batches instead of being dropped; at most
+ * CTX_MAX_BATCHES prompts per run (the first included). A workspace within the
+ * budget makes one call, with the same prompt as before.
+ */
+export const CTX_MAX_BATCHES = 3;
+
+function followUpBatchLines(index: number, previousChunks: number): string[] {
+  return [
+    `FOLLOW-UP BATCH ${index}: ${previousChunks} other chunk(s) of the same inputs were analysed in earlier batches.`,
+    'Report only what these chunks show. Do not report that information is missing or absent: the other chunks are not in this prompt.',
+  ];
 }
 
 export async function runCtxPass(ctx: PassContext): Promise<PassResult> {
@@ -357,10 +382,11 @@ export async function runCtxPass(ctx: PassContext): Promise<PassResult> {
     console.log(`[info] CTX: ${filesExcluded.length} file(s) excluded by pattern (SBOM exports / lock files): ${filesExcluded.join(', ')}`);
   }
 
-  const { prompt, chunksIncluded, chunksExcluded, budgetExcludedFiles } = buildCtxPrompt(
+  const first = buildCtxPrompt(
     importsDir, chunks, filesExcluded,
     { budgetOverride, userCategories },
   );
+  const { prompt } = first;
 
   // #1697: warn before the LLM call when the configured token ceiling is smaller
   // than the expected CTX response size. The CTX pass emits ~6000-8000 output
@@ -381,6 +407,23 @@ export async function runCtxPass(ctx: PassContext): Promise<PassResult> {
   // #1096 defensive: strip leading/trailing garbage before parsing (same
   // pattern as pass-03 and pass-12).
   let parsed: LlmPassResponse & { context_overrides?: unknown[] };
+  const parseCtxResponse = (text: string): (LlmPassResponse & { context_overrides?: unknown[] }) | null => {
+    try {
+      let candidate = text;
+      const fenceOpen = text.indexOf('```');
+      if (fenceOpen !== -1) {
+        const contentStart = text.indexOf('\n', fenceOpen);
+        if (contentStart !== -1) {
+          const closingFence = text.indexOf('\n```', contentStart + 1);
+          if (closingFence !== -1) candidate = text.slice(contentStart + 1, closingFence);
+        }
+      }
+      const a = candidate.indexOf('{');
+      const b = candidate.lastIndexOf('}');
+      const parsedBatch = JSON.parse(a >= 0 && b >= 0 ? candidate.slice(a, b + 1) : text) as LlmPassResponse & { context_overrides?: unknown[] };
+      return Array.isArray(parsedBatch.signals) ? parsedBatch : null;
+    } catch { return null; }
+  };
   try {
     let candidate = raw;
     const fenceOpen = raw.indexOf('```');
@@ -429,6 +472,44 @@ export async function runCtxPass(ctx: PassContext): Promise<PassResult> {
   }
 
   const signals: Signal[] = parsed.signals.map(normalizeSignal);
+
+  // #2672: follow-up batches for the chunks the budget left out. Signals of a
+  // later batch are renumbered after the earlier ones; the assessment block of
+  // the first batch is kept. Chunks still left after CTX_MAX_BATCHES stay
+  // budget-excluded and are logged as a structured event.
+  let remaining = first.excludedChunks;
+  let analysedChunks = first.chunksIncluded;
+  let batches = 1;
+  const followUpFailures: string[] = [];
+  while (remaining.length > 0 && batches < CTX_MAX_BATCHES) {
+    batches++;
+    const next = buildCtxPrompt(importsDir, remaining, filesExcluded, {
+      budgetOverride, userCategories, batch: { index: batches, previousChunks: analysedChunks },
+    });
+    if (next.includedChunks.length === 0) break;
+    const batchRaw = await llm.complete(next.prompt);
+    const batchParsed = parseCtxResponse(batchRaw);
+    if (batchParsed) {
+      let n = signals.reduce((m, s) => Math.max(m, Number(/(\d+)$/.exec(s.id)?.[1] ?? 0)), 0);
+      for (const s of batchParsed.signals.map(normalizeSignal)) {
+        n++;
+        signals.push({ ...s, id: `CTX-${String(n).padStart(2, '0')}` });
+      }
+    } else {
+      followUpFailures.push(`batch ${batches}`);
+    }
+    analysedChunks += next.includedChunks.length;
+    remaining = next.excludedChunks;
+  }
+  const budgetExcludedFiles = new Set(remaining.map((c) => c.relativePath));
+  const chunksIncluded = analysedChunks;
+  const chunksExcluded = remaining.length;
+  if (remaining.length > 0) {
+    logPortfolio('warn', 'ctx.budget.exhausted',
+      `CTX: ${remaining.length} chunk(s) from ${budgetExcludedFiles.size} file(s) not analysed after ${batches} batch(es) (prompt budget).`,
+      { context: { batches, chunks_excluded: remaining.length, files: [...budgetExcludedFiles] } },
+    );
+  }
 
   // C-10: Evidence file verification AFTER the LLM call (#0468).
   // Guard against path traversal (LLM output is untrusted): resolve each
@@ -547,6 +628,9 @@ export async function runCtxPass(ctx: PassContext): Promise<PassResult> {
     context_inputs_found: uniqueFiles,
     chunks_included: chunksIncluded,
     chunks_excluded: chunksExcluded,
+    // #2672: number of LLM prompts (1 when the inputs fit the budget).
+    llm_batches: batches,
+    ...(followUpFailures.length > 0 ? { follow_up_batches_unparsed: followUpFailures } : {}),
     files_excluded_by_pattern: filesExcluded,
     placeholder_inputs: placeholderFiles,
     // #3429: computed, not taken from the LLM.

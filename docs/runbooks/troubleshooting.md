@@ -262,33 +262,34 @@ If the issue persists on a specific app, check for unusually large context impor
 
 ## Windows: blank screen on first launch or TUI does not start
 
-**Symptom:** Double-clicking `swao-enterprise-win-x64.exe` in Explorer (or running it directly from a terminal)
-shows a blank window for several seconds, then exits, or the TUI appears but navigation keys do not work.
+**Symptom:** Double-clicking `swao-enterprise-win-x64.exe` in Explorer opens a window that stays blank for several
+seconds and then closes, or the TUI appears but navigation keys do not work.
 
-**Cause:** `swao-enterprise-win-x64.exe` is the raw pkg binary. It is designed to be called
-programmatically (scripts, CI pipelines, MCP configuration). It does not configure a
-Windows console environment suitable for the interactive TUI (Ink/React requires a proper
-TTY with VT100 escape-code support).
+**Cause:** SWAO is a command-line program. Started without a command, it prints its help and exits, so a window opened
+by a double-click closes as soon as the help is written. The interactive TUI is the `menu` command, and it needs a
+terminal with VT100 escape-code support (Ink/React); Windows Terminal and PowerShell provide one.
 
-**Fix:** Use `swao.bat`, the mandated Windows entry point for interactive terminal use.
-`swao.bat` is distributed alongside `swao-enterprise-win-x64.exe` in every release. It configures the
-Windows console (UTF-8 code page, ANSI/VT100 mode, TTY detection) before handing control to
-the binary:
+**Fix:** Open Windows Terminal or PowerShell, change to the folder of the binary and start the TUI with `menu`:
 
 ```powershell
-# Correct: use the launcher
-C:\Tools\swao\swao.bat
+# Interactive TUI
+cd C:\Tools\swao
+.\swao-enterprise-win-x64.exe menu
 
-# Also correct for scripted / non-interactive use (CI, MCP configuration)
-C:\Tools\swao\swao-enterprise-win-x64.exe mcp --help
-C:\Tools\swao\swao-enterprise-win-x64.exe assess --app my-app --skip-llm
-
-# Incorrect for interactive TUI: bypasses console setup
-C:\Tools\swao\swao-enterprise-win-x64.exe          # may show blank screen
+# Scripted / non-interactive use (CI, MCP configuration): the command and its options
+.\swao-enterprise-win-x64.exe mcp --help
+.\swao-enterprise-win-x64.exe assess --app my-app --skip-llm
 ```
 
-If `swao.bat` is not present, download it from the same GitHub release page as the
-`.exe` binary and place it in the same directory. Do not rename either file.
+To type `swao` instead of the file name, add an alias to your PowerShell profile (`notepad $PROFILE`):
+
+```powershell
+Set-Alias swao C:\Tools\swao\swao-enterprise-win-x64.exe
+```
+
+Then `swao menu` opens the TUI and `swao <command>` runs a command. Use the file name of your edition
+(`swao-community-win-x64.exe`, `swao-consultant-win-x64.exe` or `swao-enterprise-win-x64.exe`). Do not rename the
+binary. If navigation keys still do not work in the old console host (`cmd.exe`), use Windows Terminal.
 
 **Note on startup delay:** The first launch after download (or after a Windows update)
 may show a 5-20 second blank terminal. This is normal: it is the V8 snapshot
@@ -304,12 +305,17 @@ If you cannot resolve an issue using the guidance above, generate a support bund
 
 | Item | Description |
 |---|---|
-| `health-check.txt` | Full output of `swao health-check` (LLM, credentials, workspace, licence, Playwright probes) |
-| `version.txt` | Binary version, platform, Node.js version, OS details |
-| `swao.yml` | Active workspace configuration with all secret-shaped values redacted |
-| `logs/` | Session event log (NDJSON) from the most recent assessment run |
-| `frameworks.txt` | List of active community frameworks |
-| `licence-status.txt` | Licence tier and expiry (key value is masked) |
+| `manifest.json` | Bundle version, redaction level, attestation and redaction counts (never the values) |
+| `execution-trace.ndjson` | Redacted event trace of the recent runs |
+| `environment.json` | Binary version, edition, platform, Node.js version and OS details |
+| `workspace-config.json`, `workspace-structure.json` | Workspace configuration with secret-shaped values redacted, and the shape of the workspace folders |
+| `run-manifests.json`, `pass-inventory.json` | Run manifests and the passes of the recent runs |
+| `health-check.json` | Result of the health check probes |
+| `licence-state.json` | Licence tier and expiry (key value is masked) |
+| `frameworks-used.json`, `lz-catalogue-meta.json`, `connector-meta.json` | Frameworks, landing zone catalogues and LLM connectors in use (metadata only) |
+| `llm-legs-summary.json`, `challenge-agents.json`, `agent-runs-index.json` | LLM Assessment legs and challenge agents (summaries) |
+| `chat-transcripts.ndjson`, `chat-session-stats.json` | Chat turns with their length only, no prompt or reply text |
+| `error-context.json` | Only when a run recorded errors |
 
 The bundle does **not** include API keys, credential vault contents, assessment finding details, application source code, or any data from `portfolio/apps/`.
 
@@ -325,10 +331,10 @@ Bundles created before SWAO 1.5 (bundle v2.3 and earlier) contain the full text 
 swao support-bundle
 ```
 
-This creates a timestamped archive in the current directory:
+This creates a timestamped archive in the workspace folder `wsp/support-diag/`, for example:
 
 ```
-swao-support-2026-09-22T14-30-00.zip
+wsp/support-diag/2026-09-22T14-30-00-123Z.tar.gz
 ```
 
 To specify a different output directory:

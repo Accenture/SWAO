@@ -225,8 +225,14 @@ describe('service_deny and service_allow_list by resource type (#3931)', () => {
   });
   it('an unmapped type still falls back to the offering service by service code; with neither it stays unverified', () => {
     const deny = policy('service_deny', { capabilities: ['postgresql'] });
-    // OTC rds.instances is not mapped (engine not in the type): the rds service tags decide, as before
-    expect(one(scanOf({ estate: { resources: [{ id: 'db1', type: 'rds.instances', service_code: 'rds', region: 'eu-de' }] } }), deny)).toMatchObject({ estate: 'fail' });
+    // #4663: OTC rds.instances maps by its engine; the rds service tags (every engine the service offers) no longer
+    // decide for it, so an instance without an engine in the read is unmapped (unverified), never a guessed fail
+    const rdsOf = (attributes?: Record<string, string>) => scanOf({ estate: { resources: [{ id: 'db1', type: 'rds.instances', service_code: 'rds', region: 'eu-de', ...(attributes ? { attributes } : {}) }] } });
+    expect(one(rdsOf(), deny)).toMatchObject({ estate: 'unverified', observability: 'not_collected' });
+    expect(one(rdsOf({ 'properties.datastore.type': 'PostgreSQL' }), deny)).toMatchObject({ estate: 'fail' });
+    expect(one(rdsOf({ 'properties.datastore.type': 'MySQL' }), deny).estate).not.toBe('fail');
+    // an unmapped type without an engine rule still falls back to the offering service by service code
+    expect(one(scanOf({ estate: { resources: [{ id: 'f1', type: 'fgs.unknown-kind', service_code: 'rds', region: 'eu-de' }] } }), deny)).toMatchObject({ estate: 'fail' });
     expect(one(stackit([typed('x', 'iaas.unknown-kind', 'iaas')], [svc('cloud.stackit.postgres-flex', ['postgresql'], 'restricted', 'eu01')]), deny)).toMatchObject({ estate: 'unverified', observability: 'not_collected' });
   });
   it('the type map takes precedence over a broader service join (OTC EVS volume: block storage)', () => {

@@ -909,7 +909,44 @@ function safeJsonParse(raw: string): unknown {
   const last = candidate.lastIndexOf('}');
   if (first < 0 || last < 0) return null;
   try { return JSON.parse(candidate.slice(first, last + 1)); }
-  catch { return null; }
+  catch { return lastParsableTopLevelObject(candidate); }
+}
+
+const BACKSLASH = String.fromCharCode(92);
+
+/**
+ * #4660: the model sometimes writes a first JSON object, a line of prose ("Wait, I must
+ * output the full set. Corrected complete output below.") and a second, corrected object
+ * (live run 2026-12-07, GDPR batch Art. 20 to 35). The span from the first `{` to the
+ * last `}` is then no JSON. Scan the top-level objects (string aware) and take the last
+ * one that parses: the model's final answer. Null when none parses.
+ */
+export function lastParsableTopLevelObject(text: string): unknown {
+  const spans: Array<[number, number]> = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === BACKSLASH) escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { if (depth > 0) inString = true; continue; }
+    if (ch === '{') { if (depth === 0) start = i; depth++; continue; }
+    if (ch === '}' && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) { spans.push([start, i + 1]); start = -1; }
+    }
+  }
+  for (let k = spans.length - 1; k >= 0; k--) {
+    const [s, e] = spans[k]!;
+    try { return JSON.parse(text.slice(s, e)); } catch { /* try the previous object */ }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1057,10 +1094,13 @@ function regimeMetaOf(catalog: RegimeCatalog, regimeId: string): { id: string; n
 export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
   const { workspacePath, iter, assessedAt, llm, passesDir } = ctx;
 
-  const signals = loadAllSignals(workspacePath, passesDir);
+  // #4643 (Design 120 section 8.5): the LZ Live Assessment passes its posture signals in memory.
+  const signals = ctx.signals ?? loadAllSignals(workspacePath, passesDir);
   // #4284: the run-time framework selection (--regimes) wins over the file selection.
   const regimeIds = ctx.regimesActive ?? loadSelectedRegimes(workspacePath);
-  const applicabilityCtx = loadApplicabilityContext(workspacePath, ctx.assessmentType);
+  const fileApplicability = loadApplicabilityContext(workspacePath, ctx.assessmentType);
+  // #4643: the LZ Live Assessment passes the workspace framework_context (its workspacePath has no .swao.yml).
+  const applicabilityCtx = ctx.frameworkContext ? { ...fileApplicability, frameworkContext: ctx.frameworkContext } : fileApplicability;
   const workspaceRoot = resolveWorkspaceRoot(workspacePath);
 
   const validSignalIds = new Set(signals.map((s) => s.id));
@@ -1261,7 +1301,9 @@ export async function runCompliancePass(ctx: PassContext): Promise<PassResult> {
           tags: c.tags ?? [],
         }, c, signalsById);
         // #3962: an organisational control needs organisational document evidence.
-        const organisational = requireOrganisationalEvidence(checked, c, signalsById, sourceRoot);
+        const organisationalChecked = requireOrganisationalEvidence(checked, c, signalsById, sourceRoot);
+        // #4643 (owner 2026-12-07): the LZ live run is evaluated exactly like every other run; no live-only rule.
+        const organisational = organisationalChecked;
         // #3414: then the evidence-quality guard (a surviving GAP needs one
         // verified signal), then the evidence-basis line on the rationale.
         const guarded = guardUnverifiedGap(organisational, signalsById, sourceRoot);

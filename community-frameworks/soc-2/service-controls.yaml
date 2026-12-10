@@ -68,7 +68,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_protection
-    controls: [SOC_2_C1.1, SOC_2_C1.2, SOC_2_A1.2]
+    controls: [SOC_2_C1.1, SOC_2_A1.2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -78,7 +78,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: itsm
-    controls: [SOC_2_CC7.4, SOC_2_CC8.1]
+    controls: [SOC_2_CC8.1]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -128,22 +128,22 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: object_storage
-    controls: [SOC_2_CC6.1, SOC_2_C1.2]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: block_storage
-    controls: [SOC_2_CC6.1, SOC_2_C1.2]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: file_storage
-    controls: [SOC_2_CC6.1, SOC_2_C1.2]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: hci_storage
-    controls: [SOC_2_CC6.1, SOC_2_C1.2]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -183,12 +183,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_warehouse
-    controls: [SOC_2_C1.2, SOC_2_CC6.1]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: big_data
-    controls: [SOC_2_C1.2, SOC_2_CC6.1]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -213,7 +213,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: search
-    controls: [SOC_2_CC6.1, SOC_2_C1.2]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -283,17 +283,17 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_migration
-    controls: [SOC_2_CC6.7, SOC_2_C1.2]
+    controls: [SOC_2_CC6.7]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_integration
-    controls: [SOC_2_CC6.7, SOC_2_C1.2]
+    controls: [SOC_2_CC6.7]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: managed_file_transfer
-    controls: [SOC_2_CC6.7, SOC_2_C1.2]
+    controls: [SOC_2_CC6.7]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -303,12 +303,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_analytics
-    controls: [SOC_2_C1.2, SOC_2_CC6.1]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: bi_analytics
-    controls: [SOC_2_C1.2, SOC_2_CC6.1]
+    controls: [SOC_2_CC6.1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

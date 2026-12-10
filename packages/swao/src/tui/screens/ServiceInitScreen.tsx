@@ -32,7 +32,7 @@ import { selfSpawnCommand } from '@swao/core';
 import { completedPassCount, lastPassName } from '@swao/module-app-assessment';
 import { cachedLlmResearch, discoverServiceApps, parseTopN, planServiceInit, NO_VENDOR_COLUMN_WARNING_PREFIX, rankServiceApps, readAssessTopN, resolveServiceIntake, SERVICE_INTAKE_DIR, type IntakeSourceConflict, type OtherSourcePolicy } from '@swao/module-service-assessment';
 import {
-  ConfirmPanel, FinishPanel, FINISH_MAIN_MENU, FINISH_PANEL_KEYS, guidanceOwnsKey, KEY_HINTS, MultiSelect, PICKER_VISIBLE_COUNT, RunPanel, ScreenLayout, RUN_PANEL_KEYS, RunOutput, SelectInput, StatusRow, TextInput, tone,
+  ConfirmPanel, FinishPanel, FINISH_MAIN_MENU, FINISH_PANEL_KEYS, guidanceOwnsKey, KeyHints, KEY_HINTS, MultiSelect, PICKER_VISIBLE_COUNT, RunPanel, ScreenLayout, RUN_PANEL_KEYS, RunOutput, SelectInput, StatusRow, TextInput, tone,
   useFlowNavigation, useHeaderWidth, useOptionGuidance, type FinishItem, type GuidanceEntry, type KeyHint, type SelectOption,
 } from '@swao/tui-kit';
 import { assessmentCost, callCost, cheaperModelLine, cheaperResearchModel, costConfirmationLines, estimateServiceRun, formatUsd, readCostConfirmThreshold, readMeasuredBasis, readServiceConnector, readServiceModels, timeBasis, type CallCost, type ServiceRunEstimate } from './service-run-estimate.js';
@@ -86,6 +86,12 @@ const SERVICE_INTAKE_KEYS: readonly KeyHint[] = [{ key: 'Enter', verb: 'next' },
 const SERVICE_INPUT_KEYS: readonly KeyHint[] = [{ key: 'Enter', verb: 'next' }, { key: 'Shift+Tab', verb: 'back' }, { key: 'Esc', verb: 'abort' }];
 const SERVICE_PICKER_KEYS: readonly KeyHint[] = [{ key: '↑↓', verb: 'select' }, { key: 'Enter', verb: 'next' }, { key: '←', verb: 'back' }, { key: 'Esc', verb: 'abort' }];
 /** #4255: the phases before the run, where Esc aborts the flow. */
+/**
+ * Owner decision 2026-12-04: why Confirm waits while the guidance box is open (it starts a paid run).
+ * #4343 (G-04): the keys are shown by KeyHints (KEY_HINTS.guidanceClose), not worded in the sentence.
+ */
+export const SERVICE_CONFIRM_GUIDANCE_HINT = 'Confirm waits while the guidance is open, because confirming starts a paid run.';
+
 const SERVICE_PRE_RUN: ReadonlySet<string> = new Set(['intake', 'mapping', 'llm', 'other-source', 'scope', 'top-n', 'pick-app', 'frameworks', 'confirm']);
 /** #4255 (section 7.1): phases whose content is a text input (the left arrow moves the text cursor). */
 const SERVICE_TEXT_PHASES: ReadonlySet<string> = new Set(['intake', 'mapping', 'top-n']);
@@ -586,12 +592,14 @@ export function serviceCostView(workspace: string, plan: ScopePlan, researchMode
     : cheaper?.model === researchModelChoice ? cheaper : callCost(researchModelChoice, 'research', measured, connector);
   // #4400: One service researches one app; the cached topics of the other apps do not count.
   // #4497 / #4485: its own cached topics do, and only its stubs are read.
-  const cached = researchTopics === 0 ? 0
-    : plan.scope === 'one' ? (oneAppId ? cachedLlmResearch(workspace, now, { appId: oneAppId }).topicsCached : 0)
-      : cachedLlmResearch(workspace, now).topicsCached;
+  const cache = researchTopics === 0 ? null
+    : plan.scope === 'one' ? (oneAppId ? cachedLlmResearch(workspace, now, { appId: oneAppId }) : null)
+      : cachedLlmResearch(workspace, now);
   const estimate = estimateServiceRun({
     researchTopics,
-    cachedTopics: cached,
+    cachedTopics: cache?.topicsCached ?? 0,
+    // #4497: topics of apps without vendor and product name make no research call (no_input).
+    noInputTopics: cache?.topicsNoInput ?? 0,
     assessCallsMin: plan.assessLlmCallsMin ?? 0,
     assessApps: plan.assessApps,
     research,
@@ -1256,7 +1264,9 @@ export function ServiceInitScreen({ onBack, workspacePath, runChild, previewInit
               filter={frameworkChoice.options.length > 9}
               itemNoun="frameworks"
               showKeyHints={false}
-              active={!guidanceOpen && !nav.dialogOpen}
+              // #4230 (Design 126 section 7.8; owner test 2026-12-04): an open guidance box owns
+              // Esc, PgUp and PgDn only, so Space, Enter and the arrows still reach the list.
+              active={!nav.dialogOpen}
             />
             {/* #4456: installed frameworks only; where to get more. */}
             <Text {...tone('muted')}>{`${frameworkChoice.options.length === 0 ? 'No other community framework is installed in this workspace. ' : ''}More frameworks: copy a framework folder into ${WORKSPACE_FRAMEWORKS_DIR}/<folder>/ from`}</Text>
@@ -1283,6 +1293,13 @@ export function ServiceInitScreen({ onBack, workspacePath, runChild, previewInit
             // #4230: Enter starts a paid run, so it is not read while the guidance box is open.
             active={!guidanceOpen && !nav.dialogOpen}
           />
+        )}
+        {/* Owner decision 2026-12-04: the blocked Enter is explained, so the step never looks frozen. */}
+        {phase === 'confirm' && scope && guidanceOpen && (
+          <Box flexDirection="column">
+            <Text {...tone('warning')} wrap="wrap">{SERVICE_CONFIRM_GUIDANCE_HINT}</Text>
+            <KeyHints hints={KEY_HINTS.guidanceClose} />
+          </Box>
         )}
 
         {phase === 'running' && stage && (

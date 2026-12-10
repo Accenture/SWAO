@@ -350,3 +350,20 @@ describe('service engagement-hub fields (#3402, Design 113 section 6.2 + 12)', (
     expect(entry.llm_model).toBeNull(); // no llm block in the manifest
   });
 });
+
+// #4505: an intake app name with an en dash (U+2013) is normalised in the portfolio summary and the
+// migration-waves report (CLAUDE.md section 5.1); the dash is built at run time so this file has none.
+describe('dashes in intake names (#4505)', () => {
+  it('the summary name and the waves report carry "NPS - Radius", never the en dash', () => {
+    const ws = mixed();
+    const ymlPath = join(ws, 'apps', MIXED_SVC_ASSESSED, '.swao.yml');
+    const enDash = String.fromCharCode(0x2013);
+    const yml = readFileSync(ymlPath, 'utf-8').replace(/^app_name: .*$/m, `app_name: "NPS ${enDash} Radius"`);
+    writeFileSync(ymlPath, yml, 'utf-8');
+    const s = buildPortfolioSummary(ws, { now: NOW });
+    expect(s.apps.find((a) => a.id === MIXED_SVC_ASSESSED)!.name).toBe('NPS - Radius');
+    const md = readFileSync(join(ws, 'wsp', 'reports', 'migration-waves-20261018.md'), 'utf-8');
+    expect(md).toContain('NPS - Radius');
+    expect(md.includes(enDash)).toBe(false);
+  });
+});

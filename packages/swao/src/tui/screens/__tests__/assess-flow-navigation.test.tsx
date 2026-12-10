@@ -151,7 +151,8 @@ describe('G-09 Application flow (#4255)', () => {
     wsRef.path = workspace();
     const { lastFrame, stdin } = render(<AppAssessmentScreen onBack={vi.fn()} version="0.0.0-test" scaffold={scaffold()} />);
     const picker = await appsListed(lastFrame);
-    expect(picker).toContain('○ Passes  ○ Target');
+    // #4620: with the Review step the bar of ten steps fits 100 columns with single gaps (fitStepBar).
+    expect(picker).toMatch(/○ Passes +○ Target +○ Review +○ Run/);
     await pressKey(stdin, '\r'); // the app
     const creds = await frameWith(lastFrame, 'Credentials for this app');
     expect(creds).toContain('Target URL');

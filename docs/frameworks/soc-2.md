@@ -117,11 +117,11 @@ Declared cross-mapping hints in `framework-meta.yaml` (framework level, not per 
 |---|---|
 | Framework ID | `SOC_2_DEMO` |
 | Folder | `soc-2-demo` |
-| Controls | 12 (CC1.1, CC2.1, CC3.2, CC4.1, CC5.2, CC6.1, CC6.5, CC7.2, CC7.4, CC8.1, CC9.2, A1.2) |
+| Controls | 12 (CC1.1, CC2.1, CC3.2, CC4.1, CC5.2, CC6.1, CC6.7, CC7.2, CC7.4, CC8.1, CC9.2, A1.2) |
 | Scoring mode | `binary` (declared) |
-| Catalogue version | `0.1.0` |
+| Catalogue version | `0.2.0` |
 
-The demo variant is a sample of the CC security baseline plus one availability control, intended for live presentations. Its control IDs are the same as in the full framework (`SOC_2_CC1.1` and so on), so enable either `SOC_2` or `SOC_2_DEMO` in an application, not both. It is not seeded by `swao init`. Use the full `SOC_2` for production assessments.
+The demo variant is a sample of the CC security baseline plus one availability control, intended for live presentations. Its controls are copied unchanged from the full catalogue 2.0.0 (titles, descriptions and fields); CC6.7 (protected transmission) replaced the former CC6.5, which in 2.0.0 is the protection of physical assets (#4069). Its control IDs are the same as in the full framework (`SOC_2_CC1.1` and so on), so enable either `SOC_2` or `SOC_2_DEMO` in an application, not both. It is not seeded by `swao init`. Use the full `SOC_2` for production assessments.
 
 ## How to enable
 

@@ -30,6 +30,7 @@ Each framework is a pair of YAML files:
 | ID (for `regimes_active`) | Folder | Framework | Controls |
 |---|---|---|---|
 | `AI_10_PILLARS` | `ai-10-pillars` | 10 Pillars of Secure AI Systems | 11 |
+| `BSI_C3A` | `bsi-c3a` | BSI C3A Criteria enabling Cloud Computing Autonomy (v1.0); BSI content under CC BY-ND 4.0 | 59 |
 | `BSI_C5` | `bsi-c5` | BSI Cloud Computing Compliance Criteria Catalogue (C5:2020) | 62 |
 | `BSI_GRUNDSCHUTZ_2023` | `bsi-grundschutz-2023` | BSI IT-Grundschutz Kompendium Edition 2023 | 105 |
 | `BSI_GRUNDSCHUTZ_PP` | `bsi-grundschutz-plus-plus` | BSI Grundschutz++ (Anwenderkatalog, BSI-Standard 300-1); BSI content under CC BY-SA 4.0 | 1000 |
@@ -43,6 +44,7 @@ Each framework is a pair of YAML files:
 | `GDPR` | `gdpr` | General Data Protection Regulation (Regulation (EU) 2016/679) | 53 |
 | `KRITIS_DE` | `kritis-de` | KRITIS-DE: German Critical Infrastructure IT Security | 40 |
 | `LLM_SELECTION` | `llm-selection` | LLM Selection Framework for Sovereign Deployment | 34 |
+| `MITRE_ATTACK` | `mitre-attack` | MITRE ATT&CK Enterprise Mitigations (v20.1); MITRE content under the ATT&CK licence | 42 |
 | `NCA_CCC_CSP` | `nca-ccc-2-2024-csp` | NCA Cloud Cybersecurity Controls (CCC-2:2024): Cloud Service Provider | 37 |
 | `NCA_CCC_CST` | `nca-ccc-2-2024-cst` | NCA Cloud Cybersecurity Controls (CCC-2:2024): Cloud Service Tenant | 18 |
 | `NCA_ECC` | `nca-ecc-2-2024` | NCA Essential Cybersecurity Controls (ECC-2:2024) | 28 |
@@ -95,6 +97,52 @@ controls for your context.
 
 Controls use paraphrased language - do not reproduce verbatim text from copyrighted
 standards documents. Paraphrasing is acceptable fair use; verbatim reproduction is not.
+
+### Organisational controls: `layer: governance`
+
+Every framework follows the same rule (#4656):
+
+- A control is **document-only** when it has at least one `evidence_basis` entry and every
+  entry is a document kind: `context_input` (a document in the ingestion folder, named after
+  the input) or `manual_questionnaire` (a questionnaire file).
+- A document-only control carries `layer: governance`.
+- A `layer: governance` control names at least one document kind. It may also name a
+  `signal_prefix`, for example `CTX`, next to its document.
+- All other kinds are evidence SWAO observes or reads, not documents. These are code and
+  configuration signals (`signal_prefix`, `signal`, `local_signal_regex`, `pass`,
+  `external_scanner`, `scorecard_api`, `sbom_scan`) and records from a register or a tool
+  export (`apm_export`, `csp_certification`, `regulatory_approval`). A control that names one
+  of them is not document-only.
+- A control with an empty `evidence_basis` is not document-only.
+- `layer` takes `runtime` or `governance` in the frameworks SWAO ships.
+
+What `layer: governance` does:
+
+- **Application assessment.** A SATISFIED or PARTIAL verdict needs a cited document named
+  after one of the control's `context_input` values. Without one, the verdict becomes "not
+  evaluated (insufficient evidence)", because missing evidence is never a pass.
+- **Landing zone live assessment.** The control is decided from the documents in the
+  landing zone ingestion folder, if its `assessment_type_scope` is empty or lists `lz`. Only
+  `context_input` names are matched. A governance control that has only a
+  `manual_questionnaire` entry therefore stays not evaluated there, for a reviewer to decide.
+
+When you edit a framework, add `layer: governance` to every document-only control. The
+maintainers check the rule for every framework SWAO ships.
+
+### Service mappings list only controls with a signal
+
+`service-controls.yaml` says which controls a cloud service provides or supports, keyed by
+capability tag. It lists only controls that a posture signal can decide (#4658):
+
+- A technical control (logging, encryption, access accounts, residency, backup,
+  vulnerabilities, network segmentation) names the `signal_prefix` of its subject next to
+  its documents (`TF`, `CRYPTO`, `IAM`, `LZ`, `STATE`, `SBOM`, `EGR`). It is not
+  document-only and has no `layer: governance`.
+- An organisational control (a policy, concept, plan, role, process, test programme,
+  procedure, inventory or legal duty) is not listed in any mapping row. A row left without
+  controls is removed, so the capability shows no mapping for that framework (grey).
+
+When you add a control to a mapping row, check that it names a signal.
 
 ## Contributing a new framework
 

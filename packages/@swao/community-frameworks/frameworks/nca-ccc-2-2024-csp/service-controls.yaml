@@ -58,23 +58,8 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: backup
-    controls: [NCA_CCC_CSP_17, NCA_CCC_CSP_36]
+    controls: [NCA_CCC_CSP_17]
     relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: data_protection
-    controls: [NCA_CCC_CSP_15, NCA_CCC_CSP_36]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: systems_management
-    controls: [NCA_CCC_CSP_10, NCA_CCC_CSP_06, NCA_CCC_CSP_14]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: itsm
-    controls: [NCA_CCC_CSP_06, NCA_CCC_CSP_10]
-    relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vpn
@@ -103,12 +88,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: load_balancer
-    controls: [NCA_CCC_CSP_36, NCA_CCC_CSP_13]
+    controls: [NCA_CCC_CSP_13]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: cdn
-    controls: [NCA_CCC_CSP_13, NCA_CCC_CSP_36]
+    controls: [NCA_CCC_CSP_13]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -178,12 +163,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_warehouse
-    controls: [NCA_CCC_CSP_15, NCA_CCC_CSP_11]
+    controls: [NCA_CCC_CSP_11]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: big_data
-    controls: [NCA_CCC_CSP_15, NCA_CCC_CSP_11]
+    controls: [NCA_CCC_CSP_11]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -208,7 +193,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: search
-    controls: [NCA_CCC_CSP_11, NCA_CCC_CSP_15]
+    controls: [NCA_CCC_CSP_11]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -228,7 +213,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: container_registry
-    controls: [NCA_CCC_CSP_28, NCA_CCC_CSP_18, NCA_CCC_CSP_29]
+    controls: [NCA_CCC_CSP_18]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -257,48 +242,18 @@ mappings:
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ci_cd
-    controls: [NCA_CCC_CSP_28, NCA_CCC_CSP_06, NCA_CCC_CSP_29]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vcs
-    controls: [NCA_CCC_CSP_28, NCA_CCC_CSP_11, NCA_CCC_CSP_29]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: developer_tools
-    controls: [NCA_CCC_CSP_28, NCA_CCC_CSP_29, NCA_CCC_CSP_30]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: iac
-    controls: [NCA_CCC_CSP_06]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: data_migration
-    controls: [NCA_CCC_CSP_15]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: data_integration
-    controls: [NCA_CCC_CSP_15]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: managed_file_transfer
-    controls: [NCA_CCC_CSP_15]
+    controls: [NCA_CCC_CSP_11]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_analytics
-    controls: [NCA_CCC_CSP_15, NCA_CCC_CSP_11]
+    controls: [NCA_CCC_CSP_11]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: bi_analytics
-    controls: [NCA_CCC_CSP_15, NCA_CCC_CSP_11]
+    controls: [NCA_CCC_CSP_11]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

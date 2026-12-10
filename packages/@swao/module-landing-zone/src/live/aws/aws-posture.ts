@@ -563,7 +563,7 @@ export function budgetFacts(budgets: readonly AwsBudget[], place: { partition: s
 
 /**
  * Stateful resources (EBS volumes, RDS instances, DynamoDB tables from the
- * inventory) are protected when AWS Backup lists them as protected
+ * inventory; #4661: EC2 instances from DescribeInstances) are protected when AWS Backup lists them as protected
  * (`ListProtectedResources`: a recovery point exists) and at least one backup
  * plan exists (`ListBackupPlans`), so a backup recurs. Protected resources
  * that are not in the stateful list are added. The plan that selects a

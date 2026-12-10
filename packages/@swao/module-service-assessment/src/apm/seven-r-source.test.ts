@@ -53,10 +53,10 @@ describe('resolveSevenR (Design 113 section 8, ADR-0065)', () => {
     expect(resolveSevenR('application', 'Tolerate', {}, null)).toEqual({ label: null, source: undefined });
   });
 
-  it('lets the analyst override win for either type', () => {
+  it('#3451: ignores disposition.seven_r for either type (SWAO sets the 7R)', () => {
     const app = { disposition: { seven_r: 'Repurchase' } };
-    expect(resolveSevenR('service', 'Migrate', app, null)).toEqual({ label: 'Repurchase', source: 'analyst' });
-    expect(resolveSevenR('application', 'Migrate', app, 'Rehost')).toEqual({ label: 'Repurchase', source: 'analyst' });
+    expect(resolveSevenR('service', 'Migrate', app, null)).toEqual({ label: 'Rehost', source: 'derived_from_time' });
+    expect(resolveSevenR('application', 'Migrate', app, 'Rehost')).toEqual({ label: 'Rehost', source: 'synthesis' });
   });
 
   it('ignores a blank override', () => {

@@ -47,33 +47,30 @@ Verify:
 
 ```bash
 swao --version
-# SWAO, Sovereign Workload Assessment and Onboarding v0.11.2 (Community)
+# SWAO, Sovereign Workload Assessment and Onboarding v1.8.0 (Community)
 ```
 
 ---
 
 ## First assessment - via the guided interface
 
-Run `swao` with no arguments to open the terminal user interface:
+Run `swao menu` to open the terminal user interface (`swao` without a command prints the help):
 
 ```bash
-swao
+swao menu
 ```
 
 The main menu appears:
 
 ```
-SWAO -- Sovereign Workload Assessment and Onboarding
-Community  v0.11.2
-
   1  Workspace Setup       init + LLM + credentials wizard
-  2  Health Check          swao health-check
-  3  Run Assessment        Application / Landing Zone / LLM + more
-  4  Generate Report       swao report (text / PDF)
-  5  Publish HTML          swao publish -- self-contained HTML file
-  6  Export BI             star schema / PowerBI / Tableau
+  2  Health Check          licence, LLM, tools and inputs ready
+  3  Run Assessment        Application / Service Portfolio / Landing Zone Catalog / LLM
+  4  Generate Report       text and PDF report of a run
+  5  Publish HTML          HTML publications of assessment runs (Consultant)
+  6  Export BI             PowerBI (Application Assessment only)
   7  Portfolio Operations  multi-app aggregate (Enterprise)
-  8  Generate TF Modules   swao generate-tf
+  8  Generate TF Modules   Terraform modules for the landing zone (Enterprise, coming soon)
   9  Tools                 lenses / licence / credentials / help
   0  Exit
 ```
@@ -84,14 +81,20 @@ Use the arrow keys or type the number to navigate.
 
 ### Step 1: Workspace Setup
 
-Select **1. Workspace Setup**. The wizard walks through these steps:
+Select **1. Workspace Setup**. The wizard has a generic part and one short setup per assessment type:
 
 1. **Workspace** - engagement name, client code, owner, and workspace directory (e.g. `my-engagement`).
 2. **LLM provider** - Anthropic Claude, OpenAI, Amazon Bedrock Gateway, a local Ollama model, or a stub for
    offline testing.
 3. **Credentials** - the API key for the chosen provider.
-4. The optional **LZ Connections**, **MCP Client** and **Playwright** steps, and the **Test Code** setting.
-5. **Health check** of the finished configuration, then **Ready** with its result.
+4. The optional **MCP Client** step and a **health check** of the generic configuration.
+5. **Which assessments will you run?** - tick the assessment types you need, for this guide
+   **Application Assessment**. Each chosen type gets its own short setup (for the Application Assessment: the
+   first app, source access, Playwright, test code and tools), a health check that covers only that type,
+   and a **Ready** summary.
+
+You can set up another assessment type later from the same menu entry. See [Workspace Setup](/workspace-setup)
+for the steps of every type.
 
 New workspaces contain four demo frameworks. Copy more into `wsp/inputs/catalogs/community/` at any time from
 [GitHub](https://github.com/Accenture/SWAO/tree/main/community-frameworks) (`swao framework list` lists the workspace frameworks); you choose the frameworks
@@ -101,8 +104,8 @@ The wizard creates the workspace folder and configuration on disk. No further se
 
 ### Step 2: Health Check
 
-Select **2. Health Check** from the main menu. The pre-flight probes (25 in the current release)
-run and each reports `ok` or a specific action to take. Among them:
+Select **2. Health Check** from the main menu. The pre-flight probes
+run (26 in the current release; with `swao health-check --type <type>` only the probes of one assessment type) and each reports `ok` or a specific action to take. Among them:
 
 | Probe | What it checks |
 |---|---|
@@ -127,7 +130,10 @@ All probes green means you are ready to assess.
 </iframe>
 
 Select **3. Run Assessment** from the main menu. Choose **Application Assessment** (the
-full source-code pipeline). SWAO runs automatically - a live progress bar shows each pass.
+full source-code pipeline), then the app, the frameworks, the passes and optionally the target
+landing zones. The last step, **Review**, shows your choices and the estimated LLM cost; only its
+Enter (`Enter start the run`) starts the run. SWAO then runs automatically - a live progress bar
+shows each pass. See [Application Assessment](/assessment/application#step-by-step-tui).
 
 Typical duration and cost:
 

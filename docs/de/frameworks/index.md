@@ -1,8 +1,8 @@
 # Community-Rahmenwerke
 
-Community-Rahmenwerke sind die Compliance- und Bewertungskataloge, gegen die SWAO Anwendungen prüft: Verordnungen (DSGVO, DORA, NIS2, KI-Verordnung der EU), Standards (ISO/IEC 27001, SOC 2, BSI C5), Programme für souveräne Clouds (EUCS, SecNumCloud, EC Cloud Sovereignty Framework), nationale Regelwerke (KRITIS-DE, NCA, SAMA) sowie die SWAO-eigenen Rahmenwerke für die LLM-Auswahl und das Anwendungsportfolio-Management. Jedes Rahmenwerk ist ein Ordner mit zwei Dateien: `framework-meta.yaml` (Identität, Herausgeber, Version, Bewertung) und `controls.yaml` (die Kontrollen).
+Community-Rahmenwerke sind die Compliance- und Bewertungskataloge, gegen die SWAO Anwendungen prüft: Verordnungen (DSGVO, DORA, NIS2, KI-Verordnung der EU), Standards (ISO/IEC 27001, SOC 2, BSI C5), Programme für souveräne Clouds (EUCS, SecNumCloud, EC Cloud Sovereignty Framework, BSI C3A), nationale Regelwerke (KRITIS-DE, NCA, SAMA) sowie die SWAO-eigenen Rahmenwerke für die LLM-Auswahl und das Anwendungsportfolio-Management. Jedes Rahmenwerk ist ein Ordner mit zwei Dateien: `framework-meta.yaml` (Identität, Herausgeber, Version, Bewertung) und `controls.yaml` (die Kontrollen).
 
-SWAO liefert **25 Rahmenwerke** sowie **9 Demo-Varianten** mit einer kleinen Auswahl an Kontrollen für Workshops und Live-Präsentationen aus.
+SWAO liefert **28 Rahmenwerke** sowie **9 Demo-Varianten** mit einer kleinen Auswahl an Kontrollen für Workshops und Live-Präsentationen aus.
 
 ## Wie Rahmenwerke genutzt werden
 
@@ -33,6 +33,7 @@ COBIT 5 wird wieder ausgeliefert, mit Control-Texten in eigenen SWAO-Formulierun
 | Rahmenwerk | ID für `regimes_active` | Herausgeber | Kontrollen | Demo-Variante (Kontrollen) |
 |---|---|---|---|---|
 | [10 Säulen sicherer KI-Systeme](/de/frameworks/ai-10-pillars) | `AI_10_PILLARS` | Alok Sharan (Konzept) | 11 | `AI_10_PILLARS_DEMO` (11) |
+| [BSI C3A v1.0](/de/frameworks/bsi-c3a) | `BSI_C3A` | BSI | 59 | keine |
 | [BSI C5:2020](/de/frameworks/bsi-c5) | `BSI_C5` | BSI | 62 | keine |
 | [BSI IT-Grundschutz-Kompendium 2023](/de/frameworks/bsi-grundschutz-2023) | `BSI_GRUNDSCHUTZ_2023` | BSI | 105 | `BSI_GRUNDSCHUTZ_2023_DEMO` (11) |
 | [BSI Grundschutz++](/de/frameworks/bsi-grundschutz-plus-plus) | `BSI_GRUNDSCHUTZ_PP` | BSI | 1000 | keine |
@@ -47,6 +48,7 @@ COBIT 5 wird wieder ausgeliefert, mit Control-Texten in eigenen SWAO-Formulierun
 | [ISO/IEC 27001:2022](/de/frameworks/iso-27001) | `ISO_27001` | ISO/IEC | 93 | `ISO_27001_DEMO` (12) |
 | [KRITIS-DE](/de/frameworks/kritis-de) | `KRITIS_DE` | BSI | 40 | keine |
 | [Rahmenwerk zur LLM-Auswahl](/de/frameworks/llm-selection) | `LLM_SELECTION` | SWAO Development Team | 34 | keine |
+| [MITRE ATT&CK: Enterprise-Mitigations](/de/frameworks/mitre-attack) | `MITRE_ATTACK` | The MITRE Corporation | 42 | keine |
 | [NCA Cloud Cybersecurity Controls: CSP](/de/frameworks/nca-ccc-2-2024-csp) | `NCA_CCC_CSP` | National Cybersecurity Authority, Saudi-Arabien | 37 | keine |
 | [NCA Cloud Cybersecurity Controls: CST](/de/frameworks/nca-ccc-2-2024-cst) | `NCA_CCC_CST` | National Cybersecurity Authority, Saudi-Arabien | 18 | keine |
 | [NCA Essential Cybersecurity Controls](/de/frameworks/nca-ecc-2-2024) | `NCA_ECC` | National Cybersecurity Authority, Saudi-Arabien | 28 | `NCA_ECC_DEMO` (20) |

@@ -19,6 +19,7 @@ import type { PassContext, PassResult } from '@swao/core';
 import type { Signal } from '@swao/core';
 import { listSourceFiles } from '@swao/core';
 import { commentStyleOf, maskComments } from './comment-mask.js';
+import { withoutAndroidJvmFiles } from './android-paths.js';
 import {
   loadPassCatalog,
   parseCatalogueDetection,
@@ -155,7 +156,10 @@ function scanSourceFiles(dir: string): { strong: ScanHit[]; weak: ScanHit[]; fil
   if (!existsSync(dir)) return { strong, weak, files };
   // #3428: central source scope (canonical skips: .git/, target/ and the other
   // build-output folders are no longer scanned). Dot-files stay in, as before.
+  // #3493: the JVM files of an Android (mobile) app are no crypto evidence of the server workload.
+  const isAndroidJvm = androidJvmExcluder(dir);
   for (const f of listSourceFiles(dir, { purpose: 'code', extensions: allowed, includeHidden: true })) {
+    if (isAndroidJvm(f.rel)) continue;
     // #3410: generated/minified and oversized files are data, not code.
     if (!isScannableFile(f)) continue;
     const full = f.abs;
@@ -435,10 +439,18 @@ function buildCatalogueRules(catalogue: PassCatalog): CatalogueRuleSet {
   return { rules, entries, errors };
 }
 
+/** #3493: rel paths of the Android JVM files excluded from the scan (one full listing of the source tree). */
+function androidJvmExcluder(dir: string): (rel: string) => boolean {
+  const all = listSourceFiles(dir, { purpose: 'code', includeHidden: true });
+  const kept = new Set(withoutAndroidJvmFiles(all).files.map((f) => f.rel));
+  const excluded = new Set(all.filter((f) => !kept.has(f.rel)).map((f) => f.rel));
+  return (rel: string) => excluded.has(rel);
+}
+
 /** #3410: files for the catalogue scan (code + configuration, dot-files included as before). */
 function catalogueScanFiles(dir: string): ScanFile[] {
   if (!existsSync(dir)) return [];
-  return listSourceFiles(dir, { purpose: 'code', includeHidden: true })
+  return withoutAndroidJvmFiles(listSourceFiles(dir, { purpose: 'code', includeHidden: true })).files
     .filter((f) => isCodeFile(f) || isConfigFile(f));
 }
 

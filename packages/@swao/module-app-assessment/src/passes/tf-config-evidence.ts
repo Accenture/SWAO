@@ -35,6 +35,7 @@ import { listSourceFiles, maskUserinfo, scanEndpoints, type SourceFile } from '@
 import type { JvmProject } from './jvm-build-files.js';
 import type { Evidence } from './tf-runtime-evidence.js';
 import { keyValueLines, type KeyValueLine } from './config-keys.js';
+import { withoutAndroidJvmFiles } from './android-paths.js';
 
 /** Stacks whose configuration idiom TF-01 recognises. */
 export const CONFIG_STACKS = ['spring', 'jvm', 'helm', 'kubernetes', 'node', 'python', 'dotnet', 'docker'] as const;
@@ -233,7 +234,8 @@ export function collectConfigEvidence(sourcePath: string, opts: CollectConfigEvi
     placeholderDefaults: [], deploymentLiterals: [], deploymentDefaultLiterals: [], serviceHosts: [], envExample: null, filesChecked: 0,
   };
   const stacks = new Set<ConfigStack>();
-  const all = listSourceFiles(sourcePath, { purpose: 'config', maxDepth: MAX_LIST_DEPTH, includeHidden: true })
+  // #3493: without the JVM configuration and build files of an Android (mobile) app.
+  const all = withoutAndroidJvmFiles(listSourceFiles(sourcePath, { purpose: 'config', maxDepth: MAX_LIST_DEPTH, includeHidden: true })).files
     .filter((f) => !f.isTest);
 
   const positive = (e: Evidence): void => { ev.positiveCount++; push(ev.positive, e); };

@@ -237,7 +237,7 @@ swao assess --portfolio
 
 ## Step by step (TUI)
 
-1. Run `swao`, choose **3 Run Assessment**, then **[1] Application Assessment**.
+1. Run `swao menu`, choose **3 Run Assessment**, then **[1] Application Assessment**.
 2. Select an existing application, or create a new one. For a new app the TUI asks for
    the application ID, the Git repository URL, the branch or ref and the app
    subdirectory, and optionally the Playwright crawl URL and login credentials (stored
@@ -260,7 +260,14 @@ swao assess --portfolio
    targets came from (`lz_targets_source`). An app linked to a live landing zone scope is
    still assessed against the static catalogue, with a warning: live landing zone data is
    used only by the Landing Zone Live Assessment.
-5. Confirm. A live progress view shows each pass as it completes.
+5. Review the run: the **Review** step names the app, frameworks, passes, targets, the primary
+   landing zone, the LLM connector and model, and the estimated cost of the LLM calls (from the
+   newest earlier run of the app; "no estimate" when there is none). Enter starts the run (key
+   hint `Enter start the run`), the left arrow goes back to change a choice. Enter on the primary
+   landing zone step only saves that choice and opens the Review. While the guidance box is open,
+   Enter waits and the box says why: starting the run calls the LLM. A live progress view shows each pass as it completes; Esc
+   cancels the run and returns to the step before the Review (the primary landing zone step), so
+   a second Enter never starts a new run by accident.
 6. When the run finishes, continue to **4 Generate Report**, **5 Publish HTML** or
    **6 Export BI** from the main menu.
 
@@ -286,9 +293,10 @@ swao assess --portfolio
 
 An Application Assessment publication for the Sovereign Health demo workspace:
 
-[Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-08-23T17-29-27-sovereign-health.html)
+[Open live report](https://htmlpreview.github.io/?https://github.com/Accenture/SWAO/blob/main/examples/publications/2026-11-27T08-05-11-sovereign-health.html)
 
-It covers GDPR and BSI C5 findings, the risk register and the 7R migration strategy for a
+Made with SWAO 1.7.0, it covers the GDPR, DORA, KRITIS-DE and BSI Grundschutz++ findings, the
+risk register, landing zone readiness, code health and the 7R migration strategy for a
 fictitious patient-management application.
 
 ---

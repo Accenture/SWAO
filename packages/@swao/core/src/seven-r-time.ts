@@ -77,14 +77,13 @@ export interface SevenRVerdict {
 
 /**
  * The 7R verdict of a service app (D-9):
- * 1. The analyst override (`disposition.seven_r`) wins (`analyst`).
- * 2. A synthesis verdict that matches the TIME quadrant is kept (`synthesis`).
- * 3. Otherwise the TIME default (`derived_from_time`); a replaced synthesis
+ * 1. A synthesis verdict that matches the TIME quadrant is kept (`synthesis`).
+ * 2. Otherwise the TIME default (`derived_from_time`); a replaced synthesis
  *    verdict is kept in `synthesis` with the reason, so it stays visible.
+ * #3451: there is no analyst override; `disposition.seven_r` is ignored with a warning
+ * (removedDispositionWarnings in swao-yml.ts).
  */
-export function resolveSevenRVerdict(opts: { time: TimeQuadrant; synthesis?: string | null; analyst?: string | null }): SevenRVerdict {
-  const analyst = opts.analyst?.trim();
-  if (analyst) return { label: analyst, source: 'analyst' };
+export function resolveSevenRVerdict(opts: { time: TimeQuadrant; synthesis?: string | null }): SevenRVerdict {
   const synthesis = opts.synthesis?.trim();
   if (synthesis && sevenRMatchesTime(synthesis, opts.time)) return { label: synthesis, source: 'synthesis' };
   const label = TIME_TO_SEVEN_R[opts.time];

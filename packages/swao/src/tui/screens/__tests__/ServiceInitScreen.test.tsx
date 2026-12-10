@@ -629,6 +629,10 @@ describe('ServiceInitScreen scope confirmation (#3518)', () => {
     expect(r.lastFrame() ?? '').toContain(CONFIRM_TITLE);
     r.stdin.write('\u0007'); // Ctrl+G opens the box
     await tick();
+    // Owner decision 2026-12-04: the blocked Enter is explained.
+    expect((r.lastFrame() ?? '').replace(/\s+/g, ' ')).toContain('Confirm waits while the guidance is open');
+    // #4343 (G-04): the key comes from KeyHints, not from the sentence.
+    expect(r.lastFrame() ?? '').toContain('Ctrl+G');
     r.stdin.write('\r');
     await tick(200);
     expect(calls).toEqual([]);
@@ -638,6 +642,22 @@ describe('ServiceInitScreen scope confirmation (#3518)', () => {
     r.stdin.write('\r');
     await tick(400);
     expect(calls.filter((c) => c[0] === 'service' && c[1] === 'init')).toHaveLength(1);
+    r.unmount();
+  });
+
+  it('#4230 (owner test 2026-12-04): with the guidance box open, Enter on the framework step still moves on', async () => {
+    const r = await toScopeQuestion(2, async () => 0);
+    r.stdin.write('\r'); // top N
+    await tick();
+    r.stdin.write('\r'); // keep the default N
+    await tick();
+    expect(r.lastFrame() ?? '').toContain('Add community frameworks to this run');
+    r.stdin.write('\u0007'); // Ctrl+G opens the box
+    await tick();
+    expect(r.lastFrame() ?? '').toContain('Ctrl+G close guidance');
+    r.stdin.write('\r');
+    await tick(200);
+    expect(r.lastFrame() ?? '').toContain(CONFIRM_TITLE);
     r.unmount();
   });
 

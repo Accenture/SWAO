@@ -368,6 +368,12 @@ export interface CodeHealthKpis {
   overall: number;
 }
 
+/**
+ * #4560: weighted endpoints per KLOC (URLs + 2 x IPs) at which configuration hygiene is 50.
+ * hygiene = 100 / (1 + density / 10): 100 at 0, about 91 at 1, 50 at 10, 9 at 100, never 0.
+ */
+export const HYGIENE_HALF_SCORE_DENSITY = 10;
+
 /** App KPIs 0..100 (higher = healthier); null when there is no production code. */
 export function appKpis(t: AppTotals): CodeHealthKpis | null {
   if (t.nloc <= 0) return null;
@@ -378,7 +384,10 @@ export function appKpis(t: AppTotals): CodeHealthKpis | null {
   const markerPenalty = Math.min(20, (t.markers / kloc) * 2);
   const maintainability = clamp100(100 - (t.hotspotNloc * 100) / t.nloc - markerPenalty);
   const duplication = clamp100(100 - ((t.duplicatedLines * 100) / t.nloc) * 2);
-  const hygiene = clamp100(100 - (10 * (t.urls + 2 * t.ips)) / kloc);
+  // #4560 (owner decision 2026-11-30): a smooth curve instead of the linear drop that reached 0 at
+  // 10 weighted endpoints per KLOC; 50 at 10 per KLOC, never 0, so a few more URLs move the score a little.
+  const endpointDensity = (t.urls + 2 * t.ips) / kloc;
+  const hygiene = clamp100(100 / (1 + endpointDensity / HYGIENE_HALF_SCORE_DENSITY));
   const r = (v: number) => Math.round(v);
   const k = { complexity: r(complexity), maintainability: r(maintainability), duplication: r(duplication), configuration_hygiene: r(hygiene) };
   return { ...k, overall: r((k.complexity + k.maintainability + k.duplication + k.configuration_hygiene) / 4) };

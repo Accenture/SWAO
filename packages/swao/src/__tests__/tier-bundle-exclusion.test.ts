@@ -170,6 +170,24 @@ describe.skipIf(!distBuilt)('tier-bundle exclusion (#0583)', () => {
     expect(inputs.enterprise.filter((i) => i.includes('premium-stubs/'))).toEqual([]);
   });
 
+  // #4598: buildBundle defines __SWAO_RELEASE_BUILD__, so the licence guard's
+  // release-build check folds to a literal `true` in every tier bundle, and
+  // every tier entry sets its tier and NODE_ENV unconditionally.
+  for (const tier of ['community', 'consultant', 'enterprise'] as const) {
+    it(`${tier} bundle folds the licence release-build check to true`, () => {
+      const bundle = { community: communityBundle, consultant: consultantBundle, enterprise: enterpriseBundle }[tier];
+      expect(bundle).toMatch(/function isReleaseBuild\(\) \{\s*return true;\s*\}/);
+      expect(bundle).not.toContain('typeof __SWAO_RELEASE_BUILD__');
+    });
+
+    it(`${tier} bundle sets SWAO_BINARY_TIER and NODE_ENV unconditionally`, () => {
+      const bundle = { community: communityBundle, consultant: consultantBundle, enterprise: enterpriseBundle }[tier];
+      expect(bundle).toMatch(new RegExp(`process\\.env\\[["']SWAO_BINARY_TIER["']\\] = ["']${tier}["'];`));
+      expect(bundle).toMatch(/process\.env\[["']NODE_ENV["']\] = ["']production["'];/);
+      expect(bundle).not.toMatch(/if \(!process\.env\[["']SWAO_BINARY_TIER["']\]\)/);
+    });
+  }
+
   it('cleanup temp bundles', () => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
   });

@@ -17,11 +17,12 @@ import { swaoConfigDirOverride } from './config-dir.js';
 import { createHash, sign as edSign, verify as edVerify, createPrivateKey, createPublicKey } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync, renameSync } from 'node:fs';
 import { homedir, hostname, platform, networkInterfaces } from 'node:os';
-import { join, dirname } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { join, dirname, win32 } from 'node:path';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { z } from 'zod';
 import { logPortfolio } from './log.js';
 import { writeFileAtomicSync } from './atomic-write.js';
+import { _stateMigration } from './license-state-migration.js';
 
 // Build-time constants -- must match the values in @swao/swao's branding.ts.
 // Rotated via `node scripts/license/generate-keypair.mjs`; both files updated atomically.
@@ -239,6 +240,9 @@ const StateFileSchema = z.object({
   fp_version: z.number().optional(),
 }).passthrough();
 
+// #4633: pre-v2 state migration switch; lives in a dependency-free module.
+export { _stateMigration };
+
 // #3440: filesystem seams for the atomic state write; tests swap them to
 // simulate a locked target (Windows EPERM / EBUSY) without touching ACLs.
 export const _stateIo = {
@@ -265,6 +269,9 @@ const STATE_RENAME_RETRY_MS = 50;
  * assess.post_run.assessment_counter.failed.
  */
 function writeStateFileAtomic(state: StateFile): void {
+  // #4544: SWAO_CONFIG_DIR may name a directory that does not exist yet (a new volume path);
+  // the first run creates it instead of failing with ENOENT on the temp file.
+  mkdirSync(dirname(_paths.statePath), { recursive: true });
   // The seams are read per call so tests can swap them after import.
   writeFileAtomicSync(_paths.statePath, JSON.stringify(state, null, 2), {
     platform: _stateIo.isWindows() ? 'win32' : 'linux',
@@ -313,31 +320,87 @@ function failCorruptStateFile(raw: string, reason: string): never {
 // Returns the most stable hardware identifier available on the current platform,
 // or an empty string when no hardware source is accessible (containers/sandboxes).
 // Uses only spawnSync (not async) because computeFingerprint is called
-// from readStateFile which is synchronous. wmic/ioreg are direct commands
-// and do not spawn grandchildren, so spawnSync timeout is a reliable deadline.
+// from readStateFile which is synchronous. reg/wmic/powershell/ioreg are direct
+// commands and do not spawn grandchildren, so spawnSync timeout is a reliable deadline.
+// The hardware ID is read only when a state file is created (and for the one-time
+// pre-fp_v2 migration); an existing fp_version 2 state file keeps its stored fingerprint.
 // #3067: cached per-process -- the hardware ID is invariant within a process lifetime;
-// caching prevents repeated wmic/ioreg spawns during test runs (one per process, not one per test).
+// caching prevents repeated spawns during test runs (one per process, not one per test).
 let _cachedHardwareId: string | undefined;
 function readHardwareId(): string {
   if (_cachedHardwareId === undefined) _cachedHardwareId = _computeHardwareId();
   return _cachedHardwareId;
 }
 
+/** Test seam: forget the per-process hardware ID so a test can exercise the source chain again. */
+export function _resetHardwareIdCache(): void { _cachedHardwareId = undefined; }
+
+// #4630: I/O seams of the hardware-ID chain; tests swap them (read per call, like _stateIo)
+// instead of relying on the host's platform, registry or network adapters.
+export const _hwIo = {
+  platform: (): NodeJS.Platform => platform(),
+  spawn: (command: string, args: string[], timeoutMs: number): SpawnSyncReturns<string> =>
+    spawnSync(command, args, { encoding: 'utf-8', timeout: timeoutMs, windowsHide: true }),
+  exists: (path: string): boolean => existsSync(path),
+  readText: (path: string): string => readFileSync(path, 'utf-8'),
+  networkInterfaces: (): ReturnType<typeof networkInterfaces> => networkInterfaces(),
+};
+
+// #4630: bounds measured on a managed Windows 11 notebook with endpoint protection
+// (reg.exe 1.3 to 2.9 s, powershell.exe 3.9 to 5.1 s). Paid once, when a state file is created.
+const HW_REG_TIMEOUT_MS = 5000;
+const HW_WMIC_TIMEOUT_MS = 2000;
+const HW_CIM_TIMEOUT_MS = 10000;
+
+const UUID_RE = /([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})/i;
+
+/** A UUID that firmware reports when it has none (all zeros or all F) identifies nothing. */
+function usableUuid(text: string | undefined, prefix: RegExp): string | undefined {
+  if (!text) return undefined;
+  const at = prefix.exec(text);
+  if (!at) return undefined;
+  const m = UUID_RE.exec(text.slice(at.index + at[0].length));
+  if (!m) return undefined;
+  const id = m[1]!;
+  return /^[0-]+$/.test(id) || /^[F-]+$/i.test(id) ? undefined : id;
+}
+
+/**
+ * #4630: Windows machine ID. wmic is removed from current Windows 11 builds, so the
+ * registry MachineGuid (set at Windows setup) is the first source. wmic stays as a
+ * fallback where it still exists; the CIM product UUID through Windows PowerShell is
+ * the last spawned source. Every command is spawned by absolute path under SystemRoot
+ * (never through a shell, never resolved against the working directory).
+ */
+function windowsMachineId(): string | undefined {
+  const system32 = win32.join(process.env['SystemRoot'] ?? win32.join('C:/', 'Windows'), 'System32');
+  const tryCommand = (command: string, args: string[], timeoutMs: number, prefix: RegExp): string | undefined => {
+    try {
+      const r = _hwIo.spawn(command, args, timeoutMs);
+      if (r.error || r.status !== 0) return undefined;
+      return usableUuid(r.stdout, prefix);
+    } catch { return undefined; }
+  };
+  return (
+    tryCommand(win32.join(system32, 'reg.exe'),
+      ['query', win32.join('HKLM', 'SOFTWARE', 'Microsoft', 'Cryptography'), '/v', 'MachineGuid'],
+      HW_REG_TIMEOUT_MS, /MachineGuid\s+REG_SZ\s+/i)
+    ?? tryCommand(win32.join(system32, 'wbem', 'WMIC.exe'),
+      ['csproduct', 'get', 'UUID', '/value'], HW_WMIC_TIMEOUT_MS, /UUID=/i)
+    ?? tryCommand(win32.join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+      ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance -ClassName Win32_ComputerSystemProduct).UUID'],
+      HW_CIM_TIMEOUT_MS, /^\s*/)
+  );
+}
+
 function _computeHardwareId(): string {
-  const p = platform();
+  const p = _hwIo.platform();
   try {
     if (p === 'win32') {
-      const r = spawnSync('wmic', ['csproduct', 'get', 'UUID', '/value'], {
-        encoding: 'utf-8', timeout: 2000, windowsHide: true,
-      });
-      if (r.status === 0 && r.stdout) {
-        const m = /UUID=([A-F0-9]{8}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{12})/i.exec(r.stdout);
-        if (m) return m[1]!;
-      }
+      const id = windowsMachineId();
+      if (id) return id;
     } else if (p === 'darwin') {
-      const r = spawnSync('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice'], {
-        encoding: 'utf-8', timeout: 2000,
-      });
+      const r = _hwIo.spawn('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice'], 2000);
       if (r.status === 0 && r.stdout) {
         const m = /"IOPlatformUUID"\s*=\s*"([^"]+)"/i.exec(r.stdout);
         if (m) return m[1]!;
@@ -345,8 +408,8 @@ function _computeHardwareId(): string {
     } else {
       // Linux: try DMI product_uuid (requires root on some distros but readable in most VMs)
       const dmi = '/sys/class/dmi/id/product_uuid';
-      if (existsSync(dmi)) {
-        const id = readFileSync(dmi, 'utf-8').trim();
+      if (_hwIo.exists(dmi)) {
+        const id = _hwIo.readText(dmi).trim();
         if (id) return id;
       }
     }
@@ -355,15 +418,15 @@ function _computeHardwareId(): string {
   // Level 2: /etc/machine-id (Linux, WSL, some containers)
   try {
     const machineId = '/etc/machine-id';
-    if (existsSync(machineId)) {
-      const id = readFileSync(machineId, 'utf-8').trim();
+    if (_hwIo.exists(machineId)) {
+      const id = _hwIo.readText(machineId).trim();
       if (id) return id;
     }
   } catch { /* fallthrough */ }
 
   // Level 3: primary NIC MAC address (cross-platform; skips loopback + virtual)
   try {
-    const ifaces = networkInterfaces();
+    const ifaces = _hwIo.networkInterfaces();
     for (const iface of Object.values(ifaces)) {
       if (!iface) continue;
       for (const addr of iface) {
@@ -416,9 +479,9 @@ function readStateFile(): StateFile {
   }
   const state: StateFile = parsed.data;
   // #2633: migrate existing state files to the hardware-bound fp_v2 fingerprint
-  // on first run of a binary that includes ADR-0051. NODE_ENV === 'test' skips
-  // the rewrite so test fixtures (which set their own fingerprint) are unaffected.
-  if (!state.fp_version && process.env['NODE_ENV'] !== 'test') {
+  // on first run of a binary that includes ADR-0051. #4633: the vitest setup turns
+  // the _stateMigration seam off so fixtures keep their own fingerprint.
+  if (!state.fp_version && _stateMigration.legacyFingerprint) {
     state.fingerprint = computeFingerprint(state.first_run);
     state.fp_version = 2;
     writeStateFileAtomic(state);
@@ -535,12 +598,27 @@ function signingPrivateSeed(): Buffer {
   return seed;
 }
 
+// #4598: build-time constant. buildBundle() in packages/swao/scripts/build-lib.mjs
+// defines it as `true` (esbuild `define`) for every bundle, so release and
+// binary bundles fold isReleaseBuild() to a literal `true`. Unbundled code
+// (vitest on source, tsc dist) leaves the identifier undeclared at runtime,
+// which the typeof check below treats as "not a release build".
+declare const __SWAO_RELEASE_BUILD__: boolean | undefined;
+
+/** Shortest key fingerprint accepted for the legacy prefix match (#2652, #4598). */
+const MIN_KEY_FP_LENGTH = 8;
+
+function isReleaseBuild(): boolean {
+  return typeof __SWAO_RELEASE_BUILD__ !== 'undefined' && __SWAO_RELEASE_BUILD__ === true;
+}
+
 function publicKeyHex(): string {
   // Production: use the baked-in constant. Tests: allow an override so
   // setup.ts can generate a fresh keypair per run without re-signing all
-  // fixtures. The override is honoured only when NODE_ENV === 'test',
-  // closing the door on production tampering.
-  if (process.env['NODE_ENV'] === 'test') {
+  // fixtures. The override is honoured only when NODE_ENV === 'test' and
+  // never in a bundled build (#4598); every entry point also sets
+  // NODE_ENV = 'production' at start-up.
+  if (!isReleaseBuild() && process.env['NODE_ENV'] === 'test') {
     const override = process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST'];
     if (override && override.length === 64) return override;
   }
@@ -600,7 +678,11 @@ function verifyKey(rawKey: string, localFp: string): LicensePayload {
 
   // #2652/#2665: accept exact match (16-char) or legacy prefix match (8-char)
   // so keys issued before the sprint-132 fp-length fix continue to work.
-  if (localFp !== payload.fp && !localFp.startsWith(payload.fp)) {
+  // #4598: the prefix form needs at least the 8 characters every legacy key
+  // carries; a shorter or missing fp matches no machine.
+  const keyFp = typeof payload.fp === 'string' ? payload.fp : '';
+  const prefixMatch = keyFp.length >= MIN_KEY_FP_LENGTH && localFp.startsWith(keyFp);
+  if (localFp !== keyFp && !prefixMatch) {
     throw new LicenseInvalidError(
       [
         'This license key was issued for a different machine.',

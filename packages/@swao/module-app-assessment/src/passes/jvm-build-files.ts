@@ -44,6 +44,7 @@
 
 import { readFileSync } from 'fs';
 import { listSourceFiles } from '@swao/core';
+import { ANDROID_PLUGIN_RE, isAndroidFolderPath } from './android-paths.js';
 
 // ---------------------------------------------------------------------------
 // Public model
@@ -112,6 +113,12 @@ export interface JvmProject {
 export interface CollectJvmProjectOptions {
   /** Same meaning as listSourceFiles maxDepth. Default 6 (service/module/sub/pom.xml). */
   maxDepth?: number;
+  /**
+   * #3493: skip the build files of an Android (mobile) app: an `android/` folder or a build file that
+   * applies the Android Gradle plugin (the shared rule of Pass 02). Pass 06 sets it; Pass 05 keeps the
+   * mobile app's dependencies in the SBOM.
+   */
+  excludeAndroid?: boolean;
 }
 
 const MAX_MANIFESTS = 300;
@@ -754,6 +761,45 @@ const CATALOG_PLUGIN_RE = /alias\s*\(\s*([a-z][A-Za-z0-9]*)\.plugins\.([A-Za-z0-
 
 interface GradleFileInput { rel: string; content: string }
 
+const GRADLE_ADD_RE = /^(\s*)add\s*\(\s*["']([A-Za-z][A-Za-z0-9]*)["']\s*,\s*/;
+
+function parenBalance(s: string): number {
+  let n = 0;
+  let quote: string | null = null;
+  for (const ch of s) {
+    if (quote) { if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(') n++;
+    else if (ch === ')') n--;
+  }
+  return n;
+}
+
+/**
+ * #3459: Gradle declarations as logical lines. A declaration whose
+ * parentheses stay open (`implementation(` on one line, the coordinate on the
+ * next) is joined with the following lines until they close (at most 12
+ * lines), and the `add("implementation", "g:a:v")` form is rewritten to
+ * `implementation("g:a:v")`, so the line parser sees both.
+ */
+export function gradleLogicalLines(src: string): string[] {
+  const raw = src.split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    let line = raw[i] ?? '';
+    let bal = parenBalance(line);
+    let k = 0;
+    while (bal > 0 && k < 12 && i + 1 < raw.length && /^\s*[A-Za-z][A-Za-z0-9]*\s*\(|^\s*add\s*\(/.test(line)) {
+      i++; k++;
+      const next = (raw[i] ?? '').trim();
+      line = `${line.replace(/\s+$/, '')} ${next}`;
+      bal = parenBalance(line);
+    }
+    out.push(line.replace(GRADLE_ADD_RE, (_m, ws: string, conf: string) => `${ws}${conf}(`));
+  }
+  return out;
+}
+
 function gradleVariables(content: string): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const line of content.split('\n')) {
@@ -848,7 +894,8 @@ function resolveGradle(
       out.dependencies.push(makeDep(group, artifact, version, catalogVersion?.declared ?? rawVersion, scope, source, 'gradle', true, f.rel));
     };
 
-    for (const rawLine of src.split('\n')) {
+    // #3459: multi-line declarations and the add("conf", ...) form as logical lines.
+    for (const rawLine of gradleLogicalLines(src)) {
       // One-line blocks: `dependencies { implementation 'g:a:v' }`.
       let line = rawLine;
       for (let k = 0; k < 4; k++) {
@@ -963,8 +1010,10 @@ export function collectJvmProject(sourcePath: string, opts: CollectJvmProjectOpt
   const versionFiles: Array<{ rel: string; name: string; content: string }> = [];
 
   for (const f of files) {
+    if (opts.excludeAndroid && isAndroidFolderPath(f.rel)) continue;
     const content = readCapped(f.abs, f.sizeBytes);
     if (content === null) continue;
+    if (opts.excludeAndroid && (f.name === 'build.gradle' || f.name === 'build.gradle.kts') && ANDROID_PLUGIN_RE.test(content)) continue;
     if (f.name === 'pom.xml') {
       poms.push({ rel: f.rel, model: parsePom(content) });
       out.manifests.push(f.rel);

@@ -43,7 +43,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: backup
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_BCM_1, KRITIS_DE_BCM_4]
+    controls: [KRITIS_DE_BCM_1, KRITIS_DE_BCM_4]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -53,13 +53,8 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: systems_management
-    controls: [KRITIS_DE_AST_1, KRITIS_DE_AST_4]
+    controls: [KRITIS_DE_AST_4]
     relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: itsm
-    controls: [KRITIS_DE_AST_1]
-    relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vpn
@@ -88,7 +83,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: load_balancer
-    controls: [KRITIS_DE_BCM_1, KRITIS_DE_AST_2, KRITIS_DE_BCM_2]
+    controls: [KRITIS_DE_BCM_1, KRITIS_DE_AST_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -108,47 +103,47 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: object_storage
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: block_storage
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: file_storage
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: hci_storage
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: postgresql
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: mysql
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: mariadb
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: sql_server
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: nosql_database
-    controls: [KRITIS_DE_BCM_5, KRITIS_DE_IDM_2]
+    controls: [KRITIS_DE_IDM_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

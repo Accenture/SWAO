@@ -50,6 +50,7 @@ controls:
       SWAO self-assessment: applied via CODEOWNERS + branch protection rules.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -70,6 +71,7 @@ controls:
       Applies to external contributions and maintainer commits alike.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -89,6 +91,7 @@ controls:
       Sigstore-attested release satisfies full credit. Scorecard weight: 4.
       SWAO self-assessment: SHA256SUMS published; Sigstore signing is a future goal.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -111,6 +114,7 @@ controls:
       per issue #2812 (gated).
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -131,6 +135,7 @@ controls:
       Scorecard weight: 7 (high). In CI: pin action tags to their commit SHA
       (e.g., uses: actions/checkout@abc1234..., not @v4).
     severity_default: critical
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -178,6 +183,7 @@ controls:
       file (.github/dependabot.yml or renovate.json) must be present and non-trivially
       configured (i.e., not disabled for all ecosystems).
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -198,6 +204,7 @@ controls:
       Scorecard weight: 3. SWAO self-assessment: CodeQL runs on PR and push to main
       via .github/workflows/codeql.yml.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -223,6 +230,7 @@ controls:
       Scorecard weight: 4. Top-level workflow permissions declaration is mandatory;
       job-level restrictions are additional best practice.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -243,6 +251,7 @@ controls:
       weight: 10 (critical). Any dangerous workflow pattern causes immediate check
       failure regardless of partial mitigations.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -263,6 +272,7 @@ controls:
       Sigstore) earns maximum credit.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -282,6 +292,7 @@ controls:
       to GitHub App webhooks, Slack integration webhooks, and any other callback
       URLs registered in repository settings.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -303,6 +314,7 @@ controls:
       Scorecard weight: 1. SWAO self-assessment: SECURITY.md exists at repo root
       per SPEC.md initial scaffolding. Cross-mapped to EU CRA CVD requirements.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -322,6 +334,7 @@ controls:
       vulnerability risk as security issues go unpatched. Scorecard weight: 1.
       An archived repository automatically fails this check regardless of other scores.
     severity_default: low
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -339,6 +352,7 @@ controls:
       Scorecard weight: 1. Badge is obtained at bestpractices.coreinfrastructure.org.
     severity_default: low
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -363,6 +377,7 @@ controls:
       applicable terms is an implicit requirement for PDE).
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -382,6 +397,7 @@ controls:
       key-person risk. Scorecard weight: 1. Not a hard security control but
       indicates project health and sustainable maintenance capacity.
     severity_default: low
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:

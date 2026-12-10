@@ -24,7 +24,7 @@ import { join, resolve } from 'path';
 import { load as loadYaml } from 'js-yaml';
 import { CredentialStore, LicenseGuard, writeCrawlSection } from '@swao/core';
 import { selfSpawnCommand, providerLabel as centralProviderLabel, providerColumns, parsePassRunningLine, parsePostStepLine, type PostStepLine } from '@swao/core';
-import { ConfirmPanel, CONFIRM_PANEL_KEYS, KEY_HINTS, PICKER_VISIBLE_COUNT, isAllowed, terminalFrameWidth, tone, tokenColor, useFlowNavigation, useOptionGuidance, type GuidanceEntry, type KeyHint, type LicenseStateView, type LicenseTier } from '@swao/tui-kit';
+import { ConfirmPanel, CONFIRM_PANEL_KEYS, KeyHints, KEY_HINTS, PICKER_VISIBLE_COUNT, isAllowed, terminalFrameWidth, tone, tokenColor, useFlowNavigation, useOptionGuidance, type GuidanceEntry, type KeyHint, type LicenseStateView, type LicenseTier } from '@swao/tui-kit';
 
 // SWAO_TUI_DEBUG=1 enables file-based TUI tracing to wsp/logs/tui-debug.log.
 // Never writes to stdout (would corrupt Ink's cursor tracking).
@@ -75,7 +75,10 @@ import { CRED_API_PREFIX, CRED_CONTINUE } from './lz-catalog-flow.js';
 import { renameAppYmlText } from './app-rename-yml.js';
 import { completedPassCount, isPassResultLine, lastPassName, passSubProgress } from '../../commands/pass-progress-line.js';
 import type { LocalConnectorInfo } from './shared/types.js';
-import { listLocalConnectors as sharedListLocalConnectors } from '@swao/module-llm-providers';
+import { listConnectors, listLocalConnectors as sharedListLocalConnectors, modelRates } from '@swao/module-llm-providers';
+import { appEstimateText, estimateAppRun, readAppRunCosts } from './app-run-estimate.js'; // #4620
+import { RUN_REVIEW_KEYS, RUN_REVIEW_PAID_GUIDANCE_HINT } from './shared/run-review.js'; // #4623
+import { providerListLabel } from './provider-list-label.js'; // #4619
 import {
   buildChildEnv,
   discoverCommunityRegimes,
@@ -129,6 +132,10 @@ const K_TOGGLE_CONFIRM_BACK: readonly KeyHint[] = KEY_HINTS.multiSelect;
 const K_NEXT_BACK: readonly KeyHint[] = [{ key: 'Enter', verb: 'next' }, { key: '←', verb: 'back' }, { key: 'Esc', verb: 'abort' }];
 const OP_DONE_KEYS: readonly KeyHint[] = [{ key: 'Enter', verb: 'next' }, { key: 'Esc', verb: 'abort' }];
 const K_PASSES: readonly KeyHint[] = [{ key: '↑↓', verb: 'select' }, { key: 'Space', verb: 'toggle' }, { key: 'A', verb: 'toggle', object: 'all' }, { key: 'Enter', verb: 'next' }, { key: '←', verb: 'back' }, { key: 'Esc', verb: 'abort' }];
+/** #4620 (owner decision 2026-12-06): the Review step says what Enter does there (shared with the LZ Catalog Review, #4623). */
+export const APP_REVIEW_KEYS: readonly KeyHint[] = RUN_REVIEW_KEYS;
+/** #4620 (Design 126 section 7.8): why Enter waits while the guidance is open; the key is shown by KeyHints (G-04). */
+export const APP_REVIEW_GUIDANCE_HINT = RUN_REVIEW_PAID_GUIDANCE_HINT;
 
 const PASS_OPTIONS = [
   { label: 'All passes (recommended)',                  value: 'all'     },
@@ -291,6 +298,8 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
   const [lzProvidersWithoutRegion, setLzProvidersWithoutRegion] = useState<string[]>([]);
   // #4564: a refused write of the primary landing zone (the run continues).
   const [lzPrimaryError, setLzPrimaryError] = useState<string | null>(null);
+  // #4620: the step that opened the Review step (its back target).
+  const [reviewFrom, setReviewFrom] = useState<AppPhase>('input-app-lz-provider');
   const [vcsUrl, setVcsUrl]       = useState('');
   const [vcsRef, setVcsRef]       = useState('');
   const [, setVcsSubdir] = useState('');
@@ -536,6 +545,8 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
 
     const allLines: string[] = [];
     let stopped = false;
+    // #4621: the child has ended (close or spawn error); leaving the run phase then stops nothing.
+    let exited = false;
     // #4267: per-line pass attribution and assess.app.pass.* events from the child's markers.
     const passTracker = createPassLineTracker();
     // #0996: Filter Node.js runtime deprecation warnings from third-party deps.
@@ -556,6 +567,10 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
       flushTimer = null;
     };
     const push = (chunk: Buffer) => {
+      // #4621: after a cancel the stream is still read (a child whose kill is slow or failed never
+      // blocks on a full pipe) but its late output is dropped: taskkill takes 2 to 3 s on Windows,
+      // and those lines must not reach the event log, the next run's output or its pass counters.
+      if (stopped) return;
       const text = chunk.toString();
       const newLines: string[] = [];
       // #2571: emit each output line to the NDJSON event log so the --- Output ---
@@ -639,14 +654,17 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
     // #0802: surface spawn failures as a normal failure state rather than an
     // unhandled 'error' event that terminates the process silently.
     child.on('error', (err) => {
+      exited = true;
+      if (stopped) return; // #4621: a cancelled run keeps the phase the cancel set
       setLines(prev => [...prev, `[error] Failed to start assessment process: ${err.message}`]);
       setCode(1);
       setDone(true);
       setPhase('done');
     });
     child.on('close', (exitCode) => {
+      exited = true;
       // #1686: flush any batched lines before signalling done.
-      if (flushTimer) { clearTimeout(flushTimer); flushPending(); }
+      if (flushTimer && !stopped) { clearTimeout(flushTimer); flushPending(); }
       // #2495: emit assess.app.complete before signalling done (different code from
       // subprocess's assessment.app.complete -- no double-entry, see #1782 rationale).
       // #4301: run_id, status, duration, passes run and not run, signals, caller.
@@ -692,10 +710,15 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
     });
     // #4256 (Design 126 section 7.6): leaving the run phase (cancel) or the screen stops the
     // child process tree (taskkill /T on Windows); the close handler then changes nothing.
+    // #4621: assess.app.cancelled records when the run was left (the close event follows when the
+    // child has ended), so a slow or failed stop is visible in the event log.
     return () => {
       stopped = true;
-      if (child.pid) void treeKillPid(child.pid); else child.kill();
+      if (!exited) try { logApp(app, 'info', 'assess.app.cancelled', 'Assessment run left; stopping the child process tree', { context: { caller: 'tui.app-assessment', pid: child.pid ?? null } }); } catch { /* best-effort */ }
+      if (!exited) { if (child.pid) void treeKillPid(child.pid); else child.kill(); }
       if (flushTimer) clearTimeout(flushTimer);
+      flushTimer = null;
+      pendingLines = [];
     };
   }, [phase]);
 
@@ -746,6 +769,9 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
 
 
   const guidanceOpenRef = useRef(false);
+  // #4620 (owner decision 2026-12-06, Design 126 section 7.8): the Review step does not read Enter
+  // while its guidance box is open (Enter there starts a paid run), so the open state re-renders.
+  const [guidanceOpen, setGuidanceOpen] = useState(false);
 
   // #4255 (Design 126 sections 7.4 and 7.5): Esc before the run aborts the flow
   // (AbortDialog once an app is chosen). The screen reads the keys itself (its
@@ -758,7 +784,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
     catch (e) { le = (e as Error).message; }
     return { subtitle: typeLabel, version, licenseState: ls, licenseError: le };
   }, [version]);
-  const onGuidanceOpenChange = (open: boolean): void => { guidanceOpenRef.current = open; nav.onGuidanceOpenChange(open); };
+  const onGuidanceOpenChange = (open: boolean): void => { guidanceOpenRef.current = open; setGuidanceOpen(open); nav.onGuidanceOpenChange(open); };
   /** The frame of a phase before the run: header, licence line, step bar, title (#4255). */
   const frame = { header: flowHeader, steps: APP_STEPS, current: APP_PHASE_STEP[phase], onGuidanceOpenChange, dialog: nav.dialog };
   // #4230: the credential list box follows the highlighted entry.
@@ -816,6 +842,59 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
     setPhase('preflight-llm');
   };
 
+  // #4620 (owner decision 2026-12-05): every way out of the Target LZ step opens the Review
+  // step; only its Enter starts the run (beginRun). `noLz`: the step was skipped or left
+  // empty, so the run has no landing-zone fit (the targets of an earlier round are dropped).
+  const toReview = (from: AppPhase, noLz = false): void => {
+    if (noLz) setAppLzCatTargets([]);
+    setReviewFrom(from);
+    setPhase('input-app-review');
+  };
+
+  /** #4620: the rows, subtitle and guidance of the Review step (read when it renders). */
+  const reviewView = (): { subtitle: string; rows: Array<{ label: string; value: string }>; guidance: GuidanceEntry } => {
+    const shortPasses = passes.includes('all') ? ALL_PASSES.split(',') : passes.filter(p => p !== 'all');
+    const longPasses = shortPasses.map(p => PASS_SHORT_TO_LONG[p] ?? p);
+    const appLlm = runAppLlmConfig(readAppLlmConfig(workspace, app), runLlmProvider);
+    // The LLM of this run as beginRun resolves it (the app setting, else the workspace one).
+    const connectorId = appLlm.connector ?? wsLlmConfig.connector;
+    const llmType = appLlm.type ?? wsLlmConfig.type;
+    let connector: ReturnType<typeof listConnectors>['connectors'][number]['file']['connector'] | undefined;
+    try { connector = connectorId ? listConnectors({ workspaceRoot: workspace ?? undefined }).connectors.find(c => c.file.connector.id === connectorId)?.file.connector : undefined; } catch { connector = undefined; }
+    const model = appLlm.model ?? wsLlmConfig.model ?? connector?.models.default;
+    const estimate = estimateAppRun({
+      passes: longPasses,
+      ...(connectorId ? { connector: connectorId } : {}),
+      ...(model ? { model } : {}),
+      ...(() => { const rates = model ? modelRates(connector, model) : undefined; return rates ? { rates } : {}; })(),
+      runs: readAppRunCosts(workspace, app),
+    });
+    const llmText = connectorId ? `${connectorId} / ${model ?? 'connector default model'}` : llmType ? `${llmType}${model ? ` / ${model}` : ''}` : detectedProvider;
+    const frameworks = regimes.includes('all') ? 'all installed frameworks' : regimes.length > 0 ? regimes.join(', ') : 'none (Pass 11 is skipped)';
+    const primary = readAppLzPrimaryState(workspace, app).primary;
+    const rows = [
+      { label: 'Application', value: app },
+      { label: 'Frameworks', value: frameworks },
+      { label: 'Passes', value: `${totalPasses}: ${passes.includes('all') ? 'all passes' : shortPasses.join(', ')}` },
+      { label: 'Targets', value: appLzCatTargets.length > 0 ? appLzCatTargets.join(', ') : 'none (no landing-zone fit in this run)' },
+      ...(appLzCatTargets.length > 0 ? [{ label: 'Primary', value: primary ?? 'none selected (the publication names the recommended target)' }] : []),
+      { label: 'LLM', value: estimate.basis === 'no-llm' ? `${llmText} (not called: no LLM pass selected)` : llmText },
+      { label: 'Estimated cost', value: appEstimateText(estimate) },
+    ];
+    return {
+      subtitle: estimate.basis === 'no-llm' ? 'The run makes no LLM call.' : 'The LLM passes of the run call the LLM; the cost is charged by the provider.',
+      rows,
+      guidance: {
+        title: 'Review',
+        what: 'What the run does and what its LLM calls cost. Confirming starts the run; going back keeps every choice. The primary landing zone is saved on its own step, never here.',
+        sections: [
+          { label: 'Cost basis', text: 'The newest earlier run of this app: the recorded cost of the selected LLM passes when it used the same model, else their tokens at the price of this model (connector file, bundled price or price table). Without an earlier run with LLM calls, or without a price, there is no estimate. Frameworks and inputs that differ from that run change the cost (Pass 11 makes one call per control batch).' },
+          { label: 'Cancel', text: 'The run screen cancels the run and returns here; the results so far are kept as a cancelled run.' },
+        ],
+      },
+    };
+  };
+
   // #2328: preflight LLM ping logic moved to PreflightLlmPhase (#2371).
 
   /** #4255 (section 7.1): in a text input the left arrow moves the text cursor; Shift+Tab goes back. */
@@ -834,7 +913,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
     if (phase === 'input-app-lz-region' && appLzRegionFilter) { setAppLzRegionFilter(''); return; }
     if (phase === 'input-app-credentials') setEditOnlyMode(false);
     if (phase === 'confirm-delete') setDeleteSelection([]);
-    const to = appBackPhase(phase, { hasLenses: (scaffold.lenses?.length ?? 0) > 0, reuseFromHub: playwrightUrlReuseOrigin === 'hub' });
+    const to = appBackPhase(phase, { hasLenses: (scaffold.lenses?.length ?? 0) > 0, reuseFromHub: playwrightUrlReuseOrigin === 'hub', reviewFrom });
     if (to) setPhase(to);
   };
   /** #4255 (section 7.10): an entry of the credential list (were the letter keys R, A, T, U, P, M, L and 1 to 9). */
@@ -1203,6 +1282,11 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
   // #4256: the run view (RunPanel) computes the stage percentage from the
   // passes done and the sub-progress of the current pass (run-view.ts).
 
+  // #4620 (Design 126 section 7.12): the Review reads run manifests, connector files and the app
+  // file once when it opens, never on each key press or render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const review = useMemo(() => (phase === 'input-app-review' ? reviewView() : null), [phase, app, passes, regimes, runLlmProvider, appLzCatTargets, totalPasses]);
+
   // ---- render phases ----
 
   // #2371: input-app phase delegates to shared AppPickerPhase component.
@@ -1265,7 +1349,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
               options={[...providerOptions, targetLzMarketScanOption(appLzMarketScan), TARGET_LZ_SKIP_OPTION]}
               onAction={(v) => {
                 if (v === TARGET_LZ_MARKET_SCAN) { setAppLzMarketScan(on => !on); return; }
-                if (v === TARGET_LZ_SKIP) beginRun();
+                if (v === TARGET_LZ_SKIP) toReview('input-app-lz-provider', true);
               }}
               showKeyHints={false}
               onCursorChange={onPickCursor}
@@ -1280,7 +1364,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
                 return last.length > 0 ? last : offered(lzLinkSeed?.providers ?? []);
               })()}
               onConfirm={(selected) => {
-                if (selected.length === 0) { beginRun(); return; }
+                if (selected.length === 0) { toReview('input-app-lz-provider', true); return; }
                 setAppLzCatProviders(selected);
                 setAppLzRegionFilter('');
                 setPhase('input-app-lz-region');
@@ -1293,7 +1377,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
               placeholder="aws"
               onSubmit={(raw) => {
                 const v = raw.trim();
-                if (!v) { beginRun(); return; }
+                if (!v) { toReview('input-app-lz-provider', true); return; }
                 setAppLzCatProviders([v]);
                 setAppLzRegionFilter('');
                 setPhase('input-app-lz-region');
@@ -1316,9 +1400,29 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
           subtitle={`App ${app}`}
           rows={[{ label: 'Targets', value: appLzCatTargets.join(', ') }]}
           risk={providersWithoutRegionNotice(lzProvidersWithoutRegion)}
-          onConfirm={() => { if (workspace) setPhase('input-app-lz-primary'); else beginRun(); }}
+          onConfirm={() => { if (workspace) setPhase('input-app-lz-primary'); else toReview('input-app-lz-gap'); }}
           active={!nav.dialogOpen}
         />
+      </FlowFrame>
+    );
+  }
+
+  // #4620 (owner decision 2026-12-05, Design 126 section 4.4): the Review step before the run.
+  // It names what the run does (app, frameworks, passes, targets, primary, LLM) and what its
+  // LLM calls cost where an estimate is available (app-run-estimate.ts, the price arithmetic
+  // of the LLM Assessment Review). Enter starts the run, the left arrow goes back to the step
+  // that opened it, Esc aborts.
+  if (phase === 'input-app-review') {
+    const r = review ?? reviewView();
+    return (
+      <FlowFrame {...frame} keys={APP_REVIEW_KEYS} guidance={{ entry: r.guidance }}>
+        <ConfirmPanel title="Start the Application Assessment" subtitle={r.subtitle} rows={r.rows} onConfirm={beginRun} active={!nav.dialogOpen && !guidanceOpen} />
+        {guidanceOpen && (
+          <Box flexDirection="column" marginTop={1}>
+            <Text {...tone('warning')} wrap="wrap">{APP_REVIEW_GUIDANCE_HINT}</Text>
+            <KeyHints hints={KEY_HINTS.guidanceClose} />
+          </Box>
+        )}
       </FlowFrame>
     );
   }
@@ -1348,7 +1452,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
                 try { logApp(app, 'info', 'assess.lz.primary.saved', `Primary landing zone ${v === LZ_PRIMARY_CLEAR ? 'cleared' : `set to ${v}`}`, { context: { app_id: app, primary: v === LZ_PRIMARY_CLEAR ? null : v } }); } catch { /* best-effort */ }
               }
               setLzPrimaryError(null);
-              beginRun();
+              toReview('input-app-lz-primary'); // #4620: saving the primary does not start the run
             }}
             active
           />
@@ -1372,7 +1476,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
         guidance: lzRegionRowGuidance(lzProviderName(pid), r, app),
       }));
     });
-    const providerLabel = truncateLabel(appLzCatProviders.map(pid => lzProviderName(pid)).join(', '), 30 + app.length);
+    const providerLabel = providerListLabel(appLzCatProviders, lzProviderName); // #4619
 
     if (allTargetOptions.length > FILTER_THRESHOLD && appLzRegionFilter === '') {
       return (
@@ -1433,7 +1537,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
                 onCursorChange={onPickCursor}
                 onConfirm={(selected) => {
                   tuiDebug(`input-app-lz-region:onConfirm selected=[${selected.join(',')}]`);
-                  if (selected.length === 0) { beginRun(); return; }
+                  if (selected.length === 0) { toReview('input-app-lz-region', true); return; }
                   setAppLzCatTargets(selected);
                   // #4285: a provider left without a region is named before the run.
                   const missing = providersWithoutRegion(appLzCatProviders, selected);
@@ -1445,7 +1549,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
                   }
                   // #4564: the primary landing zone step, before the run.
                   if (workspace) { setLzPrimaryError(null); setPhase('input-app-lz-primary'); return; }
-                  beginRun();
+                  toReview('input-app-lz-region');
                 }}
               />
             ) : (
@@ -1467,14 +1571,14 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
             placeholder="eu-central-1"
             onSubmit={(raw) => {
               const v = raw.trim();
-              if (!v) { beginRun(); return; }
+              if (!v) { toReview('input-app-lz-region', true); return; }
               const target = appLzCatProviders.length > 0
                 ? `${appLzCatProviders[0]}:${v}`
                 : v;
               setAppLzCatTargets([target]);
               // #4564: the manual entry path offers the primary landing zone step too (parity with the region picker).
               if (workspace) { setLzPrimaryError(null); setPhase('input-app-lz-primary'); return; }
-              beginRun();
+              toReview('input-app-lz-region');
             }}
             active
           />
@@ -2697,7 +2801,7 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
   // RunPanel in the flow frame; the stage line names the pass and the guidance
   // follows the run state. Esc asks (AbortDialog), then the run stops (child
   // tree killed by the run effect's cleanup) and the flow returns to the
-  // Target LZ step, the step that started the run, with the choices kept.
+  // Review step, the step that started the run (#4620), with the choices kept.
   if (phase === 'running' && !done) {
     return (
       <RunningPhase
@@ -2706,7 +2810,10 @@ export function AppAssessmentScreen({ onBack, version, scaffold, onChallenge }: 
         current={APP_PHASE_STEP.running}
         run={{ kind: 'application', app, passName, passSubLabel, completed: completedPasses, total: totalPasses, postStep }}
         lines={displayLines}
-        onCancel={() => setPhase('input-app-lz-provider')}
+        // #4620 (owner decision 2026-12-06, Design 126 section 7.6): a cancel returns to the step that
+        // opened the Review (the primary step with a workspace), never to the Review itself, so Esc,
+        // Enter (confirm the cancel), Enter cannot start a new paid run.
+        onCancel={() => setPhase(reviewFrom)}
         onGuidanceOpenChange={(open) => { guidanceOpenRef.current = open; }}
       />
     );

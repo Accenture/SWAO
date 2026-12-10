@@ -32,6 +32,11 @@
 // read or written. The AWS config file is read for the profile only
 // (sso_start_url, sso_region, sso_account_id, sso_role_name, sso_session).
 //
+// #4618: the sign-in (`signInAwsSso`) and the role credentials are separate
+// steps, so one device sign-in per (start URL, SSO region) serves the role
+// credentials of every scope of that start URL. The access token lives only
+// in the closure of the returned session handle for the duration of the refresh.
+//
 // UNVERIFIED LIVE (written without access to the AWS documentation; the
 // owner's live SSO login is the acceptance test):
 //   POST https://oidc.<sso_region>.amazonaws.com/client/register
@@ -280,11 +285,46 @@ export function awsSsoExpiration(v: unknown): string | undefined {
 }
 
 /**
+ * #4618: the key of one SSO sign-in: the start URL (without trailing slashes)
+ * and the SSO region. Profiles with the same key (the legacy form and the
+ * sso-session form alike) are served by one device sign-in.
+ */
+export function awsSsoSignInKey(p: Pick<AwsSsoProfile, 'startUrl' | 'ssoRegion'>): string {
+  return `${stripTrailing(p.startUrl.trim(), '/')}|${p.ssoRegion.trim().toLowerCase()}`;
+}
+
+/**
+ * #4618: a signed-in SSO session. The access token stays inside the closure
+ * of `roleCredentials`; it is never returned, logged or written anywhere and
+ * is dropped with the handle when the refresh ends.
+ */
+export interface AwsSsoSession {
+  /** GetRoleCredentials of one account and role with the session's access token. */
+  roleCredentials(accountId: string, roleName: string): Promise<AwsSsoRoleCredentials>;
+}
+
+export type AwsSsoSignInOptions = Omit<AwsSsoFlowOptions, 'profile'> & {
+  /** The start URL and SSO region of the sign-in (account and role are not needed for it). */
+  profile: Pick<AwsSsoProfile, 'startUrl' | 'ssoRegion'>;
+};
+
+/**
  * Runs the device authorisation flow for one profile and returns the role
  * credentials. Polls the token endpoint every `interval` seconds (plus 5 s
  * per slow_down) until the sign-in, a refusal or the expiry of the code.
  */
 export async function runAwsSsoDeviceFlow(opts: AwsSsoFlowOptions): Promise<AwsSsoRoleCredentials> {
+  const session = await signInAwsSso(opts);
+  return session.roleCredentials(opts.profile.accountId, opts.profile.roleName);
+}
+
+/**
+ * #4618: the device sign-in alone (client registration, device authorisation,
+ * token polling). Returns a session handle whose `roleCredentials` reads the
+ * role credentials of any account and role the signed-in user may use, so one
+ * sign-in serves every scope of the same start URL and SSO region.
+ */
+export async function signInAwsSso(opts: AwsSsoSignInOptions): Promise<AwsSsoSession> {
   const sleep = opts.sleep ?? defaultSleep;
   const now = opts.now ?? Date.now;
   const oidc = stripTrailing(opts.oidcBaseUrl ?? awsSsoOidcBaseUrl(opts.profile.ssoRegion), '/');
@@ -337,15 +377,21 @@ export async function runAwsSsoDeviceFlow(opts: AwsSsoFlowOptions): Promise<AwsS
     }
   }
 
-  const q = new URLSearchParams({ role_name: opts.profile.roleName, account_id: opts.profile.accountId });
-  const role = await send(opts.transport, `${portal}/federation/credentials?${q.toString()}`, { method: 'GET', headers: { accept: 'application/json', 'x-amz-sso_bearer_token': accessToken } });
-  check('role credentials request', role);
-  const rc = role.body['roleCredentials'];
-  const r = rc && typeof rc === 'object' ? rc as Record<string, unknown> : {};
-  const accessKeyId = str(r['accessKeyId']);
-  const secretAccessKey = str(r['secretAccessKey']);
-  const sessionToken = str(r['sessionToken']);
-  const expiresAt = awsSsoExpiration(r['expiration']);
-  if (!accessKeyId || !secretAccessKey || !sessionToken || !expiresAt) throw new AwsSsoRefreshError('protocol', 'the AWS sign-in returned incomplete role credentials; nothing was stored');
-  return { accessKeyId, secretAccessKey, sessionToken, expiresAt };
+  const token = accessToken;
+  const transport = opts.transport;
+  return {
+    async roleCredentials(accountId: string, roleName: string): Promise<AwsSsoRoleCredentials> {
+      const q = new URLSearchParams({ role_name: roleName, account_id: accountId });
+      const role = await send(transport, `${portal}/federation/credentials?${q.toString()}`, { method: 'GET', headers: { accept: 'application/json', 'x-amz-sso_bearer_token': token } });
+      check('role credentials request', role);
+      const rc = role.body['roleCredentials'];
+      const r = rc && typeof rc === 'object' ? rc as Record<string, unknown> : {};
+      const accessKeyId = str(r['accessKeyId']);
+      const secretAccessKey = str(r['secretAccessKey']);
+      const sessionToken = str(r['sessionToken']);
+      const expiresAt = awsSsoExpiration(r['expiration']);
+      if (!accessKeyId || !secretAccessKey || !sessionToken || !expiresAt) throw new AwsSsoRefreshError('protocol', 'the AWS sign-in returned incomplete role credentials; nothing was stored');
+      return { accessKeyId, secretAccessKey, sessionToken, expiresAt };
+    },
+  };
 }

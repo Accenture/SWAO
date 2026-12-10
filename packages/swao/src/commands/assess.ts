@@ -47,7 +47,7 @@ import type { PortfolioRunDeps, PortfolioResult } from '@swao/module-portfolio';
 // import { PlaywrightCrawlProvider } from '../crawl/playwright-driver.js';
 import { writeParityBaseline } from '../crawl/parity-baseline.js';
 import { findWorkspace, invalidLzTargetEntries, setWorkspaceRoot, lzCatalogueFitFileName } from '@swao/core';
-import { removedAssessmentKeyWarnings } from '@swao/core'; // #4568
+import { removedAssessmentKeyWarnings, removedDispositionWarnings } from '@swao/core'; // #4568, #3451
 import { providerLabel } from '@swao/core';
 // Pass 10 (DYNAMIC) and Pass 23 (LZR) are dispatched directly (they take
 // orchestrator-supplied inputs beyond PassContext). The 12 uniform passes are
@@ -65,6 +65,8 @@ import type { PassNotRunEntry, PassDegradedEntry } from '@swao/core';
 // first (Consultant/Enterprise tier + completed-App-Assessment precondition);
 // the run-loop engine lands with #1421..#1426.
 import { llmAssessmentType, runLlmAssessment, LlmAssessmentGateError, EnginePendingError, createLegRecorderFromEnv, orchestrateLegs, runCostText } from '@swao/module-llm-assessment';
+import type { LlmRunStatus } from '@swao/module-llm-assessment';
+import { llmRunExitCode } from './llm-run-exit-code.js';
 import type { ResolvedLeg, ChallengePassResult } from '@swao/module-llm-assessment';
 import { serviceAssessmentType, planServicePasses, buildServiceScopeCoverage, formatSkippedSummary, buildPortfolioSummary, alignServiceRunSevenR, countPortfolioApps, discoverApplicationApps, runBinaryAnalysis, type ServicePassPlan, type PortfolioBuildStats } from '@swao/module-service-assessment';
 import { SwaoYmlLlmAssessmentSchema } from '@swao/core';
@@ -89,6 +91,7 @@ import { AssessmentTypeRouter, UnknownAssessmentTypeError, deriveConstraints, re
 import { createLlmProvider, getLastGatewayProvenance, LlmCacheLayer, UsageTrackingLlmProvider, mergeUsage, LlmConnectivityError, getConnector, resolveModelAlias } from '@swao/module-llm-providers';
 import type { LlmProviderConfig } from '@swao/module-llm-providers';
 import { preflightLlmProvider, llmUnavailableWarning } from './assess-llm-preflight.js';
+import { lzLiveComplianceEvaluator } from './lz-live-compliance.js'; // #4643
 import { setAllowlist, setScrubPersonName } from '../util/redact-pre-llm.js';
 import { beginRun as beginRedactionRun, flushRedactionReport } from '@swao/core';
 import { shortenProfilePath, formatPassMarker, passMarkersEnabled, passLabel as passLineLabel, type PassMarker } from '@swao/core';
@@ -97,7 +100,7 @@ import { setPassProgressSink, createRunHeartbeat, appSourceRoot, type PassProgre
 import { beginSourceScopeRun, endSourceScopeRun, getSourceScope, listInputFiles, sourceTreeHasFiles } from '@swao/core'; // #3428
 import { scopeTestCodeMode, applyTestCodeMarker } from '@swao/core'; // #3403
 import { readRunCodeHealthSetting, readRunTestCodeSetting, testCodeFilesAssessed } from './assess-test-code.js'; // #3403, #3487
-import { scrubRunDirectory } from '../util/report-scrub.js';
+import { scrubRunDirectory, scrubSummaryLine, scrubCompleteContext, type ScrubRunDirectoryResult } from '../util/report-scrub.js';
 import { PassTraceCollector, writePassLlmTraces } from '../util/llm-trace-writer.js';
 import { buildAuthenticatedCloneUrl, diagnoseCloneFailure, type VcsTokenScheme } from '../providers/vcs/auth.js';
 import { buildCloneArgs, buildCloneEnv, runGitClone, redactVcsUrl, cloneTimeoutMsFromVcs } from '../providers/vcs/clone.js';
@@ -651,7 +654,7 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
     .command('assess')
     .description('Run WSP assessment passes against a workspace app (inv, state, data, ctx, sbom, tf, egr, crypto, synth, comp, blocks, scope). Pass 11 (comp) and Pass 12 (blocks) require an LLM key. Use --portfolio to assess all apps in one run (Enterprise).')
     .option('--app <appId>', 'Application ID to assess (required unless --portfolio)')
-    .option('--type <type>', 'Assessment type: application (default), service, landing-zone-catalog, landing-zone-live (with --lz), llm. Overrides assessment.type in .swao.yml. For Service Portfolio Assessment use the swao service command. Use landing-zone (deprecated) as alias for landing-zone-catalog. Legacy types (audit, hybrid) print a coming-soon notice.')
+    .option('--type <type>', 'Assessment type: application (default), service, landing-zone-catalog, landing-zone-live (with --lz), llm. Overrides assessment.type in .swao.yml. For Service Portfolio Assessment use the swao service command. Use landing-zone (deprecated) as alias for landing-zone-catalog. Legacy types (audit, hybrid) print a coming-soon notice. With llm the exit code is 0 when every leg completed, 1 for a partial or failed run and 130 for a cancelled run.')
     .option('--workspace <path>', 'Portfolio workspace directory (default: cwd)')
     .option(
       '--passes <list>',
@@ -802,6 +805,15 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
             checks: loadLzrChecksCatalogue(), swaoVersion: SWAO_VERSION, cwd: workspaceRoot,
             // #4050 (Design 120 section 8.4): landing-zones/<lz-id>/ingestion/ through the Pass 00 routing.
             ingestOrganisationalDocuments: async (lzDir) => listIngestedDocuments(await runIngestPrePass({ workspacePath: lzDir, assessedAt: new Date().toISOString() }), lzDir),
+            // #4643 (Design 120 section 8.5): Pass 11 over the posture signals, with the workspace LLM.
+            evaluateCompliance: lzLiveComplianceEvaluator({
+              llmConfig: (() => {
+                try { return readLlmPrimaryConfig((load(readFileSync(join(workspaceRoot, '.swao.yml'), 'utf-8')) ?? {}) as Record<string, unknown>); } catch { return undefined; }
+              })(),
+              cache: opts.cache !== false,
+              // #4643: --skip-llm guarantees no LLM call on this path too.
+              skipLlm: opts.skipLlm === true,
+            }),
           });
           process.exit(code);
         }
@@ -1017,6 +1029,8 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
         // #4568: assessment.egress.declared / assessment.vendor_sdk.declared were removed in favour
         // of source evidence; a file that still carries them gets one warning per key and they are ignored.
         for (const w of removedAssessmentKeyWarnings(assessmentCfg)) console.warn(`[warn] ${w}`);
+        // #3451: the analyst 7R override (disposition.seven_r) was removed; SWAO sets the 7R.
+        for (const w of removedDispositionWarnings(swaoYml)) console.warn(`[warn] ${w}`);
         const requestedType = opts.type ?? (assessmentCfg?.['type'] as string | undefined);
         const assessRouter = new AssessmentTypeRouter();
         assessRouter.register(appAssessmentType);
@@ -1113,6 +1127,9 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
                 costSource: legCostSource(l.connector),
               };
             }));
+            // #4514: the run status decides the exit code; it stays failed when the
+            // engine returns without an orchestration.
+            let llmRunStatus: LlmRunStatus = 'failed';
             const result = await runLlmAssessment(
               {
                 appId: opts.app,
@@ -1301,6 +1318,7 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
                   },
                 });
                 console.log('');
+                llmRunStatus = orchestration.status;
                 // #4243: a run with a failed leg never reports "complete".
                 console.log(`[llm-assessment] ${orchestration.status}: ${orchestration.records.length} calls across ${legs.length} legs, ${orchestration.findingsCount} finding(s)`);
                 // #4372 follow-up: the run cost says how many calls had no price.
@@ -1362,7 +1380,8 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
             // #3440: one write attempt; a failure logs
             // assess.post_run.assessment_counter.failed and prints one warning.
             incrementAssessmentCounterStep(undefined, () => LicenseGuard.load().incrementAssessmentCount(), undefined, { app: llmAppId, assessmentType: 'llm' });
-            process.exit(0);
+            // #4514: complete 0, partial and failed 1, cancelled 130.
+            process.exit(llmRunExitCode(llmRunStatus));
           } catch (err) {
             const e = err as Error;
             if (e instanceof EnginePendingError) {
@@ -3717,16 +3736,14 @@ export function registerAssess(program: Command, deps: AssessDeps): void {
         // counts (the SKIP_BASENAMES list in report-scrub.ts also
         // protects it; this ordering is belt + braces).
         try {
+          // #4507: the line and the complete event report the values redacted by kind,
+          // not a length delta (negative when placeholders are longer than the values).
+          let scrubResult: ScrubRunDirectoryResult | undefined;
           postRun.step('pii_scrub', () => {
-            const scrubResult = scrubRunDirectory(runDir);
-            if (scrubResult.files_scrubbed > 0) {
-              console.log(
-                `[ok]  PII scrub  ->  ${scrubResult.files_scrubbed}/${scrubResult.files_scanned} files, ` +
-                  `${scrubResult.total_chars_removed} chars removed`,
-              );
-            }
+            scrubResult = scrubRunDirectory(runDir);
+            if (scrubResult.files_scrubbed > 0) console.log(scrubSummaryLine(scrubResult));
             flushRedactionReport(join(runDir, 'redaction-report.json'));
-          });
+          }, undefined, () => (scrubResult ? scrubCompleteContext(scrubResult) : {}));
         } catch (e) {
           console.warn(`[warn] PII scrub / report flush failed: ${(e as Error).message}`);
         }

@@ -15,7 +15,7 @@
 
 import { basename, dirname, resolve } from 'path';
 import { existsSync, readFileSync } from 'fs';
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import {
   resolveClaudeDesktopConfigs,
   claudeDesktopConfigPath as resolveEffectiveConfigPath,
@@ -124,6 +124,75 @@ export function runVersionCheckDetail(binaryPath: string, opts: VersionCheckOpts
   return { outcome: 'slow' };
 }
 
+/** #4614: how the async check starts the binary; 'cmd' is the win32 default, 'direct' elsewhere. */
+export type VersionCheckLaunch = 'direct' | 'cmd';
+
+export interface VersionCheckAsyncOpts extends VersionCheckOpts {
+  /** Defaults to 'cmd' on win32 and 'direct' elsewhere. */
+  launch?: VersionCheckLaunch;
+}
+
+/**
+ * #4614: the `cmd.exe` relay that starts `<binary> [argsPrefix] --version` on win32. The command
+ * line is constant; the binary path and the prefix arguments travel in environment variables, so
+ * no value from a Claude Desktop config is ever parsed as a command. `cmd /c` returns the exit
+ * code of the binary.
+ */
+export function cmdRelayLaunch(binaryPath: string, argsPrefix: ReadonlyArray<string> = [], base: NodeJS.ProcessEnv = process.env): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
+  const env: NodeJS.ProcessEnv = { ...selfSpawnEnv(base), SWAO_PROBE_BIN: binaryPath };
+  const quoted = ['"%SWAO_PROBE_BIN%"'];
+  argsPrefix.forEach((a, i) => { env[`SWAO_PROBE_A${i}`] = a; quoted.push(`"%SWAO_PROBE_A${i}%"`); });
+  return { command: base['ComSpec'] ?? 'cmd.exe', args: [`/d /v:off /s /c "${quoted.join(' ')} --version"`], env };
+}
+
+/**
+ * #4614: runVersionCheckDetail without blocking the health check on a binary that does not start.
+ *
+ * On a Windows notebook whose endpoint protection holds the SWAO exe at start (#4609), the
+ * CreateProcess call for that exe does not return: spawnSync never ends, an async spawn blocks the
+ * event loop so no timer fires, and a worker thread does not help because process exit waits for
+ * the blocked worker. What works is a relay: on win32 the check starts `cmd.exe`, which starts the
+ * binary. The relay starts at once, and at the timeout it is stopped and released (unref), so the
+ * outcome is 'slow' within the timeout whatever the binary does. On other platforms the binary is
+ * started directly (spawn does not block there). When a stop is refused the retry is skipped.
+ */
+export async function runVersionCheckDetailAsync(binaryPath: string, opts: VersionCheckAsyncOpts = {}): Promise<VersionCheckDetail> {
+  const timeout = opts.timeoutMs ?? VERSION_CHECK_TIMEOUT_MS;
+  const attempts = Math.max(1, opts.attempts ?? 2);
+  const launch: VersionCheckLaunch = opts.launch ?? (process.platform === 'win32' ? 'cmd' : 'direct');
+  type Attempt = VersionCheckDetail | { timedOut: true; stopped: boolean };
+  const once = (): Promise<Attempt> => new Promise((resolveAttempt) => {
+    let settled = false;
+    const settle = (a: Attempt): void => { if (!settled) { settled = true; clearTimeout(timer); resolveAttempt(a); } };
+    let child: ChildProcess;
+    try {
+      if (launch === 'cmd') {
+        const relay = cmdRelayLaunch(binaryPath, opts.argsPrefix ?? []);
+        child = spawn(relay.command, relay.args, { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true, env: relay.env });
+      } else {
+        child = spawn(binaryPath, [...(opts.argsPrefix ?? []), '--version'], { stdio: 'ignore', windowsHide: true, env: selfSpawnEnv() });
+      }
+    } catch (e) {
+      resolveAttempt({ outcome: 'failed', reason: `spawn_error_${(e as NodeJS.ErrnoException).code ?? 'unknown'}` });
+      return;
+    }
+    const timer = setTimeout(() => {
+      let stopped = false;
+      try { stopped = child.kill(); } catch { stopped = false; }
+      child.unref();
+      settle({ timedOut: true, stopped });
+    }, timeout);
+    child.once('error', (err: NodeJS.ErrnoException) => settle({ outcome: 'failed', reason: `spawn_error_${err.code ?? 'unknown'}` }));
+    child.once('exit', (code) => settle(code === 0 ? { outcome: 'ok' } : { outcome: 'failed', reason: `exit_code_${code ?? 'none'}` }));
+  });
+  for (let i = 0; i < attempts; i++) {
+    const a = await once();
+    if (!('timedOut' in a)) return a;
+    if (!a.stopped) break;
+  }
+  return { outcome: 'slow' };
+}
+
 function toDetail(v: boolean | VersionCheckOutcome | VersionCheckDetail): VersionCheckDetail {
   if (v === true) return { outcome: 'ok' };
   if (v === false) return { outcome: 'failed' };
@@ -210,14 +279,41 @@ export function formatStaleEntry(e: McpStaleEntry): string {
   return `${e.kind} config ${e.configPath} points at ${e.commandPath} (${why})`;
 }
 
+/**
+ * #4614: the MCP probe up to the `--version` check of the registered binary: either a final
+ * result (nothing to start), or the command to check and how the check outcome finishes it.
+ */
+type McpProbePlan =
+  | { done: McpProbeResult }
+  | { commandPath: string; finish: (detail: VersionCheckDetail) => McpProbeResult };
+
+/** Synchronous form (tests inject `versionRunner`); production uses buildMcpProbeAsync (#4614). */
 export function buildMcpProbe(opts?: BuildMcpProbeOpts): McpProbeResult {
+  const plan = planMcpProbe(opts);
+  if ('done' in plan) return plan.done;
+  const checkVersion = opts?.versionRunner ?? ((cmd: string) => runVersionCheckDetail(cmd));
+  return plan.finish(toDetail(checkVersion(plan.commandPath)));
+}
+
+/**
+ * #4614: the health check's MCP probe. The `--version` check runs asynchronously and gives up at
+ * its timeout without waiting for the child to exit, so a binary that hangs at start and cannot be
+ * stopped (endpoint protection, #4609) yields `binary_slow` instead of blocking the health check.
+ */
+export async function buildMcpProbeAsync(opts?: BuildMcpProbeOpts): Promise<McpProbeResult> {
+  const plan = planMcpProbe(opts);
+  if ('done' in plan) return plan.done;
+  const detail = opts?.versionRunner ? opts.versionRunner(plan.commandPath) : await runVersionCheckDetailAsync(plan.commandPath);
+  return plan.finish(toDetail(detail));
+}
+
+function planMcpProbe(opts?: BuildMcpProbeOpts): McpProbePlan {
   const candidates: ClaudeDesktopConfigCandidate[] = opts?.configPathOverride
     ? [{ path: opts.configPathOverride, kind: 'conventional', effective: true }]
     : (opts?.configCandidates ?? resolveClaudeDesktopConfigs());
   const effective = candidates.find((c) => c.effective) ?? candidates[0]!;
   const configPath = effective.path;
 
-  const checkVersion = opts?.versionRunner ?? ((cmd: string) => runVersionCheckDetail(cmd));
   const runningBinary = opts && 'runningBinary' in opts ? (opts.runningBinary ?? null) : defaultRunningBinary();
 
   // #0154: when this probe runs inside a subprocess spawned by the SWAO
@@ -227,7 +323,7 @@ export function buildMcpProbe(opts?: BuildMcpProbeOpts): McpProbeResult {
   // when the Claude Desktop config has stale paths from a prior binary
   // location.
   if (process.env['SWAO_MCP_CONTEXT'] === '1') {
-    return { status: 'ok', configPath, commandPath: process.execPath };
+    return { done: { status: 'ok', configPath, commandPath: process.execPath } };
   }
 
   // #3163: check every config, not only the effective one, so a SWAO entry
@@ -260,20 +356,20 @@ export function buildMcpProbe(opts?: BuildMcpProbeOpts): McpProbeResult {
   const stale = staleEntries.length > 0;
 
   if (!effectiveExists) {
-    return { ...base, status: stale ? 'stale_entry' : 'not_installed', commandPath: staleEntries[0]?.commandPath ?? null };
+    return { done: { ...base, status: stale ? 'stale_entry' : 'not_installed', commandPath: staleEntries[0]?.commandPath ?? null } };
   }
   if (!effectiveEntry.parsed || !effectiveEntry.command) {
-    return { ...base, status: 'missing_entry', commandPath: null };
+    return { done: { ...base, status: 'missing_entry', commandPath: null } };
   }
   const commandPath = effectiveEntry.command;
   if (!existsSync(commandPath)) {
-    return { ...base, status: 'binary_not_found', commandPath };
+    return { done: { ...base, status: 'binary_not_found', commandPath } };
   }
   // #3295: a node-registered entry also needs its SWAO entry script.
   if (effectiveEntry.script !== null && !existsSync(effectiveEntry.script)) {
-    return { ...base, status: 'binary_not_found', commandPath: effectiveEntry.script };
+    return { done: { ...base, status: 'binary_not_found', commandPath: effectiveEntry.script } };
   }
-  const detail = toDetail(checkVersion(commandPath));
+  const finish = (detail: VersionCheckDetail): McpProbeResult => {
   const version = detail.outcome;
   if (version === 'failed') {
     return { ...base, status: 'binary_unreachable', commandPath, reason: detail.reason ?? 'not_reported' };
@@ -285,4 +381,6 @@ export function buildMcpProbe(opts?: BuildMcpProbeOpts): McpProbeResult {
     return { ...base, status: 'binary_slow', commandPath };
   }
   return { ...base, status: stale ? 'stale_entry' : 'ok', commandPath };
+  };
+  return { commandPath, finish };
 }

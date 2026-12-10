@@ -21,6 +21,8 @@ overrides:
   hono: '>=4.13.16'
   # GHSA-37g9-w4hg-h9qr (ws < 8.23.0, HIGH, memory exhaustion via unbounded pong responses; via ink), v1.7.2
   ws: '>=8.23.0 <9.0.0'
+  # GHSA-2756-j7rr-9464 (unzipper <= 0.12.3, HIGH, zip slip via sibling-prefix path bypass; via exceljs), sprint 161
+  unzipper: '>=0.12.4 <0.13.0'
   vite: '>=8.1.6 <9.0.0'
   vitest: '>=4.1.12 <5.0.0'
   '@vitest/mocker': '>=4.1.12 <5.0.0'
@@ -62,7 +64,7 @@ overrides:
   # Scoped to the two non-premium paths: @fastify/static (runtime, glob 13 -> 14 pulls minimatch 11)
   # and typescript-eslint (development only). The premium exceljs > archiver path (glob 7, minimatch
   # 3 and 5, also bundled in Community) cannot take an 8-major jump; accepted in auditConfig.ignoreGhsas below (#3560).
-  '@fastify/static>glob': '>=14.0.2 <15.0.0'
+  '@fastify/static>glob': '>=14.0.6 <15.0.0'
   '@typescript-eslint/typescript-estree>minimatch': '>=11.0.7 <12.0.0'
   # GHSA-cf2h-pxjq-68xw (minimatch 11.0.0 to 11.0.6, HIGH, quadratic compile time; reaches the runtime via
   # @fastify/static > glob > minimatch), v1.7.2. Scoped to the 11.x line so minimatch 3 and 5 keep their major.

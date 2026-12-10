@@ -21,7 +21,7 @@
 // a prompt, a log event or an error message. A local http server on port 0 is
 // the mock; no AWS endpoint and no real AWS config is touched.
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -372,6 +372,8 @@ describe('refreshAwsSsoScope: vault write of one AWS session-keys scope (#4459)'
     closeServer = m.close;
     const base = { workspaceRoot: h.ws, lzId: 'aws-prod', scopeId: 'platform', store: h.store, env: {}, home: h.home, transport, oidcBaseUrl: `${m.base}/oidc`, portalBaseUrl: `${m.base}/portal`, onPrompt: () => {}, sleep: async () => {}, now: () => 0 };
     await expect(refreshAwsSsoScope(base)).rejects.toThrow(/more than one SSO profile fits/);
+    // #4612: the warning carries kind and reason in one line.
+    expect(events.filter((x) => x.code === 'lz.credentials.refresh').at(-1)?.message).toMatch(/stopped \(profile\): more than one SSO profile fits \(legacy-ro, session-ro\)/);
     expect(awsSsoProfilesForScope(base).map((p) => p.name)).toEqual(['legacy-ro', 'session-ro']);
 
     writeFileSync(join(h.ws, '.swao.yml'), noTarget('        aws_profile: session-ro'));
@@ -393,6 +395,10 @@ describe('refreshAwsSsoScope: vault write of one AWS session-keys scope (#4459)'
 });
 
 describe('swao lz credentials refresh (#4459, CLI)', () => {
+  // #4582: the first cold import of the CLI module took more than the 5 s test timeout under
+  // full-suite load; load it once here with an own timeout, the tests then reuse the module.
+  beforeAll(async () => { await import('../../cli.js'); }, 60_000);
+
   const YML = ['name: demo', 'landing_zones:', '  - id: aws-prod', '    provider: aws', '    scopes:', '      - id: platform', '        kind: platform', '        auth: session-keys', '        regions: [eu-central-1]', '        target:', `          account: "${ACCOUNT}"`, ''].join('\n');
 
   it('prints the URL and the code, then the stored field names and the expiry; never a value', async () => {
@@ -460,6 +466,63 @@ describe('swao lz credentials refresh (#4459, CLI)', () => {
     expect(isAwsSignInUrl('file:///etc/passwd')).toBe(false);
   });
 
+  it('#4496: logs lz.credentials.signin_url.opened with the outcome and the host only (opened, not started, --no-browser)', async () => {
+    const { lzCredentialsRefreshAction } = await import('../../cli.js');
+    const run = async (o: { browser?: boolean }, openUrl?: (u: string) => boolean): Promise<Array<Record<string, unknown>>> => {
+      const ws = tempDir('swao-sso-cli-ws-');
+      writeFileSync(join(ws, '.swao.yml'), YML);
+      const home = tempDir('swao-sso-cli-home-');
+      mkdirSync(join(home, '.aws'), { recursive: true });
+      writeFileSync(join(home, '.aws', 'config'), CONFIG);
+      const m = await mockServer([TOKEN_OK]);
+      events.length = 0;
+      const deps = { cwd: ws, store: new CredentialStore(tempDir('swao-sso-cli-vault-')), env: {}, fetchImpl: transport, out: () => {}, err: () => {}, guard: { requireFeature: () => undefined } };
+      try {
+        expect(await lzCredentialsRefreshAction('aws-prod', 'platform', o, deps, { home, oidcBaseUrl: `${m.base}/oidc`, portalBaseUrl: `${m.base}/portal`, sleep: async () => {}, now: () => 0, ...(openUrl ? { openUrl } : {}) })).toBe(0);
+      } finally { await m.close(); }
+      return events.filter((e) => e.code === 'lz.credentials.signin_url.opened').map((e) => ({ level: e.level, ...e.context }));
+    };
+    const opened = await run({}, () => true);
+    expect(opened).toEqual([{ level: 'info', lz_id: 'aws-prod', scope_id: 'platform', outcome: 'opened', ok: true, host: 'device.sso.example' }]);
+    expect(JSON.stringify(opened)).not.toContain(USER_CODE);
+    expect(await run({}, () => false)).toMatchObject([{ level: 'warn', outcome: 'host_not_allowed', ok: false }]);
+    expect(await run({ browser: false }, () => { throw new Error('must not open'); })).toMatchObject([{ level: 'info', outcome: 'skipped_no_browser', ok: false }]);
+    // Without an opener (library use, tests) there is nothing to record.
+    expect(await run({})).toEqual([]);
+  });
+
+  it('#4496: the interactive CLI asks to store a profile the scope does not name yet; Yes stores, No keeps the file, a stored profile is not asked again', async () => {
+    const { lzCredentialsRefreshAction, isYesAnswer } = await import('../../cli.js');
+    const ws = tempDir('swao-sso-cli-ws-');
+    writeFileSync(join(ws, '.swao.yml'), `# kept comment${String.fromCharCode(10)}${YML}`);
+    const home = tempDir('swao-sso-cli-home-');
+    mkdirSync(join(home, '.aws'), { recursive: true });
+    writeFileSync(join(home, '.aws', 'config'), CONFIG);
+    const store = new CredentialStore(tempDir('swao-sso-cli-vault-'));
+    const refresh = async (answer: boolean): Promise<{ asked: string[]; out: string[] }> => {
+      const m = await mockServer([TOKEN_OK]);
+      const asked: string[] = [];
+      const out: string[] = [];
+      const deps = { cwd: ws, store, env: {}, fetchImpl: transport, out: (l: string) => out.push(l), err: () => {}, guard: { requireFeature: () => undefined } };
+      try {
+        expect(await lzCredentialsRefreshAction('aws-prod', 'platform', { profile: 'legacy-ro' }, deps, { home, oidcBaseUrl: `${m.base}/oidc`, portalBaseUrl: `${m.base}/portal`, sleep: async () => {}, now: () => 0, askYesNo: async (q) => { asked.push(q); return answer; } })).toBe(0);
+      } finally { await m.close(); }
+      return { asked, out };
+    };
+    const no = await refresh(false);
+    expect(no.asked).toEqual(['Use legacy-ro for aws-prod / platform from now on? (stored as aws_profile in .swao.yml)']);
+    expect(no.out.join(String.fromCharCode(10))).toContain('not changed; pass --aws-profile legacy-ro');
+    expect(readFileSync(join(ws, '.swao.yml'), 'utf-8')).not.toMatch(/aws_profile:/);
+    const yes = await refresh(true);
+    expect(yes.asked).toHaveLength(1);
+    expect(yes.out.join(String.fromCharCode(10))).toContain('aws_profile legacy-ro stored for aws-prod / platform');
+    const yml = readFileSync(join(ws, '.swao.yml'), 'utf-8');
+    expect(yml).toContain('# kept comment');
+    expect(yml).toMatch(/aws_profile: legacy-ro/);
+    expect((await refresh(true)).asked).toEqual([]);
+    expect([isYesAnswer(''), isYesAnswer(' Y '), isYesAnswer('yes'), isYesAnswer('n'), isYesAnswer('no'), isYesAnswer('x')]).toEqual([true, true, true, false, false, false]);
+  });
+
   it('a failed sign-in exits 2 with the reason on stderr and no value', async () => {
     const { lzCredentialsRefreshAction } = await import('../../cli.js');
     const ws = tempDir('swao-sso-cli-ws-');
@@ -473,7 +536,9 @@ describe('swao lz credentials refresh (#4459, CLI)', () => {
     const err: string[] = [];
     const deps = { cwd: ws, store: new CredentialStore(tempDir('swao-sso-cli-vault-')), env: {}, fetchImpl: transport, out: (l: string) => out.push(l), err: (l: string) => err.push(l), guard: { requireFeature: () => undefined } };
     expect(await lzCredentialsRefreshAction('aws-prod', 'platform', {}, deps, { home, oidcBaseUrl: `${m.base}/oidc`, portalBaseUrl: `${m.base}/portal`, sleep: async () => {}, now: () => 0 })).toBe(2);
-    expect(err.join('\n')).toMatch(/AWS SSO refresh: the AWS sign-in service failed on the token request \(HTTP 500\)/);
+    // #4618: the failure line names the scope; the summary line names what was not refreshed.
+    expect(err.join('\n')).toMatch(/AWS SSO refresh of aws-prod \/ platform: the AWS sign-in service failed on the token request \(HTTP 500\)/);
+    expect(out).toContain('AWS SSO refresh of aws-prod: not refreshed platform');
     expectNoSecret([...out, ...err].join('\n'));
   });
 });

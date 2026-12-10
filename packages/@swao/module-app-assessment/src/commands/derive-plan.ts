@@ -400,7 +400,9 @@ function summariseRef(ref: string): string {
 }
 
 interface PlanLikeForEvidence {
-  compliance?: { regimes?: Array<{ controls?: Array<{ evidence_ids?: string[]; evidence?: string[] }> }> };
+  compliance?: { regimes?: Array<{ controls?: Array<{ id?: string; evidence_ids?: string[]; evidence?: string[] }> }> };
+  /** #3450: risk register entries (risk overlay `evidence_ids`, `evidence_refs`). */
+  risk_register?: Array<{ evidence_ids?: unknown; evidence_refs?: unknown }>;
 }
 
 // Context-input label mapped from WspEvidenceRecord.type (Design 080 §5.2).
@@ -541,6 +543,19 @@ export function buildEvidenceCatalogue(
   const catalogue = new Map<string, EvidenceCatalogueEntry>();
   const index: Record<string, string> = {};
   const rel = { sourceSubdir: opts.sourceSubdir };
+  // #4480: a ref that is a signal or control id of the same run (`TF-03`, `DATA-02`,
+  // `SBOM-01: OSV batch query ...`) is an in-page cross reference, linked by the
+  // publication (evidence-resolve xref); it gets no evidence file entry.
+  const runIds = new Set<string>([
+    ...signals.map((s) => s.id).filter((x): x is string => typeof x === 'string'),
+    ...(plan.compliance?.regimes ?? []).flatMap((r) => (r.controls ?? []).map((c) => c.id)).filter((x): x is string => typeof x === 'string'),
+  ]);
+  const isRunIdRef = (ref: string): boolean => {
+    const v = ref.trim();
+    if (runIds.has(v)) return true;
+    const colon = v.indexOf(':');
+    return colon > 0 && runIds.has(v.slice(0, colon).trim());
+  };
 
   // #4465 (Design publication/006 section 9.12): the ref is keyed in its canonical form
   // (absolute workspace paths relative, evidenceLookupKey) so the catalogue
@@ -551,6 +566,7 @@ export function buildEvidenceCatalogue(
   function register(ref: string): void {
     if (typeof ref !== 'string' || ref.length === 0) return;
     if (Object.prototype.hasOwnProperty.call(index, ref)) return;
+    if (isRunIdRef(ref)) return; // #4480
     // #4463: a former rule-first secret-scan ref in the location-first shape.
     const key = secretScanRefShape(evidenceLookupKey(ref, rel));
     if (isEvidenceNote(key)) return;
@@ -586,6 +602,12 @@ export function buildEvidenceCatalogue(
     for (const c of regime.controls ?? []) {
       for (const ref of c.evidence_ids ?? []) register(ref);
       for (const ref of c.evidence ?? []) register(ref);
+    }
+  }
+  // #3450: a ref cited only by a risk register entry (risk overlay) gets a gallery row too.
+  for (const risk of plan.risk_register ?? []) {
+    for (const list of [risk?.evidence_ids, risk?.evidence_refs]) {
+      if (Array.isArray(list)) for (const ref of list) if (typeof ref === 'string') register(ref);
     }
   }
 

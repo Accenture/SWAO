@@ -122,6 +122,7 @@ None. Pattern matching uses built-in regular expressions and the shared catalogu
 
 **Limitations and known gaps**
 
+- Android (mobile) apps are not the deployed workload (#3493): primitives in the JVM code, build and configuration files of an `android/` folder or an Android module are not scanned, as in Pass 02. A Spring service next to an `android/` folder keeps its findings.
 - The built-in patterns cover only JavaScript and TypeScript and the Node.js `crypto` API naming. Java, .NET, Go, Python and Kotlin cryptography is recognised through the algorithm catalogue entries, and Java/Kotlin JCA calls are inventoried; Rust is not scanned.
 - The JCA inventory needs a literal algorithm string: `Cipher.getInstance(ALGORITHM)` with a constant or a value from configuration is not listed. Key sizes (`KeyGenerator.init(1024)`, RSA modulus length) are not evaluated.
 - The JCA inventory stores at most 50 calls, production first. The total counts every call, but the per-algorithm counts cover the stored calls only: in a large code base an algorithm that appears only beyond the first 50 calls is missing from `algorithms` (`truncated` marks this case).

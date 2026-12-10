@@ -88,6 +88,45 @@ function gates(kind: PolicyKind, params: Record<string, unknown>, block: keyof L
 const vol = (id: string, extra: Record<string, unknown>) => ({ resource_id: id, type: 'evs.volumes', service_code: 'evs', layer: 'at_rest' as const, ...extra });
 
 describe('encryption_at_rest estate from posture.encryption (#3871 posture)', () => {
+  // #4663 (Design 132 section 7.2): OTC RDS items are judged by engine, not by the three tags of the rds service.
+  describe('OTC RDS by engine (#4663)', () => {
+    const rdsService = { code: 'rds', name: 'rds', capability_tags: ['postgresql', 'mysql', 'sql_server'], regions: { 'eu-de': { status: 'enabled' as const, evidence: API, observed_at: T } } };
+    const withRds = (items: LzLivePostureInput['encryption'], resources: Resources = []): LzLiveScan => {
+      const s = scanOf({ encryption: items }, resources);
+      return { ...s, offering: { ...s.offering, services: [...s.offering.services, rdsService] } };
+    };
+    const db = (id: string, engine: string | undefined, encrypted: boolean) => ({ resource_id: id, type: 'rds.instances', service_code: 'rds', layer: 'at_rest' as const, encrypted, ...(engine ? { attributes: { 'datastore.type': engine } } : {}) });
+    const params = { min_key_custody: 'provider-managed', applies_to: ['postgresql', 'mysql'] };
+    it.each([['PostgreSQL'], ['MySQL']])('%s: an encrypted instance passes, an unencrypted one fails', (engine) => {
+      expect(one(withRds({ source: OK, items: [db('d1', engine, true)] }), 'encryption_at_rest', params)).toMatchObject({ estate: 'pass', observability: 'observed' });
+      expect(one(withRds({ source: OK, items: [db('d1', engine, false)] }), 'encryption_at_rest', params)).toMatchObject({ estate: 'fail', observability: 'observed' });
+    });
+    it('SQLServer: sql_server is outside applies_to [postgresql, mysql], so the unencrypted instance is not judged (before: the service tags pulled it in)', () => {
+      expect(one(withRds({ source: OK, items: [db('d1', 'SQLServer', false)] }), 'encryption_at_rest', params).estate).not.toBe('fail');
+      expect(one(withRds({ source: OK, items: [db('d1', 'SQLServer', false)] }), 'encryption_at_rest', { ...params, applies_to: ['sql_server'] })).toMatchObject({ estate: 'fail' });
+    });
+    it('an unknown engine is unmapped with its engine named; the inventory copy of the instance decides when it carries the engine', () => {
+      const u = one(withRds({ source: OK, items: [db('d1', 'MariaDB', true), db('d2', 'PostgreSQL', true)] }), 'encryption_at_rest', params);
+      expect(u).toMatchObject({ estate: 'unverified', observability: 'not_collected' });
+      expect(u.detail).toContain('not judged, resource type without a capability mapping: 1 rds.instances (engine MariaDB not mapped)');
+      const inv = one(withRds({ source: OK, items: [db('d3', undefined, true)] }, [{ id: 'd3', type: 'rds.instances', service_code: 'rds', attributes: { 'properties.datastore.type': 'MySQL' } }]), 'encryption_at_rest', params);
+      expect(inv).toMatchObject({ estate: 'pass', observability: 'observed' });
+    });
+  });
+  // #4662 (Design 132 section 7.1): OTC EVS items now carry key_custody, so min_key_custody judges OTC disks.
+  it('OTC EVS custody: a default-key volume fails customer-managed, tenant and imported keys pass, an unknown key stays undecided (#4662)', () => {
+    const evs = (id: string, key_custody?: 'provider-managed' | 'customer-managed' | 'byok') => ({ resource_id: id, type: 'evs.volumes', service_code: 'evs', layer: 'at_rest' as const, encrypted: true, key_id: `k-${id}`, ...(key_custody ? { key_custody } : {}) });
+    const params = { min_key_custody: 'customer-managed', applies_to: ['block_storage'] };
+    expect(one(scanOf({ encryption: { source: OK, items: [evs('a', 'customer-managed'), evs('b', 'byok')] } }), 'encryption_at_rest', params)).toMatchObject({ estate: 'pass', observability: 'observed' });
+    const weak = one(scanOf({ encryption: { source: OK, items: [evs('a', 'customer-managed'), evs('c', 'provider-managed')] } }), 'encryption_at_rest', params);
+    expect(weak).toMatchObject({ estate: 'fail', observability: 'observed' });
+    expect(weak.detail).toContain('1 encrypted with keys weaker than customer-managed');
+    const unknown = one(scanOf({ encryption: { source: OK, items: [evs('a', 'customer-managed'), evs('d')] } }), 'encryption_at_rest', params);
+    expect(unknown).toMatchObject({ estate: 'unverified', observability: 'not_collected' });
+    expect(unknown.detail).toContain('1 without key custody in the read');
+    // the default (provider-managed) floor needs no custody: every encrypted volume passes
+    expect(one(scanOf({ encryption: { source: OK, items: [evs('c', 'provider-managed'), evs('d')] } }), 'encryption_at_rest', { min_key_custody: 'provider-managed', applies_to: ['block_storage'] })).toMatchObject({ estate: 'pass' });
+  });
   const params = { min_key_custody: 'customer-managed', applies_to: ['block_storage'] };
   const passing = { encryption: { source: OK, items: [vol('v1', { encrypted: true, key_custody: 'customer-managed' })] } };
   it('pass, partial, denied; without the block the catalogue result stays', () => {
@@ -398,11 +437,48 @@ describe('backup_configured (#3871 posture)', () => {
     gates('backup_configured', params, 'backup', { backup: { source: OK, items: [item(true)] } });
   });
   it('fail on an unprotected volume; servers are outside applies_to; a volume without an item is a named gap', () => {
-    expect(one(scanOf({ backup: { source: OK, items: [item(false), item(false, 'ecs.cloudservers')] } }), 'backup_configured', params)).toMatchObject({ estate: 'fail', detail: '1 of 1 stateful resource without a backup: 1 evs.volumes' });
+    expect(one(scanOf({ backup: { source: OK, items: [item(false), item(false, 'ecs.cloudservers')] } }), 'backup_configured', params)).toMatchObject({ estate: 'fail', detail: '1 of 1 volume without a backup: 1 evs.volumes' });
     expect(one(scanOf({ backup: { source: OK, items: [item(true, 'ecs.cloudservers')] } }), 'backup_configured', params)).toMatchObject({ estate: 'na', observability: 'observed' });
     const gap = one(scanOf({ backup: { source: OK, items: [] } }, [{ id: 'v9', type: 'iaas.volume', service_code: 'iaas' }], 'stackit'), 'backup_configured', params);
     expect(gap).toMatchObject({ estate: 'unverified', observability: 'not_collected' });
     expect(gap.detail).toContain('1 iaas.volume');
+  });
+  // #4661 (Design 132 section 5.2): VMs are backup subjects (vm_compute in applies_to), named apart from volumes, per provider.
+  const VM_AND_DISK: Record<string, [string, string]> = {
+    otc: ['ecs.cloudservers', 'evs.volumes'],
+    aws: ['ec2.instance', 'ec2.volume'],
+    stackit: ['iaas.server', 'iaas.volume'],
+    azure: ['microsoft.compute/virtualmachines', 'microsoft.compute/disks'],
+  };
+  for (const [provider, [vm, disk]] of Object.entries(VM_AND_DISK)) {
+    it(`${provider}: an unprotected ${vm} counts as a VM, apart from the volumes (#4661)`, () => {
+      const vmParams = { applies_to: ['vm_compute', 'block_storage'] };
+      const failing = one(scanOf({ backup: { source: OK, items: [item(false, vm), { ...item(false, disk), resource_id: `${disk}-b` }, item(true, disk)] } }, [], provider), 'backup_configured', vmParams);
+      expect(failing).toMatchObject({ estate: 'fail', observability: 'observed' });
+      expect(failing.detail).toBe(`1 of 1 VM and 1 of 2 volumes without a backup: ${[`1 ${disk}`, `1 ${vm}`].sort().join(', ')}`);
+      const passing = one(scanOf({ backup: { source: OK, items: [item(true, vm), item(true, disk)] } }, [], provider), 'backup_configured', vmParams);
+      if (provider === 'aws') {
+        // D-15: on AWS a pass stays a pass (items decide), na is never claimed
+        expect(passing.estate).toBe('pass');
+      } else expect(passing).toMatchObject({ estate: 'pass', observability: 'observed' });
+      expect(passing.detail).toBe('every stateful resource read (2: 1 VM, 1 volume) has a backup');
+      // without vm_compute in applies_to the VM is not a subject (the gap #4661 closed)
+      expect(one(scanOf({ backup: { source: OK, items: [item(false, vm)] } }, [], provider), 'backup_configured', { applies_to: ['block_storage'] }).estate).not.toBe('fail');
+    });
+  }
+  it('the real OTC shape: 9 of 9 VMs and 11 of 11 volumes without a backup (#4661)', () => {
+    const items = [
+      ...Array.from({ length: 9 }, (_, n) => ({ resource_id: `vm-${n}`, type: 'ecs.cloudservers', protected: false })),
+      ...Array.from({ length: 11 }, (_, n) => ({ resource_id: `vol-${n}`, type: 'evs.volumes', protected: false })),
+    ];
+    const r = one(scanOf({ backup: { source: OK, items } }), 'backup_configured', { applies_to: ['vm_compute', 'block_storage', 'postgresql', 'mysql', 'nosql_database', 'file_storage'] });
+    expect(r).toMatchObject({ estate: 'fail', detail: '9 of 9 VMs and 11 of 11 volumes without a backup: 9 ecs.cloudservers, 11 evs.volumes' });
+  });
+  it('database and file subjects keep the generic noun; mixed with volumes they are other stateful resources (#4661)', () => {
+    const db = { resource_id: 'db-1', type: 'x.db', service_code: 'obs', protected: false };
+    // the scan's only service (obs) carries object_storage: a stand-in capability for a non-VM, non-volume subject
+    expect(one(scanOf({ backup: { source: OK, items: [db] } }), 'backup_configured', { applies_to: ['object_storage'] }).detail).toBe('1 of 1 stateful resource without a backup: 1 x.db');
+    expect(one(scanOf({ backup: { source: OK, items: [db, item(false)] } }), 'backup_configured', { applies_to: ['object_storage', 'block_storage'] }).detail).toBe('1 of 1 volume and 1 of 1 other stateful resource without a backup: 1 evs.volumes, 1 x.db');
   });
   it('the inventory gap rule applies: no pass when the resource inventory was not read', () => {
     const s = scanOf({ backup: { source: OK, items: [item(true)] } });

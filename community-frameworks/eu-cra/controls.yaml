@@ -53,6 +53,7 @@ controls:
       (default, Class I, or Class II) and document the testing methodology.
     severity_default: critical
     evidence_basis:
+      - signal_prefix: SBOM
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.28
@@ -71,6 +72,7 @@ controls:
       credentials shall be unique per product instance or require mandatory change on
       first use. Insecure default configurations are prohibited.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -125,6 +127,7 @@ controls:
       Processing of special categories of personal data shall require explicit design
       justification.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -142,6 +145,7 @@ controls:
       verification mechanisms (e.g., secure boot, signed firmware) shall be implemented
       for products where firmware modification could compromise security.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -160,6 +164,7 @@ controls:
       degrade gracefully rather than fail completely under attack or fault conditions.
     severity_default: medium
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.5.29
@@ -177,6 +182,7 @@ controls:
       shall be documented with security justification.
     severity_default: high
     evidence_basis:
+      - signal_prefix: LZ
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.20
@@ -194,6 +200,7 @@ controls:
       security updates for the product's expected lifetime (minimum 5 years or
       commercial availability period, whichever is greater).
     severity_default: critical
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -228,6 +235,7 @@ controls:
       The reset mechanism shall be documented in user-facing documentation and shall
       render personal and operational data unrecoverable.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -245,6 +253,7 @@ controls:
       state where the product is marketed.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -267,6 +276,7 @@ controls:
       party components. The process shall cover the product's full commercial lifecycle.
       A vulnerability register shall be maintained and reviewed at least quarterly.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -286,6 +296,7 @@ controls:
       provisions, and the manufacturer's commitment to acknowledge and investigate reports.
       A dedicated disclosure contact (e.g., security@vendor.com or CERT portal) is required.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -303,6 +314,7 @@ controls:
       a vulnerability is confirmed. Patches shall be prioritised by severity: critical
       patches shall be delivered within 30 days of confirmation.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -319,6 +331,7 @@ controls:
       support contracts or add-on services. Users shall be notified of available security
       updates through the product's update mechanism.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -336,6 +349,7 @@ controls:
       September 2026 (CRA Art. 14 transitional timeline).
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -356,6 +370,7 @@ controls:
       concurrently with the ENISA submission.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -392,6 +407,7 @@ controls:
       without security updates shall be explicitly disclosed as a residual risk.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -416,6 +432,7 @@ controls:
       the product's functionality or intended use changes materially.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -434,6 +451,7 @@ controls:
       standards are not available.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -452,6 +470,7 @@ controls:
       for assessment.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -469,6 +488,7 @@ controls:
       physical tampering for products with physical attack vectors. Class II additionally
       requires penetration testing by an independent party.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -484,6 +504,7 @@ controls:
       use. These may include: Trusted Platform Module (TPM), secure element, hardware
       random number generator, or equivalent tamper-resistant cryptographic hardware.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -505,6 +526,7 @@ controls:
       available to market surveillance authorities on request.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -521,6 +543,7 @@ controls:
       marking shall not be affixed before the EU Declaration of Conformity is completed.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -538,6 +561,7 @@ controls:
       The technical file shall demonstrate how the product meets Annex I requirements.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     references:
@@ -556,6 +580,7 @@ controls:
       authority traceability requests.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -578,6 +603,7 @@ controls:
       workflow.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -596,6 +622,7 @@ controls:
       actions ordered by an MSA shall be implemented without undue delay.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -612,6 +639,7 @@ controls:
       for emergency patches, procedures for isolating affected products from
       network-connected operation, and post-recall verification of remediation.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:

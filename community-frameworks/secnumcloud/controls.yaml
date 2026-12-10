@@ -49,6 +49,7 @@ controls:
       SecNumCloud-qualified services.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -70,6 +71,7 @@ controls:
       whenever a significant change occurs.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: risk_register
     maps_to:
@@ -88,6 +90,7 @@ controls:
       personnel with security responsibilities.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -111,6 +114,7 @@ controls:
       the French national security framework may be required.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -129,6 +133,7 @@ controls:
       customer-facing security functions. Document training completion rates.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -147,6 +152,7 @@ controls:
       non-disclosure obligation reminder.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -170,6 +176,7 @@ controls:
       be logged and reviewed monthly.
     severity_default: high
     assessment_type_scope: [lz]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -188,6 +195,7 @@ controls:
       minimum redundancy for SecNumCloud-qualified service zones.
     severity_default: high
     assessment_type_scope: [lz]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -206,6 +214,7 @@ controls:
       without explicit documented authorisation.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -228,6 +237,7 @@ controls:
       reconciliation against the inventory at least quarterly.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -246,6 +256,7 @@ controls:
       destroyed in-house or by a certified EU-based destruction service.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -264,6 +275,7 @@ controls:
       Unauthorised software must be prevented via application whitelisting.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -325,6 +337,7 @@ controls:
       must be revoked within 5 business days of the review.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -344,6 +357,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: IAM
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.2
@@ -405,6 +419,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz, aud]
     evidence_basis:
+      - signal_prefix: CRYPTO
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.24
@@ -427,6 +442,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: EGR
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.22
@@ -446,6 +462,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: EGR
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.20
@@ -464,6 +481,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: EGR
       - context_input: solution_arch
     maps_to: []
     references:
@@ -480,6 +498,7 @@ controls:
       operator access; disable direct SSH/RDP from internet-facing networks.
     severity_default: high
     assessment_type_scope: [lz]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -503,6 +522,7 @@ controls:
       components.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -522,6 +542,7 @@ controls:
       annually and after major releases.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -541,6 +562,7 @@ controls:
       and approved.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -583,6 +605,7 @@ controls:
       Patch compliance rate must be tracked and reported to the CISO monthly.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -601,6 +624,7 @@ controls:
       reports within 5 business days and communicate resolution timelines.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -624,6 +648,7 @@ controls:
       responsibilities for security incidents affecting SecNumCloud services.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -644,6 +669,7 @@ controls:
       provided until the incident is resolved.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -664,6 +690,7 @@ controls:
       detailed incident report within 5 business days.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -687,6 +714,7 @@ controls:
       through full failover exercises.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -706,6 +734,7 @@ controls:
       achievable without CSP manual intervention.
     severity_default: high
     assessment_type_scope: [lz]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -725,6 +754,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz, aud]
     evidence_basis:
+      - signal_prefix: STATE
       - context_input: ops_runbooks
     maps_to:
       - ISO_27001_A.8.13
@@ -747,6 +777,7 @@ controls:
       regulatory compliance register.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -765,6 +796,7 @@ controls:
       and its licence terms.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -808,6 +840,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.15
@@ -843,6 +876,7 @@ controls:
       maintain playbooks for the 20 highest-priority alert types.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -867,6 +901,7 @@ controls:
     severity_default: high
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: LZ
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.9
@@ -885,6 +920,7 @@ controls:
       24 hours.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -904,6 +940,7 @@ controls:
     severity_default: medium
     assessment_type_scope: [lz]
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.8.9
@@ -926,6 +963,7 @@ controls:
       and incident notification requirements.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -946,6 +984,7 @@ controls:
       least 30 days before adding a new subprocessor.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -965,6 +1004,7 @@ controls:
     severity_default: medium
     assessment_type_scope: [aud]
     evidence_basis:
+      - signal_prefix: SBOM
       - context_input: compliance_documentation
     maps_to:
       - ISO_27001_A.5.22
@@ -987,6 +1027,7 @@ controls:
       standard self-service tooling.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -1005,6 +1046,7 @@ controls:
       containing customer information. Provide a certificate of deletion.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -1024,6 +1066,7 @@ controls:
       technical barriers to migration.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -1047,11 +1090,13 @@ controls:
       to produce data.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
       - GDPR_Art_44
       - GDPR_Art_48
+      - BSI_C3A_SOV-1-03-C1
     references:
       - "SecNumCloud v3.2 Chapter 17"
 
@@ -1067,10 +1112,12 @@ controls:
       technical controls to enforce geographic access restrictions.
     severity_default: high
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
       - GDPR_Art_44
+      - BSI_C3A_SOV-4-02-C1
     references:
       - "SecNumCloud v3.2 Chapter 17"
 
@@ -1086,6 +1133,7 @@ controls:
       data access requests (subject to legal constraints on notification).
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to:
@@ -1110,6 +1158,7 @@ controls:
       qualification status.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -1128,6 +1177,7 @@ controls:
       complete calendar year.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -1146,6 +1196,7 @@ controls:
       within 24 hours of detection.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -1167,6 +1218,7 @@ controls:
       must be set and documented in the environmental management plan.
     severity_default: medium
     assessment_type_scope: [lz, aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -1185,6 +1237,7 @@ controls:
       report.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []
@@ -1202,6 +1255,7 @@ controls:
       the transparency report and set year-on-year reduction targets.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: compliance_documentation
     maps_to: []

@@ -21,13 +21,15 @@
 // S3: every capability tag is in the vocabulary of the bundled LZ catalogues
 // S4: rows are unreviewed drafts or human-curated, never anything else (Q-23)
 // S5: the standalone copy carries the same file for every public framework
+// S9: no mapped control is document-only or `layer: governance` (#4658): a
+//     service mapping lists only controls a posture signal can decide
 
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { load } from 'js-yaml';
-import { loadServiceControls, SERVICE_CONTROLS_FILE } from '@swao/core';
+import { isDocumentOnlyControl, loadServiceControls, SERVICE_CONTROLS_FILE } from '@swao/core';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FRAMEWORKS_DIR = join(__dirname, '..', 'frameworks');
@@ -148,9 +150,34 @@ describe('S6-S8 -- content guards on the drafted mappings (#3578 review)', () =>
 
     it(`${dir} S8: derived rows state the drafting method (script and review), not a generic label`, () => {
       for (const m of rows.filter((r) => r.confidence === 'derived')) {
-        expect(m.source, `${dir}/${m.capability}`).toMatch(/scripts\/draft-service-controls\.py/);
+        // #4637: a framework generator may draft the rows from published data (MITRE_ATTACK from the CTID mappings).
+        expect(m.source, `${dir}/${m.capability}`).toMatch(/scripts\/(draft-service-controls|generate-[a-z0-9-]+-controls)\.py/);
         expect(m.source, `${dir}/${m.capability}`).toMatch(/not human-reviewed/);
       }
+    });
+  }
+});
+
+describe('S9 -- a service mapping lists only controls with a posture signal (#4658)', () => {
+  it('S9 guard is not vacuous: the rule recognises a document-only control', () => {
+    expect(isDocumentOnlyControl([{ context_input: 'policy' }])).toBe(true);
+    expect(isDocumentOnlyControl([{ signal_prefix: 'TF' }, { context_input: 'policy' }])).toBe(false);
+  });
+
+  for (const dir of frameworkDirs) {
+    it(`${dir} S9: every mapped control names a signal (not governance, not document-only)`, () => {
+      const result = loadServiceControls(join(FRAMEWORKS_DIR, dir), frameworkId(dir));
+      const raw = load(readFileSync(join(FRAMEWORKS_DIR, dir, 'controls.yaml'), 'utf-8')) as {
+        controls: Array<{ id: string; layer?: string; evidence_basis?: unknown }>;
+      };
+      const byId = new Map(raw.controls.map((c) => [String(c.id), c]));
+      const hits = (result.mapping?.mappings ?? []).flatMap((m) => m.controls
+        .filter((id) => {
+          const c = byId.get(String(id));
+          return c !== undefined && (c.layer === 'governance' || isDocumentOnlyControl(c.evidence_basis));
+        })
+        .map((id) => `${m.capability}:${id}`));
+      expect(hits, `${dir}: mapped controls without a posture signal`).toEqual([]);
     });
   }
 });

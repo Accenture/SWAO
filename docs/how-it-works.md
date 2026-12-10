@@ -25,7 +25,7 @@ no data uploads, no call-home.
 
 ## The guided interface (TUI)
 
-When you run `swao` without arguments, the **terminal user interface** opens. It walks
+When you run `swao menu`, the **terminal user interface** opens. It walks
 you through every step without needing to remember commands.
 
 ### Main menu

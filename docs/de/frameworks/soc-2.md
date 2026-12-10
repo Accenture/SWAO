@@ -117,11 +117,11 @@ Deklarierte Querverweis-Hinweise in `framework-meta.yaml` (auf Framework-Ebene, 
 |---|---|
 | Framework-ID | `SOC_2_DEMO` |
 | Ordner | `soc-2-demo` |
-| Kontrollen | 12 (CC1.1, CC2.1, CC3.2, CC4.1, CC5.2, CC6.1, CC6.5, CC7.2, CC7.4, CC8.1, CC9.2, A1.2) |
+| Kontrollen | 12 (CC1.1, CC2.1, CC3.2, CC4.1, CC5.2, CC6.1, CC6.7, CC7.2, CC7.4, CC8.1, CC9.2, A1.2) |
 | Bewertungsmodus | `binary` (deklariert) |
-| Katalogversion | `0.1.0` |
+| Katalogversion | `0.2.0` |
 
-Die Demo-Variante ist eine Stichprobe der CC-Sicherheitsbasis plus einer Availability-Kontrolle und für Live-Präsentationen gedacht. Ihre Kontroll-IDs entsprechen denen des vollständigen Frameworks (`SOC_2_CC1.1` usw.); aktivieren Sie daher in einer Anwendung entweder `SOC_2` oder `SOC_2_DEMO`, nicht beides. Sie wird von `swao init` nicht automatisch angelegt. Für produktive Assessments verwenden Sie das vollständige `SOC_2`.
+Die Demo-Variante ist eine Stichprobe der CC-Sicherheitsbasis plus einer Availability-Kontrolle und für Live-Präsentationen gedacht. Ihre Kontrollen sind unverändert aus dem vollständigen Katalog 2.0.0 übernommen (Titel, Beschreibungen und Felder); CC6.7 (geschützte Übertragung) ersetzt die frühere CC6.5, die in 2.0.0 den Schutz physischer Datenträger beschreibt (#4069). Ihre Kontroll-IDs entsprechen denen des vollständigen Frameworks (`SOC_2_CC1.1` usw.); aktivieren Sie daher in einer Anwendung entweder `SOC_2` oder `SOC_2_DEMO`, nicht beides. Sie wird von `swao init` nicht automatisch angelegt. Für produktive Assessments verwenden Sie das vollständige `SOC_2`.
 
 ## Aktivierung
 

@@ -7,9 +7,9 @@ import { join } from 'path';
 import {
   buildLiveAssessArgs, buildProbeArgs, doneActionArgs, listLiveFrameworks, parseProbeOutput, probeDecision, tuiProbeDetail, readRegisteredLandingZones, LIVE_DONE_ACTIONS,
   formatLiveBaselineSummary, parseLiveRunDir, readLiveBaselineSummary, readLiveEvidenceRows, evidenceResolveArgs,
-  formatLiveOrganisationalSummary, lzIngestionFolder, lzIngestionFolderHint, frameworksForLz, probeRecovery,
+  formatLiveOrganisationalSummary, lzIngestionFolder, lzIngestionFolderHint, frameworksForLz, probeRecovery, expiredSessionScopes, buildSsoRefreshArgs, ambiguousSsoProfiles, ambiguousSsoProfileScope, parseAwsSsoRefreshSummary, refreshOfferLabel, probeFailureHeadline, notProbedScopes, isSignInUrlLine, isSignInCodeLine,
 } from './lz-live-flow.js';
-import { LZ_BASELINE_RESULT_SUFFIX, LZ_EVIDENCE_MAP_FILE, buildLzEvidenceMap, deriveLzScanBaseFields, parseLzLiveScan } from '@swao/core';
+import { LzCredentialExpiredError, LZ_BASELINE_RESULT_SUFFIX, LZ_EVIDENCE_MAP_FILE, buildLzEvidenceMap, deriveLzScanBaseFields, parseLzLiveScan } from '@swao/core';
 
 const tmp: string[] = [];
 afterEach(() => { for (const d of tmp.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -267,5 +267,87 @@ describe('#4399 parseProbeOutput: verdict line, identity line dropped', () => {
       { scopeId: 'platform', readOnly: 'verified', detail: ['coverage: 56 readable'] },
       { scopeId: 'app-a', readOnly: 'unverifiable', detail: [] },
     ]);
+  });
+});
+
+describe('probeRecovery: AWS SSO refresh offer for an expired token (#4496)', () => {
+  const expired = (lz: string, scope: string): string => `[credential] the token for lz:${lz}:${scope} has expired; refresh it before running again (for AWS SSO: swao lz credentials refresh ${lz} ${scope} ...)`;
+
+  it('offers "Refresh the AWS SSO session now" first for an AWS landing zone whose failed scope reported an expired token', () => {
+    const r = probeRecovery([expired('aws-prod', 'platform')], ['platform'], { id: 'aws-prod', provider: 'aws' });
+    expect(r.options.map((o) => o.value)).toEqual(['refresh-sso', 'retry', 'back']);
+    expect(r.options[0]!.label).toBe('Refresh the AWS SSO session now (scope platform)');
+    expect(r.refreshScopes).toEqual(['platform']);
+  });
+
+  it('keeps the other entries: a scope that answered is not refreshed, Continue without stays', () => {
+    const r = probeRecovery(['scope app-a: identity u, read-only verified', expired('aws-prod', 'platform')], ['platform', 'app-a'], { id: 'aws-prod', provider: 'aws' });
+    expect(r.options.map((o) => o.value)).toEqual(['refresh-sso', 'retry', 'without-scope', 'back']);
+    expect(r.refreshScopes).toEqual(['platform']);
+  });
+
+  it('#4611: the headline names the scope the probe stopped at and the scopes it did not reach', () => {
+    const out = ['[warn] lz.live.probe Landing zone read-only probe: aws-test/log-archive not probed', expired('aws-test', 'log-archive')];
+    const r = probeRecovery(out, ['platform', 'log-archive'], { id: 'aws-test', provider: 'aws' });
+    expect(r.stoppedAtScopes).toEqual(['log-archive']);
+    expect(r.notReachedScopes).toEqual(['platform']);
+    expect(probeFailureHeadline(r, 'x')).toBe('The probe stopped at scope log-archive. Not probed yet: platform (the probe stops at the first scope it cannot probe).');
+    // Without a "not probed" line the old headline stays.
+    const plain = probeRecovery(['Feature requires a consultant license'], ['platform'], { id: 'aws-test', provider: 'aws' });
+    expect(probeFailureHeadline(plain, 'x')).toBe('No probe result for scope platform.');
+    expect(notProbedScopes(['Landing zone read-only probe: other/a not probed'], 'aws-test')).toEqual([]);
+  });
+
+  it('no offer for another provider, another landing zone, or without the landing zone', () => {
+    expect(probeRecovery([expired('otc-prod', 'platform')], ['platform'], { id: 'otc-prod', provider: 'otc' }).refreshScopes).toEqual([]);
+    expect(probeRecovery([expired('aws-other', 'platform')], ['platform'], { id: 'aws-prod', provider: 'aws' }).refreshScopes).toEqual([]);
+    expect(probeRecovery([expired('aws-prod', 'platform')], ['platform']).options.map((o) => o.value)).toEqual(['retry', 'back']);
+  });
+
+  it('matches the real CLI message of LzCredentialExpiredError (the probe prints it verbatim on stderr)', () => {
+    const line = new LzCredentialExpiredError('lz:aws-prod:platform:expires-at', 'expired').message;
+    expect(expiredSessionScopes([line], 'aws-prod')).toEqual(['platform']);
+  });
+
+  it('expiredSessionScopes reads each scope once, in output order', () => {
+    expect(expiredSessionScopes([expired('aws-prod', 'b'), expired('aws-prod', 'a'), expired('aws-prod', 'b')], 'aws-prod')).toEqual(['b', 'a']);
+    expect(expiredSessionScopes(['the token for lz:aws-prod: has expired'], 'aws-prod')).toEqual([]);
+  });
+
+  it('the refresh argv and the sign-in line predicates', () => {
+    expect(buildSsoRefreshArgs('aws-prod', 'platform')).toEqual(['lz', 'credentials', 'refresh', 'aws-prod', 'platform']);
+    expect(isSignInUrlLine('https://device.sso.eu-central-1.amazonaws.com/?user_code=AB-CD')).toBe(true);
+    expect(isSignInUrlLine('open https://x then')).toBe(false);
+    expect(isSignInCodeLine('code: AB-CD')).toBe(true);
+  });
+
+  it('#4496: a chosen profile goes to --aws-profile; the ambiguous profiles are read from the refresh output', () => {
+    expect(buildSsoRefreshArgs('aws-prod', 'platform', 'swao-dev1')).toEqual(['lz', 'credentials', 'refresh', 'aws-prod', 'platform', '--aws-profile', 'swao-dev1']);
+    expect(ambiguousSsoProfiles(['[warn] x', '[lz live] AWS SSO refresh: more than one SSO profile fits (swao-dev1, swao-logarchive, swao-sso); name one with --profile']))
+      .toEqual(['swao-dev1', 'swao-logarchive', 'swao-sso']);
+    expect(ambiguousSsoProfiles(['[lz live] AWS SSO refresh: no SSO profile'])).toEqual([]);
+  });
+
+  it('#4618 (owner check 2026-12-05): the offer covers the expired scope and the scopes the probe did not reach, in one refresh call', () => {
+    // The probe stopped at platform (expired); log-archive was never probed, so its expiry is not in the output.
+    const out = ['[warn] lz.live.probe Landing zone read-only probe: aws-test/platform not probed', expired('aws-test', 'platform')];
+    const r = probeRecovery(out, ['platform', 'log-archive'], { id: 'aws-test', provider: 'aws' });
+    expect(r.refreshScopes).toEqual(['platform']);
+    expect(r.refreshCandidates).toEqual(['platform', 'log-archive']);
+    expect(r.options[0]).toEqual({ label: 'Refresh the AWS SSO session now (scope platform; log-archive too if expired)', value: 'refresh-sso' });
+    expect(buildSsoRefreshArgs('aws-test', r.refreshCandidates, undefined, true)).toEqual(['lz', 'credentials', 'refresh', 'aws-test', 'platform', 'log-archive', '--expired-only']);
+    expect(refreshOfferLabel(['platform', 'log-archive'], [])).toBe('Refresh the AWS SSO session now (scopes platform, log-archive)');
+    expect(probeRecovery([expired('otc-prod', 'platform')], ['platform'], { id: 'otc-prod', provider: 'otc' }).refreshCandidates).toEqual([]);
+  });
+
+  it('#4618: reads the summary line of the refresh (the literal module-landing-zone pins) and the scope of an ambiguous profile line', () => {
+    expect(parseAwsSsoRefreshSummary(['x', 'AWS SSO refresh of aws-test: refreshed platform, log-archive with 1 sign-in'], 'aws-test'))
+      .toEqual({ refreshed: ['platform', 'log-archive'], notRefreshed: [], signIns: 1 });
+    expect(parseAwsSsoRefreshSummary(['AWS SSO refresh of aws-test: refreshed platform with 2 sign-ins; not refreshed log-archive, audit'], 'aws-test'))
+      .toEqual({ refreshed: ['platform'], notRefreshed: ['log-archive', 'audit'], signIns: 2 });
+    expect(parseAwsSsoRefreshSummary(['AWS SSO refresh of aws-test: not refreshed platform'], 'aws-test')).toEqual({ refreshed: [], notRefreshed: ['platform'], signIns: 0 });
+    expect(parseAwsSsoRefreshSummary(['AWS SSO refresh of other: refreshed a with 1 sign-in'], 'aws-test')).toBeNull();
+    expect(ambiguousSsoProfileScope(['[lz live] AWS SSO refresh of aws-test / log-archive: more than one SSO profile fits (a, b); name one with --profile'], 'aws-test')).toBe('log-archive');
+    expect(ambiguousSsoProfileScope(['[lz live] AWS SSO refresh: more than one SSO profile fits (a, b)'], 'aws-test')).toBeUndefined();
   });
 });

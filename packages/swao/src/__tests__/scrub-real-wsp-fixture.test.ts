@@ -194,6 +194,6 @@ describe('scrub-real-WSP-fixture integration (#0362)', () => {
     );
     const result = scrubRunDirectory(cleanDir);
     expect(result.files_scrubbed).toBe(0);
-    expect(result.total_chars_removed).toBe(0);
+    expect(result.values_redacted).toBe(0);
   });
 });

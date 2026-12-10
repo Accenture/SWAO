@@ -145,15 +145,18 @@ See [Workspace Setup](/workspace-setup).
 
 ### `swao health-check`
 
-**Purpose.** Pre-flight environment check. Seven probes:
+**Purpose.** Pre-flight environment check. 26 probes, among them:
 
-1. Licence state (Community / Consultant / Enterprise tier; fingerprint)
-2. Playwright / Chromium availability (for dynamic UI crawl)
-3. SWAO-MCP server entry in Claude Desktop config
-4. Compliance catalogues integrity (standard + overlay regimes)
-5. Imports templates registration
-6. Traceability coverage (rationale + FP narrative completeness)
-7. BI export manifest verification
+- Licence state (Community / Consultant / Enterprise tier; fingerprint)
+- Playwright / Chromium availability (for dynamic UI crawl)
+- SWAO-MCP server entry in Claude Desktop config
+- Compliance catalogues integrity (standard + overlay regimes)
+- Imports templates registration
+- Traceability coverage (rationale + FP narrative completeness)
+- BI export manifest verification
+- Service Portfolio workspace probes (17 to 25) and the live landing zone connections (26)
+
+See [Health Check](/health-check) for the full list.
 
 Output: `ok` / `warn` / `INFO` / `FAIL` per row. `--format text`
 (default), `--format yaml`, or `--format json` for machine-readable
@@ -254,6 +257,27 @@ swao export --app my-app          :: explicit single-app
 swao export --portfolio           :: portfolio bundle (Enterprise)
 ```
 
+### `swao publish`
+
+**Purpose.** Write a self-contained HTML publication of an assessment run
+(Consultant and above). The profile follows the run type; the shorthands
+select another one: `--lz` (Landing Zone Catalog), `--llm` (LLM Assessment),
+`--lz-live <lz-id>` (Landing Zone Live of a registered landing zone).
+`--portfolio` builds the Engagement Hub and the portfolio views, `--edit`
+opens the Publication Editor in the browser (both Enterprise). See
+[Publish HTML](/publish-html).
+
+**Typical use.** After an assessment, to hand a stakeholder one file that
+works offline.
+
+```cmd
+swao publish --app my-app                  :: Application Assessment
+swao publish --app my-app --lz             :: Landing Zone Catalog Assessment
+swao publish --app my-app --llm            :: LLM Assessment
+swao publish --lz-live otc-prod            :: Landing Zone Live Assessment
+swao publish --portfolio                   :: Engagement Hub (Enterprise)
+```
+
 ### `swao challenge`
 
 **Purpose.** Adversarial review of an assessment by a simulated
@@ -335,6 +359,14 @@ swao mcp install
 | `--http` | Use the HTTP transport instead of stdio (optional) |
 | `--port <port>` | Listening port (default: 3737, only with `--http`) |
 | `--workspace <path>` | Pin the workspace root path (overrides cwd-based detection) |
+| `--host <addr>` | Bind address of the HTTP transport (default `localhost`); a non-loopback address needs `--allow-remote` |
+| `--allow-remote` | Allow a non-loopback bind; refuses to start without `SWAO_MCP_TOKEN` (exit 2) |
+| `--replace` | Restart a SWAO MCP server that already runs on the port |
+
+**Bearer token (HTTP transport).** With the environment variable `SWAO_MCP_TOKEN` set, every
+request must carry `Authorization: Bearer <token>`; a missing or wrong token gets HTTP 401.
+Local use without a token is unchanged. See the
+[MCP integration runbook](/runbooks/mcp-integration) for the bind address and port rules.
 
 **Typical use.** Not invoked directly by operators. Called by
 Claude Desktop based on the `mcpServers` entry in its config file.
@@ -409,11 +441,14 @@ unattended runs:
 | `--check-expiry` | Exit 3 when a stored session is expired, unreadable or ends within the window (default 15m); each such scope is named with the refresh command. Scopes without a stored expiry pass. |
 | `--min-valid <duration>` | The window for the check, for example `2h`, `30m` or `1h30m`; implies `--check-expiry`. An invalid duration exits 1. |
 
+`swao lz credentials refresh <lz-id> [<scope-id>...]` refreshes the AWS SSO session of AWS session-keys scopes: you sign in once in the browser (device code) per SSO start URL and region, and the new short-term keys and their expiry are stored in the vault, one write per scope. Without a scope it refreshes every session-keys scope of the landing zone that has no stored keys or whose session has expired or ends within 15 minutes. `--no-browser` prints the sign-in URL only; `--profile` and `--aws-profile` choose the SSO profile of the first named scope. SWAO stays read-only towards the cloud.
+
 ```cmd
 swao lz connect otc-prod --provider otc --scope platform --kind platform --auth iam-password-token --region eu-de --credentials-file otc-prod.creds
 swao lz list
 swao lz list --check-expiry --min-valid 2h   :: exit 3 when a session ends within 2 hours
 swao lz probe otc-prod
+swao lz credentials refresh aws-prod          :: one sign-in per SSO start URL for every due scope
 ```
 
 ### `swao credential`

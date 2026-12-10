@@ -66,6 +66,8 @@ export type AppPhase =
   | 'input-app-lz-region'
   | 'input-app-lz-gap' // #4285 provider(s) without a region, named before the run
   | 'input-app-lz-primary' // #4564 mark one selected target as the primary landing zone (Enter keeps)
+  // #4620 (owner decision 2026-12-05): what the run does and costs; Enter starts it
+  | 'input-app-review'
   // #2328: pre-flight LLM connectivity check before starting the run
   | 'preflight-llm'
   | 'running'
@@ -78,7 +80,7 @@ export type AppPhase =
   | 'done';
 
 /** The step bar of the Application flow (section 4.5: names, no numbers). */
-export const APP_STEPS = ['Application', 'Credentials', 'Inputs', 'Lenses', 'Frameworks', 'Passes', 'Target LZ', 'Run', 'Done'] as const;
+export const APP_STEPS = ['Application', 'Credentials', 'Inputs', 'Lenses', 'Frameworks', 'Passes', 'Target LZ', 'Review', 'Run', 'Done'] as const;
 
 /** The step of the bar each phase belongs to. */
 export const APP_PHASE_STEP: Readonly<Record<AppPhase, number>> = {
@@ -93,17 +95,19 @@ export const APP_PHASE_STEP: Readonly<Record<AppPhase, number>> = {
   'input-regimes': 4, 'input-regimes-save': 4,
   'input-passes': 5, 'input-passes-save': 5, 'input-run-options': 5, 'playwright-warn': 5, 'input-source-path': 5, 'input-iter': 5,
   'input-app-lz-provider': 6, 'input-app-lz-region': 6, 'input-app-lz-gap': 6, 'input-app-lz-primary': 6,
-  'preflight-llm': 7, running: 7,
-  'assess-done': 8, 'challenge-prompt': 8, done: 8,
+  'input-app-review': 7, // #4620
+  'preflight-llm': 8, running: 8,
+  'assess-done': 9, 'challenge-prompt': 9, done: 9,
 };
 
 /**
  * Section 7.2: the phase the back key returns to, values kept; null where
  * the flow has no previous step (the app picker) or the run owns the keys.
  * `hasLenses`: the lens step is offered; `reuseFromHub`: the credential
- * reuse question was opened from the credential list.
+ * reuse question was opened from the credential list; `reviewFrom`: the step
+ * that opened the Review (#4620; the primary step, the regions, the providers).
  */
-export function appBackPhase(phase: AppPhase, ctx: { hasLenses: boolean; reuseFromHub: boolean }): AppPhase | null {
+export function appBackPhase(phase: AppPhase, ctx: { hasLenses: boolean; reuseFromHub: boolean; reviewFrom?: AppPhase }): AppPhase | null {
   switch (phase) {
     case 'input-app-new': return 'input-app';
     case 'input-vcs-url': return 'input-app-new';
@@ -143,6 +147,7 @@ export function appBackPhase(phase: AppPhase, ctx: { hasLenses: boolean; reuseFr
     case 'input-app-lz-region': return 'input-app-lz-provider';
     case 'input-app-lz-gap': return 'input-app-lz-region';
     case 'input-app-lz-primary': return 'input-app-lz-region';
+    case 'input-app-review': return ctx.reviewFrom ?? 'input-app-lz-provider';
     case 'input-app':
     case 'preflight-llm':
     case 'running':

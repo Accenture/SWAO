@@ -34,6 +34,7 @@ controls:
       assignments for all stakeholders of cloud services, including the
       Authorizing Official's own roles and responsibilities.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-01-roles-raci.md"
     references:
@@ -61,6 +62,7 @@ controls:
       and develop and periodically monitor a cybersecurity risk register for
       cloud services.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-02-risk-management.md"
     references:
@@ -88,6 +90,7 @@ controls:
       the CSP's compliance with relevant cybersecurity legislation and with the
       contractual clauses governing the cloud service.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-03-csp-compliance-monitoring.md"
     references:
@@ -117,6 +120,7 @@ controls:
       access control -- prior to the commencement of the professional
       relationship.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-04-hr-screening.md"
     references:
@@ -143,6 +147,7 @@ controls:
       all cloud services in use and all information and technology assets
       related to those cloud services.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-05-cloud-asset-inventory.md"
     references:
@@ -205,6 +210,7 @@ controls:
       Critical National Infrastructure (CNI) entities from any other cloud
       computing provided to entities outside the scope of CCC-2:2024.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-07-community-cloud-isolation.md"
     references:
@@ -231,6 +237,7 @@ controls:
       In addition to ECC control 2-5-3, the CST shall protect the connection
       channel between the CST environment and the cloud service provider.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-08-csp-connection-security.md"
     references:
@@ -258,6 +265,7 @@ controls:
       and secure disposal procedures for end-user devices that have access to
       cloud services.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-09-mobile-device-disposal.md"
     references:
@@ -285,6 +293,7 @@ controls:
       contract with the CSP, and shall use secure means to export and transfer
       data and virtual infrastructure throughout the contract lifetime.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-10-data-exit-strategy.md"
     references:
@@ -344,6 +353,7 @@ controls:
       relevant safeguards are implemented.
     severity_default: high
     evidence_basis:
+      - signal_prefix: SBOM
       - context_input: "evidence/cst-12-vulnerability-management.md"
     references:
       - "NCA CCC-2:2024 CST control 2-9-T-1"
@@ -508,6 +518,7 @@ controls:
       disaster recovery and business continuity procedures related to cloud
       computing in a secure manner.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: "evidence/cst-18-cloud-bcm.md"
     references:

@@ -256,6 +256,11 @@ export interface CachedLlmResearch {
   topicsTotal: number;
   /** Topics a research run keeps without an LLM call (fresh researched stub for the same inputs, or analyst-reviewed). */
   topicsCached: number;
+  /**
+   * #4497: topics of apps without a vendor name and a product name. The research run writes a
+   * `no_input` skip stub for them and makes no LLM call, so they are not counted as calls.
+   */
+  topicsNoInput: number;
 }
 
 /**
@@ -267,17 +272,21 @@ export function cachedLlmResearch(workspacePath: string, now: Date = new Date(),
   // #4485 / #4497: One service counts the stubs of that app only (not the 4 stubs of every app).
   const apps = discoverServiceApps(workspacePath, opts?.appId !== undefined ? { appId: opts.appId } : undefined);
   let cached = 0;
+  let noInput = 0;
   for (const app of apps) {
     const dir = join(workspacePath, 'apps', app.appId, 'wsp', 'inputs', 'research');
+    // #4497: the same rule as runServiceResearch: nothing to look up, no LLM call.
+    const missing = !app.vendor && !app.appName;
     for (const topic of LLM_TOPICS) {
       const front = readStub(join(dir, `${topic}.md`))?.front;
+      if (front && isProtected(front)) { cached += 1; continue; }
+      if (missing) { noInput += 1; continue; }
       if (!front) continue;
-      if (isProtected(front)) { cached += 1; continue; }
       const old = (front as { llm?: LlmBlock }).llm;
       if (sameInputs(front, app) && front['status'] === 'researched' && isFresh(old, STUB_TTL_DAYS.llm, now, false)) cached += 1;
     }
   }
-  return { apps: apps.length, topicsTotal: apps.length * LLM_TOPICS.length, topicsCached: cached };
+  return { apps: apps.length, topicsTotal: apps.length * LLM_TOPICS.length, topicsCached: cached, topicsNoInput: noInput };
 }
 
 function stubHeader(topic: ResearchTopic, app: ResearchAppInput) {

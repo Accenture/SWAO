@@ -304,12 +304,12 @@ policies:
   CPB-BCK-01:
     question: "Which stateful resources must have a backup policy?"
     options:
-      - params: { applies_to: [block_storage, postgresql, mysql, nosql_database, file_storage] }
-        summary: "Block, file and database storage (the shipped default)."
+      - params: { applies_to: [vm_compute, block_storage, postgresql, mysql, nosql_database, file_storage] }
+        summary: "Virtual machines, block, file and database storage (the shipped default)."
         pros: ["Covers the common stateful services."]
         cons: ["Object storage relies on versioning or replication instead."]
         source: "BSI_C5_AVL-04 backup (frameworks/bsi-c5/controls.yaml:763); BSI_CON3_A2 backup concept (frameworks/bsi-grundschutz-2023/controls.yaml:378)"
-      - params: { applies_to: [block_storage, postgresql, mysql, nosql_database, file_storage, object_storage] }
+      - params: { applies_to: [vm_compute, block_storage, postgresql, mysql, nosql_database, file_storage, object_storage] }
         summary: "Also object storage."
         pros: ["No stateful service without a backup rule."]
         cons: ["More findings where object storage is protected by versioning only."]

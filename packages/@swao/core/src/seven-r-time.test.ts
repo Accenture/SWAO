@@ -45,8 +45,19 @@ describe('7R to TIME matching (#4287)', () => {
     expect(resolveSevenRVerdict({ time: 'Tolerate', synthesis: 'Something' }).reason).toBe('synthesis verdict Something has no TIME mapping');
   });
 
-  it('without a synthesis verdict the TIME default; the analyst override always wins', () => {
+  it('without a synthesis verdict the TIME default; there is no analyst override (#3451)', () => {
     expect(resolveSevenRVerdict({ time: 'Migrate', synthesis: null })).toEqual({ label: 'Rehost', source: 'derived_from_time' });
-    expect(resolveSevenRVerdict({ time: 'Migrate', synthesis: 'Refactor', analyst: 'Repurchase' })).toEqual({ label: 'Repurchase', source: 'analyst' });
+    // #3451: an extra analyst value (as an older caller might pass) changes nothing.
+    const v = resolveSevenRVerdict({ time: 'Migrate', synthesis: 'Rehost', ...({ analyst: 'Repurchase' } as object) } as Parameters<typeof resolveSevenRVerdict>[0]);
+    expect(v).toEqual({ label: 'Rehost', source: 'synthesis' });
+  });
+
+  it('#3451: disposition.seven_r gets one warning and nothing else does', async () => {
+    const { removedDispositionWarnings } = await import('./swao-yml.js');
+    expect(removedDispositionWarnings({ disposition: { seven_r: 'Repurchase' } })).toHaveLength(1);
+    expect(removedDispositionWarnings({ disposition: { seven_r: 'Repurchase' } })[0]).toContain('#3451');
+    expect(removedDispositionWarnings({ disposition: { seven_r: '  ', gartner_time: 'Migrate' } })).toEqual([]);
+    expect(removedDispositionWarnings({ disposition: { gartner_time: 'Migrate' } })).toEqual([]);
+    expect(removedDispositionWarnings(null)).toEqual([]);
   });
 });

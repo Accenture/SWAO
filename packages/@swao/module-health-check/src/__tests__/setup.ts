@@ -25,6 +25,7 @@
 // Excluded from `tsc -b` via the `src/__tests__/**` exclude in tsconfig.json.
 
 import { generateKeyPairSync } from 'node:crypto';
+import { _stateMigration } from '@swao/core/license-state-migration';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const pubRaw  = publicKey.export({ type: 'spki', format: 'der' });
@@ -38,3 +39,6 @@ const privSeed = privRaw.subarray(-32);
 process.env['SWAO_LICENSE_SECRET']                = privSeed.toString('base64url');
 process.env['SWAO_LICENSE_PUBLIC_KEY_HEX_TEST']   = pubBytes.toString('hex');
 process.env['NODE_ENV']                           = 'test';
+
+// #4633: fixtures write pre-v2 state files with their own fingerprint; keep them.
+_stateMigration.legacyFingerprint = false;

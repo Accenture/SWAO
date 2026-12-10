@@ -8,12 +8,12 @@ schema_version: "0.1"
 framework: NIS2
 mappings:
   - capability: key_vault
-    controls: [NIS2_CRY_3, NIS2_CRY_2, NIS2_CRY_1]
+    controls: [NIS2_CRY_3, NIS2_CRY_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: secrets_management
-    controls: [NIS2_CRY_3, NIS2_CRY_1]
+    controls: [NIS2_CRY_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -38,7 +38,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: threat_detection
-    controls: [NIS2_NSC_3, NIS2_VHR_4]
+    controls: [NIS2_NSC_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -103,7 +103,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: load_balancer
-    controls: [NIS2_BCM_2, NIS2_NSC_1, NIS2_BCM_1]
+    controls: [NIS2_BCM_2, NIS2_NSC_1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -123,22 +123,22 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: object_storage
-    controls: [NIS2_CRY_2, NIS2_CRY_1, NIS2_BCM_5]
+    controls: [NIS2_CRY_2, NIS2_BCM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: block_storage
-    controls: [NIS2_CRY_2, NIS2_CRY_1, NIS2_BCM_5]
+    controls: [NIS2_CRY_2, NIS2_BCM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: file_storage
-    controls: [NIS2_CRY_2, NIS2_CRY_1, NIS2_BCM_5]
+    controls: [NIS2_CRY_2, NIS2_BCM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: hci_storage
-    controls: [NIS2_CRY_2, NIS2_CRY_1, NIS2_BCM_5]
+    controls: [NIS2_CRY_2, NIS2_BCM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

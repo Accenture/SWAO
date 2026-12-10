@@ -26,6 +26,7 @@ import { collectDependencyInventory } from './inv-reference-scans.js';
 import {
   containsWord,
   deriveServiceFootprint,
+  inRequirementContext,
   liquibaseDialects,
   matchesGlob,
   matchesK8sKind,
@@ -35,6 +36,7 @@ import {
   type ServiceFootprint,
 } from './service-footprint.js';
 import { loadServiceFootprintCatalogue, ServiceFootprintCatalogueSchema } from '../catalogue/service-footprint-catalogue.js';
+import { computeMigrationScores } from '../scoring/migration-scores.js';
 
 // An identity-management service in the shape of the field case: Spring Boot
 // on Kubernetes with MariaDB Galera, Kafka and S3 object storage.
@@ -295,5 +297,54 @@ describe('pass 01 integration (#3430)', () => {
     const tags = result.signals.flatMap((s) => s.implies ?? []).filter((t) => t.startsWith('service_dep:'));
     expect(tags.filter((t) => t === 'service_dep:redis')).toHaveLength(1);
     expect(tags.filter((t) => t === 'service_dep:postgresql')).toHaveLength(1);
+  });
+});
+
+// #3498 (owner decision 2026-11-30): a document names a service as a requirement only in requirement
+// context; a mere mention is listed, never a requirement (no service_dep), and the portability score
+// ignores low-confidence (documentation-only) requirements.
+describe('documents: requirement versus mention (#3498)', () => {
+  it('inRequirementContext: requirement wording, table rows, configuration lines and requirement headings', () => {
+    expect(inRequirementContext('The service uses PostgreSQL for all patient records.', 'postgresql')).toBe(true);
+    expect(inRequirementContext('| Database | PostgreSQL 15 |', 'postgresql')).toBe(true);
+    expect(inRequirementContext('db.engine: postgresql', 'postgresql')).toBe(true);
+    expect(inRequirementContext('## Requirements\n\n- PostgreSQL 15\n', 'postgresql')).toBe(true);
+    expect(inRequirementContext('Die Anwendung benötigt PostgreSQL.', 'postgresql')).toBe(true);
+    // a prose list of supported options is a mention, not a requirement
+    expect(inRequirementContext('PostgreSQL, MariaDB and MySQL are supported by the ORM.', 'mariadb')).toBe(false);
+    expect(inRequirementContext('Databases: PostgreSQL, MariaDB, MySQL', 'mariadb')).toBe(false);
+    expect(inRequirementContext('# History\n\nWe moved away from MariaDB in 2019.\n', 'mariadb')).toBe(false);
+  });
+
+  it('a document that only mentions databases gives mention-only entries without service_dep', () => {
+    const { ws, src } = setup();
+    write('ws/wsp/inputs/docs/history.md', '# History\n\nThe team evaluated PostgreSQL, MariaDB and MySQL in 2019 and kept the first one.\n');
+    write('ws/wsp/inputs/architecture/overview.md', ARCH_DOC);
+    const fp = footprintOf(src, ws);
+    const maria = fp.entries.find((e) => e.capability === 'mariadb')!;
+    expect(maria.documentation_only).toBe(true);
+    expect(maria.mentioned_only).toBe(true);
+    expect(maria.sources[0]!.mention).toBe(true);
+    expect(maria.sources[0]!.detail).toContain('mentions');
+    // the requirement-context entry from the architecture document is not mention-only
+    const kms = fp.entries.find((e) => e.capability === 'key_vault')!;
+    expect(kms.mentioned_only).toBeUndefined();
+    expect(kms.sources[0]!.detail).toContain('as a requirement');
+    let n = 10;
+    const docSig = serviceFootprintSignals(fp, () => `INV-${n++}`).find((s) => s.confidence === 'low')!;
+    expect(docSig.implies).toContain('service_dep:key_vault');
+    expect(docSig.implies).not.toContain('service_dep:mariadb');
+    expect(docSig.derivation).toContain('Mentioned only, without requirement wording, so not a requirement');
+  });
+
+  it('the portability score ignores low-confidence (documentation-only) requirements', () => {
+    const passes = join(mkdtempSync(join(tmpdir(), 'swao-3498-')), 'passes');
+    mkdirSync(passes, { recursive: true });
+    const sig = (id: string, conf: 'high' | 'low', cap: string): Signal => ({ id, source: 'static_analysis', category: 'infrastructure_platform', severity: 'informational', derivation: cap, evidence: ['x'], confidence: conf, implies: [`service_dep:${cap}`] });
+    const withDoc = computeMigrationScores(passes, { signals: [sig('INV-01', 'high', 'postgresql'), sig('INV-02', 'low', 'key_vault')] });
+    const without = computeMigrationScores(passes, { signals: [sig('INV-01', 'high', 'postgresql')] });
+    const req = (m: typeof withDoc) => (m.portability && 'components' in m.portability ? JSON.stringify(m.portability) : '');
+    expect(req(withDoc)).not.toContain('key_vault');
+    expect(req(withDoc)).toBe(req(without));
   });
 });

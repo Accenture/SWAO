@@ -13,12 +13,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: secrets_management
-    controls: [GSPP_BER_3_19, GSPP_TEST_5_2, GSPP_BER_6_1]
+    controls: [GSPP_TEST_5_2]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: certificate_management
-    controls: [GSPP_DET_4_8, GSPP_KONF_13_7, GSPP_KONF_2_4_1]
+    controls: [GSPP_DET_4_8, GSPP_KONF_2_4_1]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -33,7 +33,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: log_management
-    controls: [GSPP_DET_4_1, GSPP_ARCH_2_6, GSPP_BER_2_4]
+    controls: [GSPP_DET_4_1, GSPP_BER_2_4]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -43,17 +43,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: metrics
-    controls: [GSPP_DET_3_4, GSPP_DET_4_17]
+    controls: [GSPP_DET_3_4]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: threat_detection
-    controls: [GSPP_DET_4_3, GSPP_ARCH_2_6, GSPP_ARCH_5_1_2]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: compliance_monitoring
-    controls: [GSPP_UMS_7_1, GSPP_KONF_2_1, GSPP_VRB_7_1]
+    controls: [GSPP_ARCH_5_1_2]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -68,7 +63,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: backup
-    controls: [GSPP_ASST_7_4, GSPP_NOT_4_4]
+    controls: [GSPP_NOT_4_4]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -77,23 +72,13 @@ mappings:
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: systems_management
-    controls: [GSPP_STM_2_1_2, GSPP_KONF_2_1, GSPP_ASST_5_4]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: itsm
-    controls: [GSPP_ASST_5_4, GSPP_STM_2_1_2]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vpn
-    controls: [GSPP_KONF_13_7, GSPP_KONF_4_3, GSPP_ARCH_2_1]
+    controls: [GSPP_KONF_4_3, GSPP_ARCH_2_1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: dedicated_connectivity
-    controls: [GSPP_ARCH_2_1, GSPP_KONF_13_7, GSPP_ARCH_2_2]
+    controls: [GSPP_ARCH_2_1, GSPP_ARCH_2_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -118,12 +103,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: cdn
-    controls: [GSPP_KONF_13_7, GSPP_ARCH_2_1, GSPP_ARCH_8_2]
+    controls: [GSPP_ARCH_2_1, GSPP_ARCH_8_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: api_gateway
-    controls: [GSPP_DEV_2_5, GSPP_KONF_13_7, GSPP_BER_3_5]
+    controls: [GSPP_DEV_2_5, GSPP_BER_3_5]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -133,22 +118,22 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: object_storage
-    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8, GSPP_ASST_7_4]
+    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: block_storage
-    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8, GSPP_ASST_7_4]
+    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: file_storage
-    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8, GSPP_ASST_7_4]
+    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: hci_storage
-    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8, GSPP_ASST_7_4]
+    controls: [GSPP_KONF_11_8, GSPP_NOT_4_8]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -178,12 +163,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: redis
-    controls: [GSPP_KONF_13_7, GSPP_DEV_2_5, GSPP_ARCH_2_1]
+    controls: [GSPP_DEV_2_5, GSPP_ARCH_2_1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: memcached
-    controls: [GSPP_DEV_2_5, GSPP_ARCH_2_1, GSPP_ASST_4_4]
+    controls: [GSPP_DEV_2_5, GSPP_ARCH_2_1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -198,77 +183,77 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: kafka
-    controls: [GSPP_KONF_13_7, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: event_streaming
-    controls: [GSPP_KONF_13_7, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: queue
-    controls: [GSPP_KONF_13_7, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: messaging
-    controls: [GSPP_KONF_13_7, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: search
-    controls: [GSPP_DEV_2_5, GSPP_ASST_4_4]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vm_compute
-    controls: [GSPP_KONF_2_1, GSPP_TEST_3_1_11, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: kubernetes
-    controls: [GSPP_KONF_2_1, GSPP_TEST_3_1_11, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: container_orchestration
-    controls: [GSPP_KONF_2_1, GSPP_TEST_3_1_11, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: container_registry
-    controls: [GSPP_ASST_2_3_2, GSPP_TEST_3_1_11, GSPP_ARCH_7_3]
+    controls: [GSPP_ASST_2_3_2, GSPP_ARCH_7_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: serverless_compute
-    controls: [GSPP_KONF_2_1, GSPP_TEST_3_1_11, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: paas_compute
-    controls: [GSPP_KONF_2_1, GSPP_TEST_3_1_11, GSPP_DEV_2_5]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: batch_compute
-    controls: [GSPP_KONF_2_1, GSPP_DEV_2_5, GSPP_KONF_10_1]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: gpu_compute
-    controls: [GSPP_KONF_2_1, GSPP_DEV_2_5, GSPP_KONF_10_1]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vdi
-    controls: [GSPP_DEV_2_5, GSPP_KONF_2_1, GSPP_ASST_4_4]
+    controls: [GSPP_DEV_2_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: ci_cd
-    controls: [GSPP_ASST_2_3_2, GSPP_DEV_4_11, GSPP_ARCH_7_3]
+    controls: [GSPP_ASST_2_3_2, GSPP_ARCH_7_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -279,31 +264,6 @@ mappings:
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: developer_tools
     controls: [GSPP_ASST_2_3_2, GSPP_ARCH_7_3, GSPP_DEV_2_4]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: iac
-    controls: [GSPP_ASST_5_4, GSPP_KONF_2_1]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: data_migration
-    controls: [GSPP_KONF_13_7]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: data_integration
-    controls: [GSPP_KONF_13_7]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: managed_file_transfer
-    controls: [GSPP_KONF_13_7]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: payment_processing
-    controls: [GSPP_KONF_13_7]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -318,7 +278,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: iot_platform
-    controls: [GSPP_BER_3_5, GSPP_KONF_13_7, GSPP_KONF_2_1]
+    controls: [GSPP_BER_3_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

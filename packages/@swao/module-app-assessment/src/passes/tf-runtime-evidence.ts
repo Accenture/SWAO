@@ -25,6 +25,7 @@ import { readFileSync } from 'fs';
 import { loadAll } from 'js-yaml';
 import { listSourceFiles, type SourceFile } from '@swao/core';
 import type { JvmProject } from './jvm-build-files.js';
+import { withoutAndroidJvmFiles } from './android-paths.js';
 
 export interface Evidence {
   /** File relative to the source root (forward slashes). */
@@ -129,7 +130,8 @@ export function collectJvmRuntimeEvidence(sourcePath: string, jvm: JvmProject): 
     loggingConfigFiles: [], springConfigFiles: [], structuredLogging: [], structuredLoggingLibraries: [],
     health: [], gracefulShutdown: null,
   };
-  const files = listSourceFiles(sourcePath, { purpose: 'config', maxDepth: 10 })
+  // #3493: without the configuration files of an Android (mobile) app.
+  const files = withoutAndroidJvmFiles(listSourceFiles(sourcePath, { purpose: 'config', maxDepth: 10 })).files
     .filter((f) => !f.isTest && (LOGBACK_RE.test(f.name) || LOG4J2_RE.test(f.name) || SPRING_CONFIG_RE.test(f.name)))
     .slice(0, MAX_CONFIG_FILES);
 

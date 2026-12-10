@@ -26,11 +26,15 @@
  * Ed25519 key (Playwright journeys, which have no vitest setup).
  *
  * IMPORTANT: a test-signed licence verifies only where licence-guard honours
- * SWAO_LICENSE_PUBLIC_KEY_HEX_TEST, i.e. NODE_ENV === 'test'. The SWAO entry
- * points (src/index.ts and the tier entries) force NODE_ENV = 'production' at
- * start-up, so the pkg binary and `node dist/index.js` verify only against the
- * baked-in production public key and refuse a test-signed licence ("License
- * key signature is invalid"). Callers therefore probe with
+ * SWAO_LICENSE_PUBLIC_KEY_HEX_TEST, i.e. unbundled code with NODE_ENV === 'test'
+ * (in-process under vitest). All three SWAO entry points (src/index.ts,
+ * src/tiers/community.ts and src/tiers/consultant.ts) set NODE_ENV =
+ * 'production' unconditionally at start-up (#4598), and every bundle built by
+ * buildBundle() in scripts/build-lib.mjs ignores the override at build time
+ * (__SWAO_RELEASE_BUILD__). So the pkg binaries and `node dist/index.js` or
+ * `node dist/tiers/<tier>.js` verify only against the baked-in production
+ * public key and refuse a test-signed licence ("License key signature is
+ * invalid"). Callers therefore probe with
  * probeLicensedTier() and skip with a stated reason when the child refuses the
  * licence; they never fake a tier. Production-signed keys are issued only on
  * the admin machine (the private licence tooling) and are never used by
@@ -123,8 +127,8 @@ export function injectTestLicence(home: string, tier: InjectedTier = 'enterprise
 /** Reason the licensed binary cases skip when the child refuses the injected licence. */
 export const TEST_LICENCE_REFUSED_REASON =
   'the SWAO binary verifies licences only against the baked-in production public key ' +
-  "(src/index.ts sets NODE_ENV = 'production' at start-up, so licence-guard ignores " +
-  'SWAO_LICENSE_PUBLIC_KEY_HEX_TEST); a test-signed licence is refused by design and ' +
+  "(every entry point sets NODE_ENV = 'production' at start-up and bundled builds " +
+  'ignore SWAO_LICENSE_PUBLIC_KEY_HEX_TEST); a test-signed licence is refused by design and ' +
   'tests never use production-signed keys';
 
 /**

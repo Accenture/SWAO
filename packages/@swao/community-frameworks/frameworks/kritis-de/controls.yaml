@@ -55,6 +55,7 @@ controls:
       §8a audit report submitted to BSI.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -78,6 +79,7 @@ controls:
       Deficiencies identified must be remediated and tracked.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -98,6 +100,7 @@ controls:
       changes materially.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: cmdb_export
@@ -120,6 +123,7 @@ controls:
       registered with BSI.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -139,6 +143,7 @@ controls:
       at least annually, and following major ICT incidents. Policies shall be
       formally communicated to all staff with access to KRITIS systems.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -160,6 +165,7 @@ controls:
       shall cover KRITIS-specific threats, reporting obligations, and acceptable
       use policies. Training completion shall be documented and tracked.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -183,6 +189,7 @@ controls:
       be reviewed at least annually and updated following any significant change to
       the KRITIS architecture.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: cmdb_export
       - context_input: solution_arch
@@ -269,6 +276,7 @@ controls:
       retained for at least one year and reviewed periodically for anomalies.
     severity_default: high
     csp_inherited: true
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -293,6 +301,7 @@ controls:
       number of affected users, geographic impact, and potential harm to the
       critical infrastructure service.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -313,6 +322,7 @@ controls:
       infrastructure service.
     severity_default: critical
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -331,6 +341,7 @@ controls:
       communication channels (telephone, encrypted email) shall be documented.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:
@@ -387,6 +398,7 @@ controls:
       lessons learned, and corrective actions shall be documented, tracked to
       completion, and included in the next §8a audit evidence package.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -507,6 +519,7 @@ controls:
       mitigated through redundancy, clustering, or failover mechanisms.
     severity_default: critical
     evidence_basis:
+      - signal_prefix: TF
       - context_input: solution_arch
     maps_to:
       - ISO_27001_A.5.30
@@ -525,6 +538,7 @@ controls:
       KRITIS service delivery, and external communication protocols. The BCP shall
       be reviewed annually and following any invocation or significant change.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -546,6 +560,7 @@ controls:
       sector authority. RTO and RPO shall be aligned with the service threshold and
       validated through regular recovery exercises.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -565,6 +580,7 @@ controls:
       storage, and encrypted at rest using BSI-approved algorithms.
     severity_default: high
     evidence_basis:
+      - signal_prefix: STATE
       - context_input: ops_runbooks
     maps_to:
       - ISO_27001_A.8.13
@@ -583,6 +599,7 @@ controls:
       are complete, uncorrupted, and that restoration can be completed within defined
       RTO. Test results shall be documented and deficiencies remediated.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -602,6 +619,7 @@ controls:
       shall be maintained and verified annually.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -621,6 +639,7 @@ controls:
       exercises (e.g., LÜKEX or sector exercises) is strongly recommended.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -644,6 +663,7 @@ controls:
       attestation, or ISO 27001 certification) appropriate to the criticality of
       the service.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -664,6 +684,7 @@ controls:
       European Union without explicit prior approval from BSI and the responsible
       sector authority.
     severity_default: high
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: cmdb_export
@@ -686,6 +707,7 @@ controls:
       and residency restrictions.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -723,6 +745,7 @@ controls:
       table-top exercised or tested at minimum every three years.
     severity_default: medium
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -749,6 +772,7 @@ controls:
     # #3425: sector-specific; N/A unless framework_context.kritis_sector matches.
     applies_when:
       kritis_sector: "energy|water"
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -773,6 +797,7 @@ controls:
     # #3425: sector-specific; N/A unless framework_context.kritis_sector matches.
     applies_when:
       kritis_sector: "health"
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
       - context_input: ops_runbooks
@@ -798,6 +823,7 @@ controls:
     # #3425: sector-specific; N/A unless framework_context.kritis_sector matches.
     applies_when:
       kritis_sector: "finance"
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -823,6 +849,7 @@ controls:
     # #3425: sector-specific; N/A unless framework_context.kritis_sector matches.
     applies_when:
       kritis_sector: "transport"
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     maps_to:
@@ -847,6 +874,7 @@ controls:
     # #3425: sector-specific; N/A unless framework_context.kritis_sector matches.
     applies_when:
       kritis_sector: "ict"
+    layer: governance
     evidence_basis:
       - context_input: solution_arch
     maps_to:
@@ -867,6 +895,7 @@ controls:
       national resilience exercises when invited by BSI or the sector authority.
     severity_default: high
     assessment_type_scope: [aud]
+    layer: governance
     evidence_basis:
       - context_input: ops_runbooks
     references:

@@ -347,6 +347,8 @@ export interface ServiceRunEstimate {
   researchCalls: number;
   /** LLM research topics kept from the cache. */
   researchCached: number;
+  /** #4497: LLM research topics skipped without a call (app without vendor and product name, no_input). */
+  researchNoInput: number;
   /** All LLM research topics of the run (apps x 4). */
   researchTopics: number;
   assessCallsMin: number;
@@ -373,6 +375,8 @@ export function estimateServiceRun(opts: {
   researchTopics: number;
   /** Topics a research run keeps from the cache (capped at researchTopics). */
   cachedTopics: number;
+  /** #4497: topics skipped as no_input (no vendor and product name), no LLM call; default 0. */
+  noInputTopics?: number;
   assessCallsMin: number;
   /** Apps the assessment stage runs for; null when not known in advance. */
   assessApps: number | null;
@@ -382,7 +386,8 @@ export function estimateServiceRun(opts: {
   thresholdUsd: number;
 }): ServiceRunEstimate {
   const researchCached = Math.min(opts.cachedTopics, opts.researchTopics);
-  const researchCalls = opts.researchTopics - researchCached;
+  const researchNoInput = Math.min(opts.noInputTopics ?? 0, opts.researchTopics - researchCached);
+  const researchCalls = opts.researchTopics - researchCached - researchNoInput;
   const researchUsd = researchCalls === 0 ? 0 : opts.research.usd === null ? null : researchCalls * opts.research.usd;
   const a = opts.assessment;
   const assessUsd = a.basis === 'measured' && opts.assessApps !== null && opts.assessApps > 0
@@ -391,7 +396,7 @@ export function estimateServiceRun(opts: {
   const totalUsd = researchUsd === null || assessUsd === null ? null : researchUsd + assessUsd;
   const [lo, hi] = opts.time.assessMinutesPerApp;
   return {
-    researchCalls, researchCached, researchTopics: opts.researchTopics, assessCallsMin: opts.assessCallsMin, assessApps: opts.assessApps,
+    researchCalls, researchCached, researchNoInput, researchTopics: opts.researchTopics, assessCallsMin: opts.assessCallsMin, assessApps: opts.assessApps,
     research: opts.research, assessment: a, time: opts.time, researchUsd, assessUsd, totalUsd,
     researchMinutes: (researchCalls * opts.time.researchSecondsPerCall) / 60,
     assessMinutes: opts.assessApps === null ? null : [opts.assessApps * lo, opts.assessApps * hi],
@@ -488,7 +493,7 @@ export function costConfirmationLines(e: ServiceRunEstimate, opts: { totalApps: 
     lines.push(`Research ranks all ${opts.totalApps} apps to pick the top ${opts.assessApps}`);
   }
   if (e.researchTopics > 0) {
-    lines.push(`Research: up to ${e.researchCalls} LLM call(s), ${e.researchCached} of ${e.researchTopics} topics from the cache (${Math.round((100 * e.researchCached) / e.researchTopics)} percent); ${formatUsd(e.researchUsd)} (${basisText(e.research)})`);
+    lines.push(`Research: up to ${e.researchCalls} LLM call(s), ${e.researchCached} of ${e.researchTopics} topics from the cache (${Math.round((100 * e.researchCached) / e.researchTopics)} percent)${e.researchNoInput > 0 ? `, ${e.researchNoInput} skipped without vendor and product name` : ''}; ${formatUsd(e.researchUsd)} (${basisText(e.research)})`);
   }
   if (e.assessment.basis === 'measured' && e.assessApps !== null && e.assessApps > 0) {
     lines.push(`Assessment: ${e.assessApps} app(s); about ${formatUsd(e.assessUsd)} (${assessBasisText(e.assessment)})`);

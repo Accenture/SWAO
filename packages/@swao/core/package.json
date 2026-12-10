@@ -11,6 +11,14 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
+    },
+    "./sandbox-cleanup": {
+      "import": "./dist/sandbox-cleanup.js",
+      "types": "./dist/sandbox-cleanup.d.ts"
+    },
+    "./license-state-migration": {
+      "import": "./dist/license-state-migration.js",
+      "types": "./dist/license-state-migration.d.ts"
     }
   },
   "scripts": {

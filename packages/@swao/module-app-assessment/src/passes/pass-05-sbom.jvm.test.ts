@@ -200,8 +200,13 @@ describe('#3420 AC2: no "Node.js unspecified" for Java-only services; Java runti
   it('javaEolVerdict uses the catalogue entry, its severity and the non-LTS rule', () => {
     const entries = [{ id: 'java-8', name: 'Java SE 8', eol_date: '2026-12-31', severity: 'high' }, { id: 'java-17', eol_date: '2029-09-30', severity: 'positive' }];
     expect(javaEolVerdict(8, entries, '2027-01-01')).toMatchObject({ status: 'eol', severity: 'high' });
-    expect(javaEolVerdict(8, entries, '2026-10-24')).toMatchObject({ status: 'supported', severity: 'low' });
+    // #3460: Java 8 (EOL 2026-12-31) is near EOL from 2025-12-31 on, medium instead of low.
+    expect(javaEolVerdict(8, entries, '2026-10-24')).toMatchObject({ status: 'near_eol', severity: 'medium' });
+    expect(javaEolVerdict(8, entries, '2026-12-31')).toMatchObject({ status: 'near_eol', severity: 'medium' });
+    expect(javaEolVerdict(8, entries, '2025-12-31')).toMatchObject({ status: 'near_eol', severity: 'medium' });
+    expect(javaEolVerdict(8, entries, '2025-12-30')).toMatchObject({ status: 'supported', severity: 'low' });
     expect(javaEolVerdict(17, entries, '2026-10-24')).toMatchObject({ status: 'supported', severity: 'positive' });
+    expect(javaEolVerdict(17, entries, '2028-10-01')).toMatchObject({ status: 'near_eol', severity: 'medium' });
     expect(javaEolVerdict(19, entries, '2026-10-24').status).toBe('eol');
     expect(javaEolVerdict(29, entries, '2026-10-24').status).toBe('unknown');
   });

@@ -13,7 +13,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: identity_management
-    controls: [BSI_TR_03107_TL_2, BSI_TR_03107_TL_3, BSI_TR_03107_EID_1]
+    controls: [BSI_TR_03107_TL_2, BSI_TR_03107_TL_3]
     relevance: supports
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -38,7 +38,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: iot_platform
-    controls: [BSI_TR_03107_TL_2, BSI_TR_03107_TL_3, BSI_TR_03107_EID_1]
+    controls: [BSI_TR_03107_TL_2, BSI_TR_03107_TL_3]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

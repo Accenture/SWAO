@@ -32,7 +32,8 @@ import { LZ_CREDENTIAL_FIELDS, LZ_PROVIDER_ID_PATTERN, LZ_REGISTRATION_ID_PATTER
 import type { LzCredentialField } from '@swao/core';
 import { LZ_EXPIRED_SESSION_LINE_PREFIX, listWorkspaceApps, appDisplayName } from '@swao/core';
 import type { AppKind } from '@swao/core';
-import { probeDisplayLevel } from '@swao/module-landing-zone';
+import { awsSsoSignInKey, probeDisplayLevel } from '@swao/module-landing-zone';
+import type { AwsSsoProfile } from '@swao/module-landing-zone';
 import { WRITE_CAPABLE_ACCEPTED } from '@swao/tui-kit';
 
 export const LZ_TARGET_KEYS = ['project', 'subscription', 'account', 'resource_group', 'folder'] as const;
@@ -129,7 +130,8 @@ export const LZ_CONNECTIONS_ACTION_GUIDANCE: Record<ConnectionAction | 'continue
     sections: [
       { label: 'AWS profile', text: 'The SSO profile of your AWS config file (aws configure sso) for the account of the scope; SWAO reads the start URL, region, account and role from it and writes nothing there.' },
       { label: 'Read-only', text: 'The calls are sign-in calls; nothing is changed in the tenant. No key or token is shown.' },
-      { label: 'CLI', text: 'swao lz credentials refresh <lz-id> <scope-id> [--profile <aws-profile>]' },
+      { label: 'One sign-in', text: 'The other expired scopes of the same landing zone and the same SSO start URL are refreshed with the same sign-in (#4618).' },
+      { label: 'CLI', text: 'swao lz credentials refresh <lz-id> [scope-ids...] [--profile <aws-profile>]; without a scope: every expired scope of the landing zone' },
     ],
   },
   continue: {
@@ -533,9 +535,36 @@ export function buildConnectionProbeArgs(lzId: string, scopeId?: string): string
   return scopeId === undefined ? ['lz', 'probe', lzId] : ['lz', 'probe', lzId, '--scope', scopeId];
 }
 
-/** #4459: `swao lz credentials refresh <lz-id> <scope-id> [--profile <p>]` (CLI parity of the TUI action). */
-export function buildRefreshArgs(lzId: string, scopeId: string, profile?: string): string[] {
-  return ['lz', 'credentials', 'refresh', lzId, scopeId, ...(profile !== undefined ? ['--profile', profile] : [])];
+/**
+ * #4459: `swao lz credentials refresh <lz-id> <scope-id> [--profile <p>]` (CLI parity of the TUI action).
+ * #4618: `companions` are refreshed in the same call (one sign-in per SSO start URL); the profile
+ * names the first scope, the CLI resolves the profiles of the companions itself.
+ */
+export function buildRefreshArgs(lzId: string, scopeId: string, profile?: string, companions: readonly string[] = []): string[] {
+  return ['lz', 'credentials', 'refresh', lzId, scopeId, ...companions, ...(profile !== undefined ? ['--profile', profile] : [])];
+}
+
+/**
+ * #4618: the other expired AWS session-keys scopes of the same landing zone that the sign-in of the
+ * chosen profile serves too: exactly one SSO profile fits the scope and it has the same start URL
+ * and SSO region. A scope whose profiles cannot be read, or with no or several fitting profiles, is
+ * left out (it keeps its own refresh with its own choice).
+ */
+export function sameSignInCompanions(
+  target: { lzId: string; scopeId: string },
+  scopes: ReadonlyArray<{ lzId: string; scopeId: string; expired: boolean }>,
+  chosen: Pick<AwsSsoProfile, 'startUrl' | 'ssoRegion'>,
+  profilesOf: (lzId: string, scopeId: string) => AwsSsoProfile[],
+): string[] {
+  const key = awsSsoSignInKey(chosen);
+  const out: string[] = [];
+  for (const sc of scopes) {
+    if (sc.lzId !== target.lzId || sc.scopeId === target.scopeId || !sc.expired) continue;
+    let fits: AwsSsoProfile[];
+    try { fits = profilesOf(sc.lzId, sc.scopeId); } catch { continue; }
+    if (fits.length === 1 && awsSsoSignInKey(fits[0]!) === key) out.push(sc.scopeId);
+  }
+  return out;
 }
 
 /** #4459: the AWS session-keys scopes the refresh action offers, expired ones first. */

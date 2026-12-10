@@ -16,3 +16,14 @@ describe('isEvidenceNote (#4455, #4445)', () => {
     expect(isEvidenceNote('')).toBe(false);
   });
 });
+
+describe('isEvidenceNote glob sentence (#4508)', () => {
+  it('treats a sentence with a glob as a note', () => {
+    expect(isEvidenceNote('Chunks ingested: binary/binary-analysis.json and 8 research/*.md and *.json files')).toBe(true);
+    expect(isEvidenceNote('all research/*.md files were read')).toBe(true);
+  });
+  it('keeps a single glob-free file reference', () => {
+    expect(isEvidenceNote('research/summary.md')).toBe(false);
+    expect(isEvidenceNote('src/*.ts')).toBe(false);
+  });
+});

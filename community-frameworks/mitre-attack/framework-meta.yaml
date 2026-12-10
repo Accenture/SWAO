@@ -1,0 +1,78 @@
+# SWAO community framework metadata (design 029 section 2.3, Design 131).
+# MITRE ATT&CK Enterprise Mitigations, Phase 1 (#4637; owner decisions 2026-12-07).
+#
+# Hand-written input of scripts/generate-mitre-attack-controls.py, which reads
+# this file plus input.csv and writes controls.yaml and service-controls.yaml.
+# No policy-baseline.yaml in Phase 1: a framework with that file is treated as a
+# Client LZ Policy Baseline (all controls rule-decided, one baseline per live
+# run, Design 123 section 8.4); the live posture binding follows in #4643
+# (Design 131 section 7).
+
+framework:
+  id: MITRE_ATTACK
+  name: "MITRE ATT&CK Enterprise Mitigations (v20.1)"
+  version: "20.1"
+  authority: "The MITRE Corporation"
+  contributor:
+    name: "SWAO Development Team (Accenture)"
+    email: "https://github.com/Accenture/SWAO/discussions"
+    url: "https://github.com/Accenture/SWAO"
+  applicability_hints:
+    - cloud
+    - cloud_workload
+    - threat_informed_defence
+    - regulated_industry
+    - critical_infrastructure
+    - financial_sector
+  assessment_type_scope: [app, lz, aud]
+  signal_prefix: ATTACK
+  scoring_mode: binary
+  next_review_date: "2027-04-30"
+  description: >-
+    Threat-informed view of a workload: 42 controls, one per active mitigation
+    of the MITRE ATT&CK Enterprise matrix v20.1 (M1013 to M1060; M1055 Do Not
+    Mitigate and M1056 Pre-compromise excluded). Mitigation names and
+    descriptions are MITRE's own text. Each control lists the ATT&CK technique
+    and tactic ids the mitigation mitigates as tags, so a gap names the attack
+    techniques it leaves open. A satisfied mitigation does not mean that the
+    techniques are covered: ATT&CK does not enumerate every adversary
+    behaviour. Windows and host-only mitigations are not applicable unless
+    framework_context sets host_platform windows or host_managed true.
+  references:
+    - "https://attack.mitre.org/mitigations/enterprise/"
+    - "https://github.com/mitre-attack/attack-stix-data"
+    - "https://attack.mitre.org/resources/legal-and-branding/terms-of-use/"
+    - "https://github.com/center-for-threat-informed-defense/mappings-explorer"
+  catalogue_version: "1.0.0"
+  last_reviewed: "2026-12-07"
+  companion_standards:
+    - "MITRE ATT&CK Enterprise v20.1 (STIX 2.1 collection, 2026-11-05)"
+    - "CTID Mappings Explorer (AWS, GCP at ATT&CK 19.1; Azure, NIST SP 800-53 Rev. 5 at 16.1)"
+
+  replaces: []
+
+  cross_mapping_hints:
+    target_frameworks:
+      - ISO_27001
+      - BSI_C5
+      - BSI_GRUNDSCHUTZ_PP
+      - EUCS
+      - NIS2
+      - DORA
+      - SECNUMCLOUD
+      - OPENSSF_SCORECARD
+      - NIST_800_53R5
+
+  redistribution_note: >-
+    Mitigation names, descriptions and the technique and tactic relationships
+    are MITRE ATT&CK content. (c) 2026 The MITRE Corporation. This work is
+    reproduced and distributed with the permission of The MITRE Corporation.
+    MITRE grants a non-exclusive, royalty-free licence to use ATT&CK for
+    research, development and commercial purposes provided that MITRE's
+    copyright designation and licence are reproduced in any copy; the licence
+    text is in LICENSE-MITRE-ATTACK.txt in this folder. MITRE ATT&CK and
+    ATT&CK are registered trademarks of The MITRE Corporation. SWAO is not
+    endorsed by MITRE. SWAO ids, pillars, severities, evidence bindings,
+    scopes, cross-mappings and the service mapping are SWAO additions. Using
+    ATT&CK to address categories of techniques does not guarantee full
+    defensive coverage.

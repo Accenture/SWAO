@@ -63,17 +63,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_protection
-    controls: [EUCS_ASM_2, EUCS_CRY_1, EUCS_BCP_2]
+    controls: [EUCS_CRY_1, EUCS_BCP_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: systems_management
-    controls: [EUCS_ASM_1, EUCS_OPS_1, EUCS_ASM_3]
-    relevance: supports
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: itsm
-    controls: [EUCS_INC_1, EUCS_OPS_1, EUCS_ASM_1]
+    controls: [EUCS_INC_1]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -173,17 +168,17 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: memcached
-    controls: [EUCS_IAM_5, EUCS_IAM_1, EUCS_IAM_4]
+    controls: [EUCS_IAM_5, EUCS_IAM_4]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_warehouse
-    controls: [EUCS_ASM_2, EUCS_CRY_1, EUCS_IAM_5]
+    controls: [EUCS_CRY_1, EUCS_IAM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: big_data
-    controls: [EUCS_ASM_2, EUCS_CRY_1, EUCS_IAM_5]
+    controls: [EUCS_CRY_1, EUCS_IAM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -208,7 +203,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: search
-    controls: [EUCS_IAM_5, EUCS_ASM_2, EUCS_IAM_1]
+    controls: [EUCS_IAM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -228,7 +223,7 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: container_registry
-    controls: [EUCS_DEV_1, EUCS_OPS_2, EUCS_DEV_4]
+    controls: [EUCS_OPS_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -253,42 +248,32 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vdi
-    controls: [EUCS_IAM_5, EUCS_OPS_6, EUCS_IAM_1]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: ci_cd
-    controls: [EUCS_DEV_1, EUCS_OPS_1, EUCS_DEV_4]
+    controls: [EUCS_IAM_5, EUCS_OPS_6]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: vcs
-    controls: [EUCS_DEV_1, EUCS_IAM_5, EUCS_DEV_4]
+    controls: [EUCS_IAM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: developer_tools
-    controls: [EUCS_DEV_1, EUCS_DEV_4, EUCS_DEV_2]
-    relevance: configure
-    confidence: derived
-    source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
-  - capability: iac
-    controls: [EUCS_OPS_1]
+    controls: [EUCS_DEV_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_migration
-    controls: [EUCS_CRY_2, EUCS_ASM_2]
+    controls: [EUCS_CRY_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_integration
-    controls: [EUCS_CRY_2, EUCS_ASM_2]
+    controls: [EUCS_CRY_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: managed_file_transfer
-    controls: [EUCS_CRY_2, EUCS_ASM_2]
+    controls: [EUCS_CRY_2]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
@@ -298,12 +283,12 @@ mappings:
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: data_analytics
-    controls: [EUCS_ASM_2, EUCS_IAM_5, EUCS_DPI_1]
+    controls: [EUCS_IAM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"
   - capability: bi_analytics
-    controls: [EUCS_ASM_2, EUCS_IAM_5, EUCS_DPI_1]
+    controls: [EUCS_IAM_5]
     relevance: configure
     confidence: derived
     source: "keyword draft (scripts/draft-service-controls.py) plus model review against controls.yaml, 2026-11-02, not human-reviewed"

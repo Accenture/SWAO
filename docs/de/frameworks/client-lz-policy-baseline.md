@@ -78,7 +78,7 @@ Jede Richtlinie hat eine Art mit eigenen Parametern. Ein Kunde ergänzt nur Rich
 | CPB-LOG-02 | `log_retention` | enabled | `min_days: 180` | Quellen von CPB-LOG-01; teilweise Annahme |
 | CPB-TAG-01 | `required_tags` | enabled | `keys: [owner, data-classification]` | BSI_C5_OPS-04, BSI_C5_DAT-01; teilweise Annahme |
 | CPB-AVL-01 | `min_availability_zones` | enabled | `min: 2` | BSI_C5_AVL-03; teilweise Annahme |
-| CPB-BCK-01 | `backup_configured` | enabled | `applies_to: [block_storage, postgresql, mysql, nosql_database, file_storage]` | BSI_C5_AVL-04, BSI_CON3_A2 |
+| CPB-BCK-01 | `backup_configured` | enabled | `applies_to: [vm_compute, block_storage, postgresql, mysql, nosql_database, file_storage]` | BSI_C5_AVL-04, BSI_CON3_A2 |
 | CPB-COST-01 | `budget_alerts` | enabled | `required: true` | Annahme |
 | CPB-PRT-01 | `documented_exit` | enabled | keine (immer ein manueller Nachweis) | BSI_C5_PSS-01, BSI_C5_BCP-02 |
 

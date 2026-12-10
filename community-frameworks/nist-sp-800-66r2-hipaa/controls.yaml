@@ -51,6 +51,7 @@ controls:
       documented, scoped to all ePHI, and refreshed periodically per
       NIST SP 800-66r2 §5.1.1.
     severity_default: critical
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-01-risk-analysis.md" }
     references: ["NIST.SP.800-66r2.pdf"]
@@ -72,6 +73,7 @@ controls:
       appropriate level. Risk treatments and residual risks are tracked
       through to closure.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-02-risk-management.md" }
     references: []
@@ -92,6 +94,7 @@ controls:
       comply with the security policies and procedures of the covered
       entity or business associate.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-03-sanction-policy.md" }
     references: []
@@ -133,6 +136,7 @@ controls:
       and implementation of the policies and procedures required for the
       Security Rule. Single point of accountability is mandated.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-05-assigned-responsibility.md" }
     references: []
@@ -153,6 +157,7 @@ controls:
       workforce members who work with ePHI or in locations where it might
       be accessed.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-06-authorisation-supervision.md" }
     references: []
@@ -172,6 +177,7 @@ controls:
       Implement procedures to determine that the access of a workforce
       member to ePHI is appropriate.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/adm-07-workforce-clearance-questionnaire.yaml" }
     references: []
@@ -191,6 +197,7 @@ controls:
       Implement procedures for terminating access to ePHI when the
       employment of, or other arrangement with, a workforce member ends.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-08-termination-procedures.md" }
     references: []
@@ -212,6 +219,7 @@ controls:
       clearinghouse from unauthorised access by the larger organisation.
       Applicable only where a clearinghouse is in scope.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-09-clearinghouse-isolation.md" }
     references: []
@@ -272,6 +280,7 @@ controls:
       Implement periodic security updates communicated to all workforce
       members.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/adm-12-security-reminders-questionnaire.yaml" }
     references: []
@@ -292,6 +301,7 @@ controls:
       malicious software across workstations, servers, and mobile devices
       that handle ePHI.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-13-malicious-software.md" }
     references: []
@@ -353,6 +363,7 @@ controls:
       incidents that are known; document security incidents and their
       outcomes.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-16-incident-response.md" }
     references: []
@@ -413,6 +424,7 @@ controls:
       business processes for protection of the security of ePHI while
       operating in emergency mode.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-19-emergency-mode.md" }
     references: []
@@ -432,6 +444,7 @@ controls:
       Implement procedures for periodic testing and revision of contingency
       plans.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/adm-20-contingency-testing-questionnaire.yaml" }
     references: []
@@ -451,6 +464,7 @@ controls:
       Assess the relative criticality of specific applications and data in
       support of other contingency plan components.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-21-criticality-analysis.md" }
     references: []
@@ -472,6 +486,7 @@ controls:
       subsequently in response to environmental or operational changes
       affecting the security of ePHI.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/adm-22-evaluation-questionnaire.yaml" }
     references: []
@@ -492,6 +507,7 @@ controls:
       written contract or other arrangement with the business associate
       that meets the applicable requirements of 164.314(a).
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/adm-23-ba-contracts.md" }
     references: []
@@ -516,6 +532,7 @@ controls:
       recovery plan and emergency mode operations plan in the event of an
       emergency.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/phy-01-contingency-operations.md" }
     references: []
@@ -536,6 +553,7 @@ controls:
       equipment therein from unauthorised physical access, tampering, and
       theft.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/phy-02-facility-security-plan.md" }
     references: []
@@ -556,6 +574,7 @@ controls:
       facilities based on their role or function, including visitor control,
       and control of access to software programs for testing and revision.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/phy-03-access-validation.md" }
     references: []
@@ -576,6 +595,7 @@ controls:
       modifications to the physical components of a facility that are
       related to security.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/phy-04-maintenance-records-questionnaire.yaml" }
     references: []
@@ -597,6 +617,7 @@ controls:
       performed, and the physical attributes of the surroundings of a
       specific workstation or class of workstation that can access ePHI.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/phy-05-workstation-use-questionnaire.yaml" }
     references: []
@@ -616,6 +637,7 @@ controls:
       Implement physical safeguards for all workstations that access ePHI,
       to restrict access to authorised users.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/phy-06-workstation-security.md" }
     references: []
@@ -635,6 +657,7 @@ controls:
       Implement policies and procedures to address the final disposition of
       ePHI and/or the hardware or electronic media on which it is stored.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/phy-07-disposal.md" }
     references: []
@@ -654,6 +677,7 @@ controls:
       Implement procedures for removal of ePHI from electronic media before
       the media is made available for re-use.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/phy-08-media-reuse.md" }
     references: []
@@ -673,6 +697,7 @@ controls:
       Maintain a record of the movements of hardware and electronic media
       and any person responsible for that movement.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/phy-09-media-accountability-questionnaire.yaml" }
     references: []
@@ -734,6 +759,7 @@ controls:
       Establish (and implement as needed) procedures for obtaining
       necessary ePHI during an emergency.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/tec-02-emergency-access.md" }
     references: []
@@ -894,6 +920,7 @@ controls:
       breach reporting; and require termination of the contract for
       material breach.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/org-01-ba-contracts.md" }
     references: []
@@ -915,6 +942,7 @@ controls:
       an alternative legal mechanism (MOU, legislation, etc.) that meets
       the same objectives.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/org-02-other-arrangements.md" }
     references: []
@@ -936,6 +964,7 @@ controls:
       safeguard ePHI. Applicable only where a group health plan is in
       scope.
     severity_default: low
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/org-03-group-health-plans.md" }
     references: []
@@ -959,6 +988,7 @@ controls:
       comply with the standards, implementation specifications, and other
       requirements of the Security Rule.
     severity_default: high
+    layer: governance
     evidence_basis:
       - { context_input: "evidence/pnd-01-policies-procedures.md" }
     references: []
@@ -979,6 +1009,7 @@ controls:
       the date of its creation or the date when it last was in effect,
       whichever is later.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/pnd-02-documentation-retention-questionnaire.yaml" }
     references: []
@@ -998,6 +1029,7 @@ controls:
       Make documentation available to those persons responsible for
       implementing the procedures to which the documentation pertains.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/pnd-03-documentation-availability-questionnaire.yaml" }
     references: []
@@ -1018,6 +1050,7 @@ controls:
       to environmental or operational changes affecting the security of
       the ePHI.
     severity_default: medium
+    layer: governance
     evidence_basis:
       - { manual_questionnaire: "evidence/pnd-04-documentation-updates-questionnaire.yaml" }
     references: []

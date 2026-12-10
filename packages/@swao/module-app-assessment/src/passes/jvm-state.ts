@@ -37,6 +37,7 @@ import {
 } from './catalogue-matcher.js';
 import { configKeysPerLine, isJvmBuildFile, isJvmCodeFile, isPropertiesFile, isSpringConfigFile } from './jvm-source-patterns.js';
 import type { JvmDependency } from './jvm-build-files.js';
+import { ANDROID_PLUGIN_RE, androidSourceRoots, isAndroidFolderPath } from './android-paths.js';
 
 /** What a JVM state finding is about. */
 export type JvmStateKind =
@@ -315,41 +316,8 @@ function indentOf(line: string): number {
 // #3485: Android (mobile) folders
 // ---------------------------------------------------------------------------
 
-/** The Android Gradle plugin in a build file (`com.android.application`, `com.android.library`, the AGP classpath). */
-const ANDROID_PLUGIN_RE = /com\.android\.(?:application|library|tools\.build:gradle)/;
-
-/**
- * True for a path under an `android/` folder (React Native, Flutter,
- * Capacitor): the first `android` segment before any `src` segment, so a
- * Java package named `android` inside `src/` does not count.
- */
-export function isAndroidFolderPath(rel: string): boolean {
-  const segs = rel.split('/');
-  for (let i = 0; i < segs.length - 1; i++) {
-    const s = (segs[i] ?? '').toLowerCase();
-    if (s === 'src') return false;
-    if (s === 'android') return true;
-  }
-  return false;
-}
-
-/**
- * Source folders (`<module>/src/`, `src/` for a module at the source root) of
- * Android modules, from their production `AndroidManifest.xml`. Only the
- * module's `src/` tree is excluded, so a Spring service next to a root-level
- * Android app keeps its files; the module build file is covered by
- * ANDROID_PLUGIN_RE. A manifest in test resources does not count.
- */
-function androidSourceRoots(files: readonly SourceFile[]): string[] {
-  const roots = new Set<string>();
-  for (const f of files) {
-    if (f.name !== 'AndroidManifest.xml' || f.isTest) continue;
-    const i = f.rel.lastIndexOf('src/');
-    if (i === 0 || (i > 0 && f.rel[i - 1] === '/')) roots.add(f.rel.slice(0, i + 4));
-    else roots.add(`${f.rel.includes('/') ? f.rel.slice(0, f.rel.lastIndexOf('/') + 1) : ''}src/`);
-  }
-  return [...roots].sort();
-}
+// #3493: the Android rule lives in android-paths.ts, shared with Passes 06, 07 and 08.
+export { isAndroidFolderPath } from './android-paths.js';
 
 // ---------------------------------------------------------------------------
 // Configuration rules (dotted key + value)

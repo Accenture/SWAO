@@ -237,6 +237,21 @@ describe('One service research estimate and preparation lines (#4485, #4497)', (
     expect(e.context).toMatchObject({ llm_calls_estimated: 1, llm_topics_cached: 3 });
   });
 
+  it('#4497: topics of an app without vendor and product name are skipped as no_input and not counted as calls', () => {
+    const ws = svcWorkspace();
+    // hosapp003 has neither app_name nor vendor.name: research writes no_input skip stubs, no LLM call.
+    const noVendor = (id: string): string => [`app_id: ${id}`, 'assessment:', '  type: service', ''].join(String.fromCharCode(10));
+    writeFileSync(join(ws, 'apps', 'hosapp003', '.swao.yml'), noVendor('hosapp003'));
+    logResearchEstimate(ws, { model: 'claude-opus-4-7' });
+    const e = events(ws).find((x) => x.code === 'service.research.estimate')!;
+    expect(e.context).toMatchObject({ llm_calls_estimated: 8, llm_topics_cached: 0, llm_topics_no_input: 4 });
+    // One service on that app: no call at all, so no estimate line.
+    const ws2 = svcWorkspace(undefined, ['hosapp009']);
+    writeFileSync(join(ws2, 'apps', 'hosapp009', '.swao.yml'), noVendor('hosapp009'));
+    logResearchEstimate(ws2, { model: 'claude-opus-4-7', appId: 'hosapp009' });
+    expect(events(ws2).filter((x) => x.code === 'service.research.estimate')).toHaveLength(0);
+  });
+
   it('the preparation lines: prepare.start first, then a phase line with its duration', () => {
     const ws = svcWorkspace();
     const prep = researchPrepareLog(ws, 'hosapp001');

@@ -9,7 +9,7 @@ SWAO is available as a self-contained binary and a Docker image. Pick the option
 | Item | Requirement |
 |---|---|
 | Operating system | Windows 10+ x64, macOS 12+ (Intel or Apple Silicon), Linux x64 (Ubuntu 22.04+ recommended) |
-| Git | Required for workspace management (`swao init` clones framework catalogs) |
+| Git | Required to assess an app from a repository (SWAO clones the repository at the first assessment) |
 | Node.js | Required only when building from source (v20 LTS or later) |
 | Docker | Required only for the Docker install path |
 
@@ -81,7 +81,7 @@ docker run --rm \
   -v "$(pwd):/workspace" \
   -e ANTHROPIC_API_KEY=your-key-here \
   ghcr.io/accenture/swao:latest \
-  assess --workspace /workspace
+  assess --app <app-id> --workspace /workspace
 
 # Health check
 docker run --rm ghcr.io/accenture/swao:latest health-check
@@ -94,11 +94,18 @@ LLM provider setup, air-gapped usage, and licence file mounting.
 
 ## Option C: Build from source
 
-Community Edition source publication is in progress as part of the SWAO open-source initiative.
-Subscribe to [SWAO Releases](https://github.com/Accenture/SWAO/releases) to be notified
-when source packages become available.
+The Community Edition source is published in the [SWAO repository](https://github.com/Accenture/SWAO)
+under Apache 2.0. You need Node.js 20 LTS or later and pnpm 10 or later:
 
-Until then, use Option A (binary) or Option B (Docker).
+```bash
+git clone https://github.com/Accenture/SWAO.git
+cd SWAO
+pnpm install
+```
+
+The development setup, the checks and the commit convention are described in
+[CONTRIBUTING.md](https://github.com/Accenture/SWAO/blob/main/CONTRIBUTING.md). For day-to-day use,
+Option A (binary) or Option B (Docker) is simpler.
 
 ---
 
@@ -107,8 +114,11 @@ Until then, use Option A (binary) or Option B (Docker).
 After installation:
 
 ```bash
-# Run the interactive setup wizard
-swao init
+# Open the terminal interface and choose 1 Workspace Setup (guided setup per assessment type)
+swao menu
+
+# Or scaffold the workspace and the first app on the command line
+swao init --name <your-app-name>
 
 # Verify your workspace and configuration
 swao health-check
@@ -121,9 +131,9 @@ swao assess --app <your-app-name>
 
 ## Consultant and Enterprise editions
 
-Consultant and Enterprise binaries include additional features such as PDF reports,
-HTML portal publication, Terraform module generation, Power BI integration, and the
-stakeholder challenge workflow.
+Consultant and Enterprise binaries include additional features such as HTML publications,
+PDF reports, the Landing Zone Live Assessment (Consultant), Power BI templates, and the
+portfolio views, the Engagement Hub and the MCP server (Enterprise).
 
 Contact [swao-tool@accenture.com](mailto:swao-tool@accenture.com) to request a licence.
 

@@ -16,10 +16,12 @@
 #
 # Usage:
 #   docker pull ghcr.io/<private-org>/swao-consultant:latest
-#   docker run --rm -v $(pwd):/workspace -v /path/to/licence.json:/licence.json \
+#   docker run --rm -v $(pwd):/workspace -v swao-home:/swao-home\
 #              ghcr.io/<private-org>/swao-consultant:latest --version
 #
-# Licence file: mount via `-v licence.json:/licence.json`. See ADR-0056 OQ-097-04.
+# Licence and state: SWAO_CONFIG_DIR=/swao-home (below) keeps the activated licence (licence.json) and the
+# first-run state in the named volume `swao-home`, so they survive container restarts (#4544). Activate once:
+# `license request`, then `license activate <key>` with the same volume. See ADR-0056 OQ-097-04.
 
 FROM debian:bookworm-slim
 WORKDIR /workspace
